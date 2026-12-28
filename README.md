@@ -33,6 +33,18 @@ Then open <http://localhost:8080/health>. It should show `{"status":"ok"}`. To u
 
 The first run downloads the Rust version named in `engine/rust-toolchain.toml`.
 
+## Create the database
+
+The first command asks you to choose a password. Use only letters and numbers, because it goes inside a web address.
+
+```bash
+sudo -u postgres createuser --createdb --pwprompt tidyrows
+sudo -u postgres createdb --owner=tidyrows tidyrows
+cp web/.env.example web/.env
+```
+
+Then open `web/.env` and replace `your-password`. Git ignores this file.
+
 ## Run the web app
 
 ```bash

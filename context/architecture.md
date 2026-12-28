@@ -197,6 +197,8 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 - The generator is `prisma-client` and needs an `output` path.
 - The database URL lives in the Prisma config file, not in `schema.prisma`. From 7.10, `prisma init` names that file `prisma7.config.ts`.
 - The client needs a driver adapter, here `PrismaPg`.
+- Prisma does not read `.env` by itself, so `prisma7.config.ts` loads it. `npm ci` generates the client.
+- `DIRECT_URL` is only for Neon. Without it, migrations use `DATABASE_URL`.
 - With Neon, use the direct URL for migrations and the pooled URL in the app.
 - Better Auth can generate its models but cannot migrate them. Use `prisma migrate`.
 

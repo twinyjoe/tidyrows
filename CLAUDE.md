@@ -58,13 +58,16 @@ Web app, run in `web/` with Node 26 (`nvm use`):
 
 | Task | Command |
 |---|---|
-| Install | `npm ci` |
+| Install, and generate the Prisma client | `npm ci` |
 | Run on port 3000 | `npm run dev` |
 | Test | `npm test` |
 | Lint | `npm run lint` |
 | Type check | `npm run typecheck` |
 | Format | `npm run format` (`npm run format:check` only checks) |
 | Production build | `npm run build` |
+| Generate the Prisma client after a schema change | `npm run db:generate` |
+
+Tests and the web app need PostgreSQL running and a `web/.env` copied from `web/.env.example`. Never print or commit `web/.env`.
 
 ## Git
 
