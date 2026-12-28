@@ -1,8 +1,25 @@
+import { createPrivateKey } from "node:crypto";
 import { z } from "zod";
 
 const webAddress = z.url({
   protocol: /^https?$/,
   error: "must be an http:// or https:// address",
+});
+
+/** Reads one line of base64. A key object also hides its value when logged. */
+const ed25519PrivateKey = z.string("is missing").transform((value, context) => {
+  try {
+    const key = createPrivateKey({
+      key: Buffer.from(value, "base64"),
+      format: "der",
+      type: "pkcs8",
+    });
+    if (key.asymmetricKeyType === "ed25519") return key;
+  } catch {
+    // Reported below, like a key of another type.
+  }
+  context.addIssue("must be an Ed25519 private key");
+  return z.NEVER;
 });
 
 const envSchema = z.object({
@@ -13,6 +30,7 @@ const envSchema = z.object({
   BETTER_AUTH_SECRET: z.string("is missing").min(32, "is too short"),
   BETTER_AUTH_URL: webAddress,
   ENGINE_URL: webAddress,
+  ENGINE_TOKEN_PRIVATE_KEY: ed25519PrivateKey,
 });
 
 export type Env = z.infer<typeof envSchema>;

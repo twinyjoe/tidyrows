@@ -45,7 +45,7 @@ Cleaning works the same way: Next.js checks ownership, then starts a job on the 
 
 | Claim | Meaning |
 |---|---|
-| `iss`, `aud` | Fixed values, always checked |
+| `iss`, `aud` | `tidyrows-web` and `tidyrows-engine`, always checked |
 | `exp` | 5 minutes for uploads, 1 minute for everything else |
 | `scope` | One of `upload`, `analyze`, `clean`, `status`, `preview`, `download`, `delete` |
 | `dataset_id` | The only dataset this token works for |
@@ -53,6 +53,7 @@ Cleaning works the same way: Next.js checks ownership, then starts a job on the 
 | `max_bytes` | Upload tokens only |
 
 - The engine fixes the accepted algorithm and never reads it from the token header.
+- The engine accepts a token up to 5 seconds after `exp`, because two servers never agree exactly on the time.
 - Expiry is checked when the request starts, so a slow upload is not cut off.
 - A dataset accepts one upload. If the original already exists, the engine returns 409. This also stops a token from being reused.
 - Only `upload` and `download` tokens reach the browser. The rest stay between servers.
@@ -190,6 +191,8 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | `axum` / `tokio` / `serde` | 0.8.9 / 1.55.1 / 1.0.230 | Current |
 | `polars` | 0.55.2, exact | Minor releases before 1.0 can break code |
 | `chrono` / `thiserror` | 0.4.46 / 2.0.27 | Dates and error types |
+| `jose` / `jsonwebtoken` | 6.3.1 / 12.0.0 | Create tokens in the web app and check them in the engine |
+| `dotenvy` | 0.15.7 | Loads `engine/.env` |
 | `object_store` | 0.14.3 | Needs Rust 1.95 or later |
 
 **Prisma 7 setup**
@@ -210,9 +213,10 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | `DATABASE_URL`, `DIRECT_URL` | Web |
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Web |
 | `ENGINE_URL`, `NEXT_PUBLIC_ENGINE_URL` | Web |
-| `ENGINE_TOKEN_PRIVATE_KEY` | Web |
+| `ENGINE_TOKEN_PRIVATE_KEY` (one line of base64) | Web |
 | `PORT` (default 8080) | Engine |
-| `ENGINE_TOKEN_PUBLIC_KEY`, `WEB_ORIGIN` | Engine |
+| `ENGINE_TOKEN_PUBLIC_KEY` (one line of base64) | Engine |
+| `WEB_ORIGIN` | Engine |
 | `STORAGE_BACKEND`, `STORAGE_LOCAL_PATH` | Engine |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Engine |
 

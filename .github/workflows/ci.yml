@@ -54,6 +54,8 @@ jobs:
       BETTER_AUTH_SECRET: ci-only-value-that-protects-nothing
       BETTER_AUTH_URL: http://localhost:3000
       ENGINE_URL: http://localhost:8080
+      # The example key printed in RFC 8410, so it protects nothing.
+      ENGINE_TOKEN_PRIVATE_KEY: MC4CAQAwBQYDK2VwBCIEINTuctv5E1hK1bbY8fdp+K06/nwoy/HU++CXqI9EdVhC
       NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v7.0.1

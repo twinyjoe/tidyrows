@@ -48,10 +48,21 @@ sudo -u postgres createdb --owner=tidyrows tidyrows
 
 ```bash
 cp web/.env.example web/.env
+cp engine/.env.example engine/.env
 openssl rand -base64 32
 ```
 
-Open `web/.env`. Replace `your-password` with your database password, and set `BETTER_AUTH_SECRET` to the text the second command printed. Git ignores this file.
+Open `web/.env`. Replace `your-password` with your database password, and set `BETTER_AUTH_SECRET` to the text the last command printed.
+
+The web app signs its requests to the engine with a private key, and the engine checks them with the matching public key. Run these commands once. They create both keys and add them to the two files:
+
+```bash
+key=$(openssl genpkey -algorithm ed25519)
+echo "ENGINE_TOKEN_PRIVATE_KEY=$(openssl pkey -outform DER <<< "$key" | base64 -w0)" >> web/.env
+echo "ENGINE_TOKEN_PUBLIC_KEY=$(openssl pkey -pubout -outform DER <<< "$key" | base64 -w0)" >> engine/.env
+```
+
+To make new keys later, delete the old lines from both files first. Git ignores both files.
 
 ### 4. Start the engine
 

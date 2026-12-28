@@ -69,7 +69,7 @@ Web app, run in `web/` with Node 26 (`nvm use`):
 | Apply existing migrations | `npm run db:deploy` |
 | Create a migration after a schema change | `npm run db:migrate -- --name <name>` |
 
-Tests, the build and the web app need a `web/.env` copied from `web/.env.example`. Tests and the web app also need PostgreSQL running with the migrations applied. Never print or commit `web/.env`.
+The web app, its tests and its build need `web/.env`. The running engine needs `engine/.env`, but its tests do not. README step 3 creates both files and the key pair they share. Web tests and the web app also need PostgreSQL running with the migrations applied. Never print or commit a `.env` file.
 
 CI runs the same checks on every push: `.github/workflows/ci.yml`. To run the whole app, follow the README.
 

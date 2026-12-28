@@ -5,7 +5,7 @@ One example JSON file for each message between the web app and the engine.
 Tests on both sides read the same file. If one side changes a message and the other does not, a test fails.
 
 - Change the example here first, then the code on both sides.
-- Field names are `camelCase`. Dates are ISO 8601 in UTC.
+- Field names are `camelCase`, except in tokens, where names such as `dataset_id` follow the usual style for JWT claims. Dates are ISO 8601 in UTC.
 - Use made-up values only.
 
 | File | What it is |
@@ -13,6 +13,7 @@ Tests on both sides read the same file. If one side changes a message and the ot
 | `health.json` | The engine's answer to `GET /health` |
 | `report.json` | The full report for `fixtures/small-orders.csv` |
 | `error.json` | The shape of every error |
+| `token.json` | The claims inside a token from the web app |
 
 In a report:
 

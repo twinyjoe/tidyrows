@@ -1,21 +1,41 @@
+import { generateKeyPairSync } from "node:crypto";
 import { expect, test } from "vitest";
 
 import { parseEnv } from "@/server/env";
+
+function base64Key(type: "ed25519" | "x25519") {
+  // The two calls are the same, but the types want a fixed name in each.
+  const { privateKey } =
+    type === "ed25519"
+      ? generateKeyPairSync("ed25519")
+      : generateKeyPairSync("x25519");
+  return privateKey.export({ format: "der", type: "pkcs8" }).toString("base64");
+}
 
 const valid = {
   DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
   BETTER_AUTH_SECRET: "x".repeat(32),
   BETTER_AUTH_URL: "http://localhost:3000",
   ENGINE_URL: "http://localhost:8080",
+  ENGINE_TOKEN_PRIVATE_KEY: base64Key("ed25519"),
 };
 
 test("accepts valid settings", () => {
-  expect(parseEnv(valid)).toEqual(valid);
+  const { ENGINE_TOKEN_PRIVATE_KEY, ...others } = parseEnv(valid);
+  expect(others).toEqual({ ...valid, ENGINE_TOKEN_PRIVATE_KEY: undefined });
+  expect(ENGINE_TOKEN_PRIVATE_KEY.asymmetricKeyType).toBe("ed25519");
 });
 
 test("names every missing setting", () => {
   for (const name of Object.keys(valid)) {
     expect(() => parseEnv({ ...valid, [name]: undefined })).toThrow(name);
+  }
+});
+
+test("accepts only an Ed25519 private key", () => {
+  for (const key of ["", "replace-me", base64Key("x25519")]) {
+    const parse = () => parseEnv({ ...valid, ENGINE_TOKEN_PRIVATE_KEY: key });
+    expect(parse).toThrow("ENGINE_TOKEN_PRIVATE_KEY must be an Ed25519");
   }
 });
 
@@ -25,8 +45,9 @@ test("does not repeat wrong values in the error", () => {
       ...valid,
       DATABASE_URL: "mysql://user:hunter2@host/db",
       BETTER_AUTH_SECRET: "short-secret",
+      ENGINE_TOKEN_PRIVATE_KEY: "broken-key",
     });
 
   expect(parse).toThrow(/DATABASE_URL.*BETTER_AUTH_SECRET/);
-  expect(parse).not.toThrow(/hunter2|short-secret/);
+  expect(parse).not.toThrow(/hunter2|short-secret|broken-key/);
 });
