@@ -56,11 +56,18 @@ pub fn detect_type<'a>(values: impl IntoIterator<Item = &'a str>) -> ColumnType 
 }
 
 pub fn is_missing(value: &str) -> bool {
+    missing_marker(value).is_some()
+}
+
+/// Names the marker that makes a cell missing. Blank cells are `empty`.
+pub fn missing_marker(value: &str) -> Option<&'static str> {
     let value = value.trim();
-    value.is_empty()
-        || MISSING_MARKERS
-            .iter()
-            .any(|marker| marker.eq_ignore_ascii_case(value))
+    if value.is_empty() {
+        return Some("empty");
+    }
+    MISSING_MARKERS
+        .into_iter()
+        .find(|marker| marker.eq_ignore_ascii_case(value))
 }
 
 /// Accepts plain numbers such as `-4.50`. Currency, units and `1e5` are not.
@@ -163,6 +170,8 @@ mod tests {
         for value in ["0", "-", "Nadia", "nil"] {
             assert!(!is_missing(value), "{value:?}");
         }
+        assert_eq!(missing_marker(" n/a "), Some("N/A"));
+        assert_eq!(missing_marker("  "), Some("empty"));
     }
 
     #[test]

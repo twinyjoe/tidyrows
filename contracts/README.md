@@ -18,4 +18,6 @@ In a report:
 
 - Row numbers match a spreadsheet: the header is row 1, so the first data row is 2.
 - `examples` and duplicate `rows` list at most 5 entries. The counts next to them are always complete.
+- When a column has more than 5 examples, each kind of problem keeps some, so many missing cells cannot hide an outlier.
+- `topValues` lists the 3 most common values. Equal counts go in alphabetical order.
 - `value` in the score, `ratio`, `statistics` and `outlierLimits` are `null` when there is nothing to calculate.
