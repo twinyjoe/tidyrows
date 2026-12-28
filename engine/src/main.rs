@@ -1,11 +1,7 @@
-mod config;
-mod routes;
-
 use std::{error::Error, net::Ipv4Addr, process::ExitCode};
 
+use tidyrows_engine::{config::Config, routes};
 use tokio::net::TcpListener;
-
-use crate::config::Config;
 
 #[tokio::main]
 async fn main() -> ExitCode {

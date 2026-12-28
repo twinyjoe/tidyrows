@@ -68,7 +68,9 @@ export async function getReport(userId: string, reportId: string) {
 ```
 engine/src/
   main.rs       startup
+  lib.rs        the modules, so tests can use them
   config.rs     settings
+  error.rs      the one error type
   auth.rs       token checks
   routes/       HTTP handlers
   jobs.rs       job state and limits

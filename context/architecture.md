@@ -189,6 +189,7 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | Rust | 1.101 | Current stable |
 | `axum` / `tokio` / `serde` | 0.8.9 / 1.55.1 / 1.0.230 | Current |
 | `polars` | 0.55.2, exact | Minor releases before 1.0 can break code |
+| `chrono` / `thiserror` | 0.4.46 / 2.0.27 | Dates and error types |
 | `object_store` | 0.14.3 | Needs Rust 1.95 or later |
 
 **Prisma 7 setup**
