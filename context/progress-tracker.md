@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is in progress on the `accounts-upload` branch.
 **Last updated:** 28 December 2026
-**Now:** Joe reviews milestone 2, step 3.
-**Next:** milestone 2, step 4.
+**Now:** Joe reviews milestone 2, step 4.
+**Next:** milestone 2, step 5.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -42,7 +42,7 @@ Done when a visitor can open the demo and see a correct report.
 - [x] 1. Sign up, log in and log out with email and password
 - [x] 2. File records in the database, with ownership tests
 - [x] 3. Engine accepts one upload with a short-lived token and stores it on local disk
-- [ ] 4. Upload page with progress and cancel
+- [x] 4. Upload page with progress and cancel
 - [ ] 5. Run analysis as a job, save the report and show it
 - [ ] 6. Handle bad, empty and oversized files, and encodings other than UTF-8
 - [ ] 7. Browser test of an upload, in CI
@@ -115,6 +115,7 @@ Done when a stranger can use the live demo and open a shared report.
 - **npm audit warnings:** Prisma 7.10.1's command-line tool brings in `effect` 3.20.0 and `mysql2` 3.24.4, both with high-severity warnings. The client the app uses does not depend on them. npm's fix is Prisma 8, which Better Auth does not support. Check again before launch.
 - **Login limits:** Better Auth counts repeated login tries in memory and trusts the `X-Forwarded-For` header. Before launch, count them in the database and set the header that the host controls.
 - **Unconfirmed emails:** without an email service, anyone can sign up with an address that is not theirs. Such an account is never joined to a Google or GitHub login with the same address.
+- **Unfinished uploads:** a cancelled or failed upload leaves a record that still waits for its file. If the engine is killed during an upload, a partial file can stay on disk. If someone cancels just as the file is saved, the whole file stays. Remove all three when reports can be deleted (milestone 3).
 - **Large files:** duplicates and exact quartiles can use a lot of memory even with streaming.
 - **Polars changes:** its Rust API changes between minor versions. Keep it pinned.
 - **Ambiguous dates:** `03/04/2026` has two readings. Ask the user, never guess.

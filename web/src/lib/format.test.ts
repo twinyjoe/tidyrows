@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { formatNumber, formatPercent, plural } from "@/lib/format";
+import { formatBytes, formatNumber, formatPercent, plural } from "@/lib/format";
 
 test("keeps small numbers readable", () => {
   expect(formatNumber(1234.567)).toBe("1,234.57");
@@ -17,4 +17,12 @@ test("shows 100% only when nothing is wrong", () => {
 test("matches the word to the count", () => {
   expect(plural(1, "row")).toBe("1 row");
   expect(plural(1200, "row")).toBe("1,200 rows");
+});
+
+test("shows file sizes in the largest unit that fits", () => {
+  const mb = 1024 * 1024;
+  expect(formatBytes(1)).toBe("1 byte");
+  expect(formatBytes(1536)).toBe("1.5 KB");
+  expect(formatBytes(100 * mb)).toBe("100 MB");
+  expect(formatBytes(100 * mb + 1)).toBe("100.1 MB");
 });

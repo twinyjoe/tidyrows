@@ -26,3 +26,17 @@ export function formatPercent(ratio: number) {
 export function plural(count: number, one: string, many = `${one}s`) {
   return `${formatCount(count)} ${count === 1 ? one : many}`;
 }
+
+const oneDecimal = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 1,
+  // Rounds up, so a file just over a limit never seems to fit.
+  roundingMode: "ceil",
+});
+
+/** `formatBytes(1536)` gives "1.5 KB". One KB is 1024 bytes. */
+export function formatBytes(bytes: number) {
+  if (bytes < 1024) return plural(bytes, "byte");
+  const kilobytes = bytes / 1024;
+  if (kilobytes < 1024) return `${oneDecimal.format(kilobytes)} KB`;
+  return `${oneDecimal.format(kilobytes / 1024)} MB`;
+}

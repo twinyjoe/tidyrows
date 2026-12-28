@@ -11,7 +11,7 @@ export default function HomePage() {
       </p>
       <p className="text-muted-foreground">
         This app is still being built. You can already see the report for a
-        sample file. Uploading your own comes next.
+        sample file. Reports for your own files come next.
       </p>
       <div className="flex flex-wrap gap-3">
         <ButtonLink href="/demo">Try the sample</ButtonLink>

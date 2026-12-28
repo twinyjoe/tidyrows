@@ -218,7 +218,7 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 |---|---|
 | `DATABASE_URL`, `DIRECT_URL` | Web |
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Web |
-| `ENGINE_URL`, `NEXT_PUBLIC_ENGINE_URL` | Web |
+| `ENGINE_URL`, which browsers must reach too, because they upload there | Web |
 | `ENGINE_TOKEN_PRIVATE_KEY` (one line of base64) | Web |
 | `PORT` (default 8080) | Engine |
 | `ENGINE_TOKEN_PUBLIC_KEY` (one line of base64) | Engine |
