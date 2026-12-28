@@ -1,0 +1,109 @@
+# UI context
+
+The brief sets the tools: Tailwind, shadcn/ui and Recharts. It sets no visual style, so **everything about look and wording here is Proposed**.
+
+## Direction
+
+TidyRows should feel like a clear lab report: calm, neutral and easy to scan. The page is black, white and grey. Colour is kept for data and status, so a problem stands out when there is one.
+
+- The user should know within a few seconds how healthy the file is and what to fix first.
+- Say what was found, where it is, and what can be done about it.
+- Numbers matter more than decoration. No gradients, no illustrations of robots or sparkles.
+
+## Pages
+
+| Route | Who | Purpose |
+|---|---|---|
+| `/` | Everyone | What it does, with "Try the sample" and "Sign up" |
+| `/demo` | Everyone | The full flow on the built-in sample |
+| `/login`, `/signup` | Signed out | Accounts |
+| `/reports` | Owner | Report history and the upload button |
+| `/reports/[id]` | Owner | Score, problems and column summary |
+| `/reports/[id]/clean` | Owner | Choose fixes, preview, download |
+| `/s/[token]` | Anyone with the link | Shared read-only report |
+
+## Report page, top to bottom
+
+1. File name, row and column counts, date, and the actions "Clean this file" and "Share".
+2. The score, with the four parts that produced it.
+3. Problems, most affected cells first. Each links to its columns.
+4. Column table: name, type, missing, distinct, and a small distribution.
+5. Column details, opened from the table: statistics, chart and examples.
+
+## Clean page
+
+- Options on the left and preview on the right. They stack on small screens.
+- Changing an option marks the preview as out of date. "Update preview" runs it.
+- The preview shows the first 100 rows. Changed cells have a tinted background and a small marker, and show the old value on hover or focus.
+- Above the table, show totals for the whole file, such as "312 rows removed" and "1,204 cells changed".
+- "Download clean file" is available only when the preview is up to date.
+- Keep this line visible: "Your original file stays unchanged."
+
+## Theme
+
+Start from shadcn/ui's neutral theme and use its CSS variables. Do not put raw colours in components. Support light and dark mode, following the system setting.
+
+| Item | Choice |
+|---|---|
+| Font | Geist Sans, with Geist Mono for cell values |
+| Numbers in tables | Right-aligned with `tabular-nums` |
+| Corners | 8px |
+| Main button | Near-black in light mode, near-white in dark mode |
+| Page width | Up to 1200px. Preview tables scroll inside their own area. |
+
+### Problem colours
+
+Each problem type keeps its colour everywhere.
+
+| Problem | Token | Light | Dark |
+|---|---|---|---|
+| Missing | `--issue-missing` | `#257de0` | `#338ced` |
+| Duplicates | `--issue-duplicate` | `#f47230` | `#e76624` |
+| Outliers | `--issue-outlier` | `#00b894` | `#00a888` |
+| Format | `--issue-format` | `#f2a600` | `#d28e05` |
+
+Keep this order when problems appear next to each other in a chart. The order keeps neighbours distinct for colour-blind readers. Orange, aqua and yellow are faint on white, so always add a text label, and never use these colours for text.
+
+### Score bands
+
+| Score | Label | Icon |
+|---|---|---|
+| 90–100 | Healthy | check |
+| 70–89 | Needs some cleaning | alert |
+| 0–69 | Needs a lot of cleaning | cross |
+
+Always show the number, label and icon together. Never rely on colour alone.
+
+## Charts
+
+- Use Recharts through shadcn's chart component.
+- Numbers get a histogram. Text gets horizontal bars of the top values. Dates get a count over time.
+- One vertical axis per chart. No pie charts, 3D or dual axes.
+- A single-series chart has no legend. Its title says what it shows.
+- Every chart has a tooltip and a table with the same values.
+- Send grouped data to the browser, never the raw column.
+
+## States every screen needs
+
+| State | What to show |
+|---|---|
+| Empty history | One sentence, an upload button and the sample link |
+| Uploading | File name, percentage, amount sent and a cancel button |
+| Analysing | The current step in words. No invented percentage. |
+| Failed | What went wrong, what to do next, and a retry when it can help |
+| No problems | "No problems found", with the column summary still visible |
+| Shared link turned off | "This report is not available." Nothing about the owner. |
+
+## Wording
+
+- Use plain words: "missing values", not "nulls". Explain z-score and IQR in a tooltip.
+- Buttons name the action: "Upload CSV", "Download clean file".
+- Errors are specific: "Row 214 has 9 values, but the header has 8 columns."
+- Call outliers "unusual values worth checking", never "errors".
+
+## Accessibility
+
+- Aim for WCAG 2.2 AA.
+- Everything works with a keyboard, including the upload area and the table.
+- Announce upload and analysis changes with a polite live region.
+- Respect reduced motion.

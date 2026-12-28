@@ -1,0 +1,112 @@
+# Progress tracker
+
+**Status:** planning only. No code yet.
+**Last updated:** 28 December 2026
+**Now:** Joe reviews the milestone 0 plan.
+**Next:** milestone 0, step 1.
+
+The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
+
+## Milestones
+
+### 0. Setup (about half a week)
+
+One step at a time. Joe reviews each step before it is committed and the next one starts.
+
+- [ ] 1. Create the repository: current files on `main`, then a `setup` branch
+- [ ] 2. Engine with `GET /health`
+- [ ] 3. Web app with a plain home page
+- [ ] 4. Prisma 7 connected to the local `tidyrows` database
+- [ ] 5. Better Auth base and the first migration. Sign-up and login stay off until milestone 2.
+- [ ] 6. Web app checks the database and the engine at `/api/health`
+- [ ] 7. Public GitHub repository `tidyrows`, with CI for formatting, linting, type checks and tests
+- [ ] 8. Finish the README and the commands in `CLAUDE.md`, then test them in a new clone
+
+Done when a new clone runs locally from the README and CI passes.
+
+### 1. Sample report (about 1 week)
+
+- [ ] Make the messy sample CSV
+- [ ] Read a CSV and detect column types
+- [ ] Calculate the column summary, missing values, duplicates and outliers
+- [ ] Calculate the quality score
+- [ ] Create and check service tokens
+- [ ] Show the report at `/demo`
+
+Done when a visitor can open the demo and see a correct report.
+
+### 2. Accounts and upload (about 1 week)
+
+- [ ] Sign up, log in and log out
+- [ ] Upload with progress, using a short-lived token
+- [ ] Store the original on local disk
+- [ ] Run analysis as a job and save the report
+- [ ] Handle bad, empty and oversized files
+- [ ] Add ownership tests
+
+Done when a user can upload their own file and nobody else can reach it.
+
+### 3. History (about half a week)
+
+- [ ] List, reopen and delete reports
+- [ ] Finish column details and charts
+
+Done when a user can leave, come back and find their report.
+
+### 4. Cleaning (about 1 week)
+
+- [ ] Spaces, dates and names
+- [ ] Duplicates, missing values and outliers
+- [ ] Min-max and z-score scaling
+- [ ] Preview and download
+- [ ] Cleaning in the demo
+- [ ] Test that the original never changes
+
+Done when the downloaded file matches the preview and the original is untouched.
+
+### 5. Share and launch (about 1 week)
+
+- [ ] Create and revoke share links
+- [ ] Move files to Cloudflare R2
+- [ ] Test memory and speed with a large file, then set the upload limit
+- [ ] Add a Dockerfile for the engine
+- [ ] Create the Neon database on PostgreSQL 16
+- [ ] Deploy the web app, engine and database
+- [ ] Finish the README with screenshots and a live link
+
+Done when a stranger can use the live demo and open a shared report.
+
+## Open questions
+
+| # | Question | Suggestion | Needed by |
+|---|---|---|---|
+| 1 | Does "names" mean people's names in cells, column names, or both? | People's names in cells, as written in the overview | Milestone 4 |
+| 2 | Railway or Fly.io for the engine? | Test both with a 100 MB file | Milestone 5 |
+| 3 | What is the largest allowed upload? | Start at 100 MB, then measure | Milestone 2 |
+| 4 | Email and password only, or also Google or GitHub login? | Email and password first | Milestone 2 |
+| 5 | Is password reset in the first version? It needs an email service. | Add it before the public launch | Milestone 5 |
+| 6 | How long are files kept? | Delete files after 30 days and keep the report | Milestone 5 |
+| 7 | What may a shared report show? | Score, problem counts, charts of those counts and column names, but no cell values | Milestone 5 |
+
+## Decision log
+
+| Date | Decision | Source |
+|---|---|---|
+| 28 Dec 2026 | Stack, first version, later work and the four product rules | Joe's brief |
+| 28 Dec 2026 | Development uses Claude Code in the terminal | Joe |
+| 28 Dec 2026 | PostgreSQL 16 everywhere: the installed one locally, the same version in CI and on Neon | Joe |
+| 28 Dec 2026 | No Docker for local development. The engine runs with cargo and gets a Dockerfile in milestone 5. | Joe |
+| 28 Dec 2026 | npm for the web app | Joe |
+| 28 Dec 2026 | Commit each step after Joe reviews it: current files on `main`, then milestone 0 on `setup`. Never commit `.env` files or secrets. | Joe |
+| 28 Dec 2026 | Public GitHub repository named `tidyrows`. Commits use Joe's GitHub no-reply address. | Joe |
+
+## Known risks
+
+- **Prisma versions:** npm installs Prisma 8 by default, and Better Auth does not support it yet. Install 7.10.1 explicitly.
+- **Large files:** duplicates and exact quartiles can use a lot of memory even with streaming.
+- **Polars changes:** its Rust API changes between minor versions. Keep it pinned.
+- **Ambiguous dates:** `03/04/2026` has two readings. Ask the user, never guess.
+
+## Ideas for later
+
+- Splitting a file into related tables (from the brief)

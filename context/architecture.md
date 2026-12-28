@@ -1,0 +1,221 @@
+# Architecture
+
+## The parts
+
+| Part | Built with | Owns |
+|---|---|---|
+| Web app | Next.js, TypeScript, Tailwind, shadcn/ui, Recharts | Pages, accounts, permissions, the database, issuing tokens |
+| Data service ("engine") | Rust, Axum, Tokio, Polars, Serde | Receiving files, analysing them, cleaning them, writing output |
+| Database | PostgreSQL 16 through Prisma 7 (installed locally, Neon when deployed) | Users, file records, reports, cleaning runs, share links |
+| File storage | Local disk first, then Cloudflare R2 | Original files, clean files, job results |
+
+**Proposed:** only the web app talks to PostgreSQL. The engine knows about files and jobs, never about users. This keeps every permission check in one codebase.
+
+## How a file moves through the system
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant W as Next.js
+    participant E as Rust engine
+    participant S as Storage
+    B->>W: Ask to upload (name, size)
+    W->>W: Check session, create Dataset
+    W-->>B: datasetId + short-lived upload token
+    B->>E: Send the file with the token
+    E->>S: Stream to a temporary key, then finalise
+    E-->>B: Stored
+    B->>W: Upload finished
+    W->>E: Start analysis (service token)
+    loop Until done
+        B->>W: Job status?
+        W->>E: Job status? (service token)
+    end
+    W->>W: Save the report in PostgreSQL
+    W-->>B: Show the report
+```
+
+The browser sends the file straight to the engine. It does not pass through Next.js, because Vercel Functions reject request bodies over 4.5 MB by default. A 20 MiB limit exists in beta on paid plans, which is still small for this app.
+
+Cleaning works the same way: Next.js checks ownership, then starts a job on the engine with the chosen options. The job writes a new file. The preview reads the first rows of that file, and the download returns the same file, so the two cannot disagree.
+
+## Tokens
+
+**Proposed:** every engine route except `GET /health` needs a signed JWT. Next.js holds an Ed25519 private key and the engine holds only the public key, so the engine cannot create tokens.
+
+| Claim | Meaning |
+|---|---|
+| `iss`, `aud` | Fixed values, always checked |
+| `exp` | 5 minutes for uploads, 1 minute for everything else |
+| `scope` | One of `upload`, `analyze`, `clean`, `status`, `preview`, `download`, `delete` |
+| `dataset_id` | The only dataset this token works for |
+| `run_id` | Set for `preview` and `download` of a clean file |
+| `max_bytes` | Upload tokens only |
+
+- The engine fixes the accepted algorithm and never reads it from the token header.
+- Expiry is checked when the request starts, so a slow upload is not cut off.
+- A dataset accepts one upload. If the original already exists, the engine returns 409. This also stops a token from being reused.
+- Only `upload` and `download` tokens reach the browser. The rest stay between servers.
+- CORS on the engine allows only the web app's origin. CORS is not a permission check.
+- Tokens and file contents are never logged.
+
+## Demo
+
+Next.js issues tokens for a reserved `dataset_id` of `sample`, whose file ships with the engine. The engine refuses the `upload` and `delete` scopes for it. Demo results are temporary, with no database records. **Proposed:** limit how often one visitor can start a demo job.
+
+## Data model (Proposed)
+
+Better Auth generates `User`, `Session`, `Account` and `Verification`. The app adds:
+
+| Model | Main fields |
+|---|---|
+| `Dataset` | `id`, `userId`, `originalName`, `sizeBytes`, `status`, `errorCode`, `createdAt` |
+| `Report` | `id`, `datasetId`, `score`, `scoreVersion`, `rowCount`, `columnCount`, `summary` (JSON), `createdAt` |
+| `CleanRun` | `id`, `datasetId`, `options` (JSON), `status`, `changes` (JSON), `errorCode`, `createdAt` |
+| `ShareLink` | `id`, `reportId`, `token` (unique), `revokedAt`, `createdAt` |
+
+`Dataset.status` moves through `awaiting_upload → uploaded → analyzing → ready`, or to `failed`. Deleting a dataset deletes its report, runs, links and stored files. If file deletion fails, keep the record marked for deletion and try again.
+
+## Storage
+
+Use the Rust `object_store` crate. It has one interface for local disk and S3-compatible storage such as R2, so switching is a configuration change.
+
+```
+datasets/{datasetId}/original.csv        written once, never changed
+datasets/{datasetId}/analysis.json       job state and result
+datasets/{datasetId}/runs/{runId}.csv    clean file
+datasets/{datasetId}/runs/{runId}.json   job state and result
+```
+
+- Keys use generated ids. The user's file name is stored in the database for display and never used in a path.
+- With R2, the engine copies a file to temporary local disk before Polars reads it, and removes the copy afterwards.
+- Container disks are usually wiped on redeploy. The public deployment needs R2, or a mounted volume.
+
+## Jobs
+
+**Proposed:** the engine runs jobs inside its own process, with no separate queue.
+
+- Polars work runs through `tokio::task::spawn_blocking`, so it does not block web requests.
+- A semaphore limits how many jobs run at once. Start with 2.
+- Job state is written to storage with a last-updated time. If a running job has not updated for 2 minutes, Next.js marks it failed and offers a retry.
+- Next.js saves a finished result the next time its status is read, including when the user returns later. Saving twice must be harmless.
+- This assumes one engine instance. More than one needs a shared queue.
+
+## Reading CSV files
+
+1. Check the size, then detect encoding and delimiter from the first part of the file. **Proposed:** support UTF-8, UTF-16 with a byte order mark, and Windows-1252, separated by commas, semicolons or tabs.
+2. If needed, write a temporary UTF-8 working copy. The original stays as uploaded.
+3. Read every column as text first, then detect types. Otherwise values such as `00123` lose their zeros.
+4. Reject an empty file, a file with no header, or rows with the wrong number of fields. Name the first bad row.
+
+**What can be chunked**
+
+| Work | Memory use |
+|---|---|
+| Upload, encoding conversion, trimming, dates, names | Small and steady |
+| Counts, minimum, maximum, mean, standard deviation | Small and steady |
+| Duplicate detection | Grows with the number of distinct rows |
+| Exact quartiles, medians and distinct counts | Can grow with the column size |
+
+Use the Polars lazy API with its streaming engine. Polars quietly falls back to in-memory work for operations that cannot stream, so measure peak memory on a large file. Set the public upload limit from that measurement. **Proposed** starting limit: 100 MB.
+
+## Order of cleaning steps
+
+1. Mark missing values
+2. Fix spaces, names and dates
+3. Remove duplicate rows
+4. Handle outliers
+5. Fill or drop missing values
+6. Scale numbers
+
+Statistics for each step come from the output of the step before it. Z-score uses the population standard deviation. A column where every value is equal scales to 0, with a warning. Blank cells stay blank.
+
+## Sharing
+
+- A share link holds a random token of at least 128 bits, not the report id.
+- It opens a read-only page without login. Revoking it takes effect on the next request.
+- **Proposed:** shared pages show the score, problem counts and charts of those counts. They leave out rows, example values, minimum and maximum values, value distributions, the original file name and all downloads, because those can contain personal data. Column names are shown, and the share dialog says so.
+- Shared pages are marked `noindex`.
+
+## Repository layout (Proposed)
+
+```
+web/          Next.js app, including prisma/
+engine/       Rust service
+contracts/    Example JSON messages, tested by both sides
+fixtures/     Small messy CSV files with expected results
+context/      These files
+CLAUDE.md     Loaded by Claude Code, points to context/
+```
+
+## Local development
+
+No Docker. Each part runs directly on the machine:
+
+| Part | How it runs | Address |
+|---|---|---|
+| Web app | `npm run dev` in `web/` | `localhost:3000` |
+| Engine | `cargo run` in `engine/` | `localhost:8080` |
+| Database | The installed PostgreSQL 16, database `tidyrows` | `localhost:5432` |
+
+The app connects as its own database role, also called `tidyrows`. The role needs `CREATEDB`, because `prisma migrate dev` creates a temporary shadow database. CI uses PostgreSQL 16 too.
+
+## Deployment
+
+| Part | Host | State |
+|---|---|---|
+| Web app | Vercel | From the brief |
+| Database | Neon, created on PostgreSQL 16 to match local and CI (Neon's default is 18) | Host from the brief, version from Joe |
+| Files | Cloudflare R2 | From the brief, after local disk |
+| Engine | Railway or Fly.io, in Docker. The Dockerfile is added in milestone 5. | Host is **Open** |
+
+Before choosing the engine host, check its memory per price, request size and duration limits, and idle behaviour with a real 100 MB upload.
+
+## Versions
+
+Checked against the npm, crates.io, Node.js and Rust release lists on 28 December 2026.
+
+| Package | Use | Why |
+|---|---|---|
+| `prisma`, `@prisma/client`, `@prisma/adapter-pg` | 7.10.1, exact | npm's latest `prisma` is 8.0.1, which Better Auth's adapter does not support |
+| `better-auth`, `@better-auth/prisma-adapter` | 1.7.32 | Supports Prisma 5 to 7 |
+| `auth` | 1.7.32 | Better Auth's generator. The older `@better-auth/cli` stopped at 1.4.21. |
+| `typescript` | 6.0.3 | TypeScript 7 is out, but the lint packages accept only versions below 6.1 |
+| `eslint` | 9.39.5 | Version 10 is out, but the React, import and accessibility plugins inside `eslint-config-next` accept only up to 9 |
+| `next` | 16.5.3 | Current |
+| `tailwindcss` / `recharts` | 4.3.5 / 3.11.3 | Current |
+| PostgreSQL | 16 | Joe's installed version, used everywhere |
+| Node.js | 26 LTS | Meets the Prisma and Next.js minimums |
+| Rust | 1.101 | Current stable |
+| `axum` / `tokio` / `serde` | 0.8.9 / 1.55.1 / 1.0.230 | Current |
+| `polars` | 0.55.2, exact | Minor releases before 1.0 can break code |
+| `object_store` | 0.14.3 | Needs Rust 1.95 or later |
+
+**Prisma 7 setup**
+
+- Install with explicit versions. A plain `npm install prisma` brings in version 8.
+- The generator is `prisma-client` and needs an `output` path.
+- The database URL lives in the Prisma config file, not in `schema.prisma`. From 7.10, `prisma init` names that file `prisma7.config.ts`.
+- The client needs a driver adapter, here `PrismaPg`.
+- With Neon, use the direct URL for migrations and the pooled URL in the app.
+- Better Auth can generate its models but cannot migrate them. Use `prisma migrate`.
+
+## Settings
+
+| Name | Used by |
+|---|---|
+| `DATABASE_URL`, `DIRECT_URL` | Web |
+| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Web |
+| `ENGINE_URL`, `NEXT_PUBLIC_ENGINE_URL` | Web |
+| `ENGINE_TOKEN_PRIVATE_KEY` | Web |
+| `ENGINE_TOKEN_PUBLIC_KEY`, `WEB_ORIGIN` | Engine |
+| `STORAGE_BACKEND`, `STORAGE_LOCAL_PATH` | Engine |
+| `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Engine |
+
+## Sources
+
+- [Better Auth: Prisma adapter](https://better-auth.com/docs/adapters/prisma)
+- [Prisma 7 setup](https://www.prisma.io/docs/ai/prompts/prisma-7)
+- [Vercel: 20 MiB request bodies](https://vercel.com/changelog/vercel-functions-now-support-request-bodies-up-to-20mib)
+- [Next.js 16 upgrade guide](https://nextjs.org/docs/app/guides/upgrading/version-16)
+- [Polars streaming](https://docs.polars.io/user-guide/concepts/streaming/)
