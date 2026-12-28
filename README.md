@@ -103,4 +103,13 @@ Open <http://localhost:3000> and choose **Try the sample** to see a report. To c
 | | `npm test` |
 | | `npm run build` |
 
+The browser test opens the demo with both services running, and starts them if needed. In `web/`:
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+The first command downloads a test browser and is needed only once.
+
 GitHub runs the same checks on every push.

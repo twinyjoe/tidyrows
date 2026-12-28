@@ -61,6 +61,7 @@ Web app, run in `web/` with Node 26 (`nvm use`):
 | Install, and generate the Prisma client | `npm ci` |
 | Run on port 3000 | `npm run dev` |
 | Test | `npm test` |
+| Browser test, with both services | `npm run test:e2e` (first time: `npx playwright install chromium`) |
 | Lint | `npm run lint` |
 | Type check | `npm run typecheck` |
 | Format | `npm run format` (`npm run format:check` only checks) |

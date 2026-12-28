@@ -186,6 +186,7 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | `next` | 16.5.3 | Current |
 | `@base-ui/react` / `lucide-react` | 1.10.0 / 1.96.0 | Behind the shadcn/ui components, and icons |
 | `class-variance-authority` / `cn` | 0.7.1 / 0.5.2 | Class names in shadcn/ui components. `cn` is made by shadcn. |
+| `@playwright/test` | 1.66.1 | Browser test of the demo, with both services running |
 | `tailwindcss` / `recharts` | 4.3.5 / 3.11.3 | Current |
 | PostgreSQL | 16 | Joe's installed version, used everywhere |
 | Node.js | 26 LTS | Meets the Prisma and Next.js minimums |
