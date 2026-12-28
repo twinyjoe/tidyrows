@@ -75,7 +75,7 @@ Better Auth generates `User`, `Session`, `Account` and `Verification`. The app a
 | `CleanRun` | `id`, `datasetId`, `options` (JSON), `status`, `changes` (JSON), `errorCode`, `createdAt` |
 | `ShareLink` | `id`, `reportId`, `token` (unique), `revokedAt`, `createdAt` |
 
-`Dataset.status` moves through `awaiting_upload → uploaded → analyzing → ready`, or to `failed`. Deleting a dataset deletes its report, runs, links and stored files. If file deletion fails, keep the record marked for deletion and try again.
+`Dataset.status` moves through `awaiting_upload → uploaded → analyzing → ready`, or to `failed`. Deleting a dataset deletes its report, runs, links and stored files. If file deletion fails, keep the record marked for deletion and try again. The database refuses to delete a user who still has datasets, because their stored files would be left behind.
 
 ## Storage
 

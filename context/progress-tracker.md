@@ -1,9 +1,9 @@
 # Progress tracker
 
-**Status:** milestone 0 is done and merged. Milestone 1 is finished in pull request 2, which is not merged yet. Milestone 2 is in progress on the `accounts-upload` branch, which starts from it.
+**Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is in progress on the `accounts-upload` branch.
 **Last updated:** 28 December 2026
-**Now:** Joe reviews milestone 2, step 1, and merges pull request 2.
-**Next:** milestone 2, step 2.
+**Now:** Joe reviews milestone 2, step 2.
+**Next:** milestone 2, step 3.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -40,7 +40,7 @@ Done when a visitor can open the demo and see a correct report.
 ### 2. Accounts and upload (about 1 week)
 
 - [x] 1. Sign up, log in and log out with email and password
-- [ ] 2. File records in the database, with ownership tests
+- [x] 2. File records in the database, with ownership tests
 - [ ] 3. Engine accepts one upload with a short-lived token and stores it on local disk
 - [ ] 4. Upload page with progress and cancel
 - [ ] 5. Run analysis as a job, save the report and show it
