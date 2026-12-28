@@ -2,13 +2,13 @@
 
 A CSV data health checker. Upload a messy file, see what is wrong with it, fix it, and download a clean copy.
 
-**Status:** in setup. Only the engine runs so far.
+**Status:** in setup. The engine and a plain home page run so far.
 
 ## How it is built
 
 | Folder | What it holds |
 |---|---|
-| `web/` | Next.js app: pages, accounts, permissions and the database (added in setup step 3) |
+| `web/` | Next.js app: pages, accounts, permissions and the database |
 | `engine/` | Rust service: reads, checks and cleans CSV files |
 | `contracts/` | Example JSON messages that both services are tested against |
 | `fixtures/` | Small messy CSV files with expected results |
@@ -32,3 +32,14 @@ cargo run
 Then open <http://localhost:8080/health>. It should show `{"status":"ok"}`. To use another port, run `PORT=9000 cargo run`.
 
 The first run downloads the Rust version named in `engine/rust-toolchain.toml`.
+
+## Run the web app
+
+```bash
+nvm install
+cd web
+npm ci
+npm run dev
+```
+
+Then open <http://localhost:3000>.

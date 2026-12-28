@@ -54,7 +54,17 @@ Engine, run in `engine/`:
 | Lint | `cargo clippy --all-targets -- -D warnings` |
 | Format | `cargo fmt` (`cargo fmt --check` only checks) |
 
-Add the web commands here in milestone 0, step 3.
+Web app, run in `web/` with Node 26 (`nvm use`):
+
+| Task | Command |
+|---|---|
+| Install | `npm ci` |
+| Run on port 3000 | `npm run dev` |
+| Test | `npm test` |
+| Lint | `npm run lint` |
+| Type check | `npm run typecheck` |
+| Format | `npm run format` (`npm run format:check` only checks) |
+| Production build | `npm run build` |
 
 ## Git
 

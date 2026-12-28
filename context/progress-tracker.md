@@ -1,9 +1,9 @@
 # Progress tracker
 
-**Status:** milestone 0 in progress. The engine answers `GET /health`.
+**Status:** milestone 0 in progress. The engine answers `GET /health` and the web app shows a plain home page.
 **Last updated:** 28 December 2026
-**Now:** Joe reviews milestone 0, step 2.
-**Next:** milestone 0, step 3.
+**Now:** Joe reviews milestone 0, step 3.
+**Next:** milestone 0, step 4. Joe first creates the `tidyrows` database role and database.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -15,7 +15,7 @@ One step at a time. Joe reviews each step before it is committed and the next on
 
 - [x] 1. Create the repository: current files on `main`, then a `setup` branch
 - [x] 2. Engine with `GET /health`
-- [ ] 3. Web app with a plain home page
+- [x] 3. Web app with a plain home page
 - [ ] 4. Prisma 7 connected to the local `tidyrows` database
 - [ ] 5. Better Auth base and the first migration. Sign-up and login stay off until milestone 2.
 - [ ] 6. Web app checks the database and the engine at `/api/health`
@@ -103,6 +103,7 @@ Done when a stranger can use the live demo and open a shared report.
 ## Known risks
 
 - **Prisma versions:** npm installs Prisma 8 by default, and Better Auth does not support it yet. Install 7.10.1 explicitly.
+- **ESLint 9:** no longer supported by its authors, but the Next.js lint plugins do not accept 10 yet. Check again before launch.
 - **Large files:** duplicates and exact quartiles can use a lot of memory even with streaming.
 - **Polars changes:** its Rust API changes between minor versions. Keep it pinned.
 - **Ambiguous dates:** `03/04/2026` has two readings. Ask the user, never guess.
