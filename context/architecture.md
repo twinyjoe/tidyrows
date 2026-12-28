@@ -178,7 +178,7 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | Package | Use | Why |
 |---|---|---|
 | `prisma`, `@prisma/client`, `@prisma/adapter-pg` | 7.10.1, exact | npm's latest `prisma` is 8.0.1, which Better Auth's adapter does not support |
-| `better-auth`, `@better-auth/prisma-adapter` | 1.7.32 | Supports Prisma 5 to 7 |
+| `better-auth` | 1.7.32 | Supports Prisma 5 to 7. Includes its Prisma adapter, so import that from `better-auth/adapters/prisma`. |
 | `auth` | 1.7.32 | Better Auth's generator. The older `@better-auth/cli` stopped at 1.4.21. |
 | `typescript` | 6.0.3 | TypeScript 7 is out, but the lint packages accept only versions below 6.1 |
 | `eslint` | 9.39.5 | Version 10 is out, but the React, import and accessibility plugins inside `eslint-config-next` accept only up to 9. ESLint no longer supports version 9, so move to 10 once those plugins accept it. |

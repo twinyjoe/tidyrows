@@ -43,7 +43,7 @@ sudo -u postgres createdb --owner=tidyrows tidyrows
 cp web/.env.example web/.env
 ```
 
-Then open `web/.env` and replace `your-password`. Git ignores this file.
+Then open `web/.env`, replace `your-password`, and set `BETTER_AUTH_SECRET` to the output of `openssl rand -base64 32`. Git ignores this file.
 
 ## Run the web app
 
@@ -51,6 +51,7 @@ Then open `web/.env` and replace `your-password`. Git ignores this file.
 nvm install
 cd web
 npm ci
+npm run db:deploy
 npm run dev
 ```
 

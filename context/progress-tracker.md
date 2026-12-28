@@ -1,9 +1,9 @@
 # Progress tracker
 
-**Status:** milestone 0 in progress. The engine answers `GET /health`, the web app shows a plain home page, and Prisma connects to PostgreSQL 16.
+**Status:** milestone 0 in progress. The engine answers `GET /health`, the web app shows a plain home page, and Prisma connects to PostgreSQL 16. The auth tables exist, with sign-up and login turned off.
 **Last updated:** 28 December 2026
-**Now:** Joe reviews milestone 0, step 4.
-**Next:** milestone 0, step 5.
+**Now:** Joe reviews milestone 0, step 5.
+**Next:** milestone 0, step 6.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -17,7 +17,7 @@ One step at a time. Joe reviews each step before it is committed and the next on
 - [x] 2. Engine with `GET /health`
 - [x] 3. Web app with a plain home page
 - [x] 4. Prisma 7 connected to the local `tidyrows` database
-- [ ] 5. Better Auth base and the first migration. Sign-up and login stay off until milestone 2.
+- [x] 5. Better Auth base and the first migration. Sign-up and login stay off until milestone 2.
 - [ ] 6. Web app checks the database and the engine at `/api/health`
 - [ ] 7. Public GitHub repository `tidyrows`, with CI for formatting, linting, type checks and tests
 - [ ] 8. Finish the README and the commands in `CLAUDE.md`, then test them in a new clone

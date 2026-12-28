@@ -5,6 +5,11 @@ const envSchema = z.object({
     protocol: /^postgres(ql)?$/,
     error: "must be a postgresql:// address",
   }),
+  BETTER_AUTH_SECRET: z.string("is missing").min(32, "is too short"),
+  BETTER_AUTH_URL: z.url({
+    protocol: /^https?$/,
+    error: "must be an http:// or https:// address",
+  }),
 });
 
 export type Env = z.infer<typeof envSchema>;

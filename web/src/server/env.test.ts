@@ -2,20 +2,30 @@ import { expect, test } from "vitest";
 
 import { parseEnv } from "@/server/env";
 
-test("accepts a PostgreSQL address", () => {
-  const DATABASE_URL = "postgresql://user:pass@localhost:5432/db";
+const valid = {
+  DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
+  BETTER_AUTH_SECRET: "x".repeat(32),
+  BETTER_AUTH_URL: "http://localhost:3000",
+};
 
-  expect(parseEnv({ DATABASE_URL })).toEqual({ DATABASE_URL });
+test("accepts valid settings", () => {
+  expect(parseEnv(valid)).toEqual(valid);
 });
 
-test("names a missing setting", () => {
-  expect(() => parseEnv({})).toThrow("DATABASE_URL must be a postgresql://");
+test("names every missing setting", () => {
+  for (const name of Object.keys(valid)) {
+    expect(() => parseEnv({ ...valid, [name]: undefined })).toThrow(name);
+  }
 });
 
-test("does not repeat a wrong value in the error", () => {
+test("does not repeat wrong values in the error", () => {
   const parse = () =>
-    parseEnv({ DATABASE_URL: "mysql://user:hunter2@host/db" });
+    parseEnv({
+      ...valid,
+      DATABASE_URL: "mysql://user:hunter2@host/db",
+      BETTER_AUTH_SECRET: "short-secret",
+    });
 
-  expect(parse).toThrow("DATABASE_URL");
-  expect(parse).not.toThrow("hunter2");
+  expect(parse).toThrow(/DATABASE_URL.*BETTER_AUTH_SECRET/);
+  expect(parse).not.toThrow(/hunter2|short-secret/);
 });

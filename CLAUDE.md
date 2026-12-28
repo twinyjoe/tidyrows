@@ -66,8 +66,10 @@ Web app, run in `web/` with Node 26 (`nvm use`):
 | Format | `npm run format` (`npm run format:check` only checks) |
 | Production build | `npm run build` |
 | Generate the Prisma client after a schema change | `npm run db:generate` |
+| Apply existing migrations | `npm run db:deploy` |
+| Create a migration after a schema change | `npm run db:migrate -- --name <name>` |
 
-Tests and the web app need PostgreSQL running and a `web/.env` copied from `web/.env.example`. Never print or commit `web/.env`.
+Tests, the build and the web app need a `web/.env` copied from `web/.env.example`. Tests and the web app also need PostgreSQL running with the migrations applied. Never print or commit `web/.env`.
 
 ## Git
 
