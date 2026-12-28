@@ -51,6 +51,35 @@ impl Storage {
         Self::new(Arc::new(object_store::memory::InMemory::new()))
     }
 
+    pub async fn has_original(&self, dataset_id: &str) -> Result<bool, EngineError> {
+        match self.store.head(&key(dataset_id, "original.csv")).await {
+            Ok(_) => Ok(true),
+            Err(StoreError::NotFound { .. }) => Ok(false),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Reads the whole file into memory.
+    pub async fn read_original(&self, dataset_id: &str) -> Result<Bytes, EngineError> {
+        let file = self.store.get(&key(dataset_id, "original.csv")).await?;
+        Ok(file.bytes().await?)
+    }
+
+    /// The stored result of an analysis, if it has ended.
+    pub async fn read_analysis(&self, dataset_id: &str) -> Result<Option<Bytes>, EngineError> {
+        match self.store.get(&key(dataset_id, "analysis.json")).await {
+            Ok(file) => Ok(Some(file.bytes().await?)),
+            Err(StoreError::NotFound { .. }) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    pub async fn write_analysis(&self, dataset_id: &str, json: Vec<u8>) -> Result<(), EngineError> {
+        let key = key(dataset_id, "analysis.json");
+        self.store.put(&key, json.into()).await?;
+        Ok(())
+    }
+
     /// Stores a file that arrives in pieces. It appears under its final key only
     /// when it is complete, and never replaces a file that is already there.
     pub async fn store_original<E>(
@@ -60,10 +89,8 @@ impl Storage {
         max_bytes: u64,
     ) -> Result<(), EngineError> {
         let original = key(dataset_id, "original.csv");
-        match self.store.head(&original).await {
-            Ok(_) => return Err(EngineError::AlreadyUploaded),
-            Err(StoreError::NotFound { .. }) => {}
-            Err(error) => return Err(error.into()),
+        if self.has_original(dataset_id).await? {
+            return Err(EngineError::AlreadyUploaded);
         }
 
         // Two uploads for one dataset at the same time need different names.

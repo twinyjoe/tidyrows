@@ -1,8 +1,20 @@
 import { createPublicKey, randomUUID } from "node:crypto";
 import { jwtVerify } from "jose";
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  test,
+  vi,
+} from "vitest";
 
-import { finishUpload, startUpload } from "@/app/reports/actions";
+import {
+  finishUpload,
+  retryAnalysis,
+  startUpload,
+} from "@/app/reports/actions";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload";
 import { prisma } from "@/server/data/client";
 import { getDataset } from "@/server/data/datasets";
@@ -32,6 +44,13 @@ beforeAll(() =>
 );
 beforeEach(() => {
   session.userId = ana;
+  // The engine accepts every job.
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    async () => new Response(null, { status: 202 }),
+  );
+});
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 afterAll(async () => {
   const users = [ana, ben];
@@ -80,12 +99,38 @@ test("only the owner can finish an upload, and only once", async () => {
 
   session.userId = ana;
   await finishUpload(datasetId);
-  expect((await getDataset(ana, datasetId))?.status).toBe("uploaded");
+  expect((await getDataset(ana, datasetId))?.status).toBe("analyzing");
   await expect(finishUpload(datasetId)).rejects.toThrow("no upload");
+});
+
+test("an upload counts even if the check cannot start, which can be retried", async () => {
+  const { datasetId } = await startUpload(file);
+  const status = async () => (await getDataset(ana, datasetId))?.status;
+  const engine = vi.mocked(globalThis.fetch);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+
+  engine.mockRejectedValueOnce(new Error("no answer"));
+  await finishUpload(datasetId);
+  expect(await status()).toBe("uploaded");
+
+  engine.mockRejectedValueOnce(new Error("no answer"));
+  expect(await retryAnalysis(datasetId)).toBe(false);
+  expect(await status()).toBe("uploaded");
+
+  expect(await retryAnalysis(datasetId)).toBe(true);
+  expect(await status()).toBe("analyzing");
+});
+
+test("another user cannot start a check", async () => {
+  const { datasetId } = await startUpload(file);
+  session.userId = ben;
+  await retryAnalysis(datasetId);
+  expect(globalThis.fetch).not.toHaveBeenCalled();
 });
 
 test("visitors cannot start or finish an upload", async () => {
   session.userId = null;
   await expect(startUpload(file)).rejects.toThrow("login");
   await expect(finishUpload(randomUUID())).rejects.toThrow("login");
+  await expect(retryAnalysis(randomUUID())).rejects.toThrow("login");
 });

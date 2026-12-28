@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import { fileProblem } from "@/lib/upload";
+import { startAnalysis } from "@/server/analysis";
 import { createDataset, markUploaded } from "@/server/data/datasets";
 import { createUploadToken } from "@/server/engine/token";
 import { env } from "@/server/env";
@@ -30,9 +31,28 @@ export async function startUpload(input: { name: string; size: number }) {
   };
 }
 
-/** Notes that the engine has the file. */
+/** Notes that the engine has the file, and starts checking it. */
 export async function finishUpload(datasetId: string) {
   const user = await requireUser();
-  const isNew = await markUploaded(user.id, z.uuid().parse(datasetId));
+  const id = z.uuid().parse(datasetId);
+  const isNew = await markUploaded(user.id, id);
   if (!isNew) throw new Error("There is no upload to finish.");
+  // If this fails, the file is safe and its page offers another try.
+  await tryToStart(user.id, id);
+}
+
+/** Checks a file again after a failure. Gives false if it could not start. */
+export async function retryAnalysis(datasetId: string) {
+  const user = await requireUser();
+  return tryToStart(user.id, z.uuid().parse(datasetId));
+}
+
+async function tryToStart(userId: string, datasetId: string) {
+  try {
+    await startAnalysis(userId, datasetId);
+    return true;
+  } catch (error) {
+    console.error("An analysis could not start:", error);
+    return false;
+  }
 }

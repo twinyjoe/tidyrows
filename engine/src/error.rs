@@ -4,6 +4,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use polars::error::PolarsError;
+use serde::Serialize;
 use serde_json::json;
 use thiserror::Error;
 
@@ -24,6 +25,8 @@ pub enum EngineError {
     FileTooLarge,
     #[error("this dataset already has a file")]
     AlreadyUploaded,
+    #[error("this dataset has no file yet")]
+    FileNotFound,
     #[error("the upload stopped before the end")]
     UploadInterrupted,
     #[error("the storage failed")]
@@ -42,6 +45,7 @@ impl EngineError {
             Self::TokenNotAllowed => (StatusCode::FORBIDDEN, "TOKEN_NOT_ALLOWED"),
             Self::FileTooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE"),
             Self::AlreadyUploaded => (StatusCode::CONFLICT, "ALREADY_UPLOADED"),
+            Self::FileNotFound => (StatusCode::NOT_FOUND, "FILE_NOT_FOUND"),
             Self::UploadInterrupted => (StatusCode::BAD_REQUEST, "UPLOAD_INTERRUPTED"),
             Self::Storage(_) => (StatusCode::INTERNAL_SERVER_ERROR, "STORAGE"),
             Self::Internal => (StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL"),
@@ -49,16 +53,36 @@ impl EngineError {
     }
 }
 
-impl IntoResponse for EngineError {
-    fn into_response(self) -> Response {
-        let (status, code) = self.status_and_code();
-        match &self {
+/// What the web app sees of an error, as in `contracts/error.json`.
+#[derive(Serialize)]
+pub struct ErrorBody {
+    code: &'static str,
+    message: String,
+}
+
+impl EngineError {
+    pub fn body(&self) -> ErrorBody {
+        ErrorBody {
+            code: self.status_and_code().1,
+            message: self.to_string(),
+        }
+    }
+
+    /// Writes our own failures to the log. A bad file or token is not one.
+    pub fn log(&self) {
+        match self {
             // This cause holds keys and system errors, but no file contents.
-            Self::Storage(cause) => tracing::error!("request failed: {self}: {cause}"),
-            _ if status.is_server_error() => tracing::error!("request failed: {self}"),
+            Self::Storage(cause) => tracing::error!("{self}: {cause}"),
+            _ if self.status_and_code().0.is_server_error() => tracing::error!("{self}"),
             _ => {}
         }
-        let body = json!({ "error": { "code": code, "message": self.to_string() } });
-        (status, Json(body)).into_response()
+    }
+}
+
+impl IntoResponse for EngineError {
+    fn into_response(self) -> Response {
+        self.log();
+        let body = Json(json!({ "error": self.body() }));
+        (self.status_and_code().0, body).into_response()
     }
 }

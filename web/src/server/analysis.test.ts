@@ -1,0 +1,117 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
+
+import { loadReport, startAnalysis } from "@/server/analysis";
+import { prisma } from "@/server/data/client";
+import {
+  createDataset,
+  getDataset,
+  markUploaded,
+} from "@/server/data/datasets";
+
+import states from "../../../contracts/analysis.json";
+import report from "../../../contracts/report.json";
+
+const ana = `test-ana-${randomUUID()}`;
+const ben = `test-ben-${randomUUID()}`;
+
+beforeAll(() =>
+  prisma.user.createMany({
+    data: [ana, ben].map((id) => ({
+      id,
+      name: "Test",
+      email: `${id}@example.com`,
+    })),
+  }),
+);
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+afterAll(async () => {
+  const users = [ana, ben];
+  await prisma.dataset.deleteMany({ where: { userId: { in: users } } });
+  await prisma.user.deleteMany({ where: { id: { in: users } } });
+  await prisma.$disconnect();
+});
+
+/** Replaces the engine with one fixed answer. */
+function engineAnswers(body: unknown, status = 200) {
+  return vi
+    .spyOn(globalThis, "fetch")
+    .mockClear()
+    .mockImplementation(async () => Response.json(body, { status }));
+}
+
+async function uploadedFile() {
+  const file = { originalName: "orders.csv", sizeBytes: 10 };
+  const { id } = await createDataset(ana, file);
+  await markUploaded(ana, id);
+  return id;
+}
+
+async function runningAnalysis() {
+  const id = await uploadedFile();
+  engineAnswers({}, 202);
+  await startAnalysis(ana, id);
+  return id;
+}
+
+test("follows an analysis until its report is saved", async () => {
+  const id = await runningAnalysis();
+
+  engineAnswers(states.running);
+  expect(await loadReport(ana, id)).toMatchObject({
+    dataset: { status: "analyzing" },
+    engineAnswers: true,
+    report: null,
+  });
+
+  engineAnswers({ status: "done", report });
+  expect((await loadReport(ana, id))?.report).toEqual(report);
+
+  // Once saved, the engine is not asked again.
+  const engine = engineAnswers({}, 500);
+  expect((await loadReport(ana, id))?.report).toEqual(report);
+  expect(engine).not.toHaveBeenCalled();
+});
+
+test("notes a failure, and a job that the engine lost", async () => {
+  const failed = await runningAnalysis();
+  engineAnswers(states.failed);
+  expect(await loadReport(ana, failed)).toMatchObject({
+    dataset: { status: "failed", errorCode: "UNREADABLE_CSV" },
+  });
+
+  const lost = await runningAnalysis();
+  engineAnswers(states.none);
+  expect(await loadReport(ana, lost)).toMatchObject({
+    dataset: { status: "failed", errorCode: "INTERRUPTED" },
+  });
+});
+
+test("keeps waiting while the engine does not answer", async () => {
+  const id = await runningAnalysis();
+  vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("no answer"));
+  vi.spyOn(console, "error").mockImplementation(() => {});
+
+  expect(await loadReport(ana, id)).toMatchObject({
+    dataset: { status: "analyzing" },
+    engineAnswers: false,
+  });
+});
+
+test("an analysis that could not start can be started later", async () => {
+  const id = await uploadedFile();
+  engineAnswers({}, 500);
+  await expect(startAnalysis(ana, id)).rejects.toThrow("500");
+  expect((await getDataset(ana, id))?.status).toBe("uploaded");
+});
+
+test("another user reaches neither the report nor the engine", async () => {
+  const id = await uploadedFile();
+  const engine = engineAnswers({ status: "done", report });
+
+  await startAnalysis(ben, id);
+  expect(await loadReport(ben, id)).toBeNull();
+  expect(engine).not.toHaveBeenCalled();
+});

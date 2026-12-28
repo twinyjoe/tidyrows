@@ -1,4 +1,5 @@
 import { prisma } from "@/server/data/client";
+import { reportSchema, type Report } from "@/server/engine/report";
 
 // Every function takes the signed-in user's id first and puts it in the query.
 // Someone else's record looks exactly like one that does not exist.
@@ -31,4 +32,63 @@ export async function markUploaded(userId: string, datasetId: string) {
     data: { status: "uploaded" },
   });
   return count === 1;
+}
+
+/** Notes that the engine is checking the file, for the first time or again. */
+export async function markAnalyzing(userId: string, datasetId: string) {
+  await prisma.dataset.updateMany({
+    where: {
+      id: datasetId,
+      userId,
+      status: { in: ["uploaded", "failed"] },
+    },
+    data: { status: "analyzing", errorCode: null },
+  });
+}
+
+export async function markFailed(
+  userId: string,
+  datasetId: string,
+  errorCode: string,
+) {
+  await prisma.dataset.updateMany({
+    where: { id: datasetId, userId, status: "analyzing" },
+    data: { status: "failed", errorCode },
+  });
+}
+
+/**
+ * Saves the result of an analysis. Two open tabs can do this at the same time,
+ * so only the one that ends the "analyzing" status adds the report.
+ */
+export async function saveReport(
+  userId: string,
+  datasetId: string,
+  report: Report,
+) {
+  await prisma.$transaction(async (transaction) => {
+    const { count } = await transaction.dataset.updateMany({
+      where: { id: datasetId, userId, status: "analyzing" },
+      data: { status: "ready" },
+    });
+    if (count === 0) return;
+
+    await transaction.report.create({
+      data: {
+        datasetId,
+        score: report.score.value,
+        scoreVersion: report.score.version,
+        rowCount: report.rowCount,
+        columnCount: report.columnCount,
+        summary: report,
+      },
+    });
+  });
+}
+
+export async function getReport(userId: string, datasetId: string) {
+  const report = await prisma.report.findFirst({
+    where: { datasetId, dataset: { userId } },
+  });
+  return report && reportSchema.parse(report.summary);
 }

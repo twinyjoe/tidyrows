@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-import { createEngineToken } from "@/server/engine/token";
-import { env } from "@/server/env";
+import { askEngine } from "@/server/engine/request";
 
 const count = z.int().nonnegative();
 // The engine sends null when there is nothing to calculate.
@@ -102,25 +101,9 @@ export const reportSchema = z.object({
 
 export type Report = z.infer<typeof reportSchema>;
 
-const errorSchema = z.object({ error: z.object({ code: z.string() }) });
-
 /** Gets the report for the built-in demo file. Everyone may see it. */
-export async function getSampleReport(
-  engineUrl = env.ENGINE_URL,
-): Promise<Report> {
-  const token = await createEngineToken("analyze", "sample");
-  const response = await fetch(new URL("/datasets/sample/report", engineUrl), {
-    headers: { authorization: `Bearer ${token}` },
-    cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
-  });
-
-  if (!response.ok) {
-    const body = errorSchema.safeParse(await response.json().catch(() => null));
-    const code = body.success ? body.data.error.code : "no error code";
-    throw new Error(`The engine answered ${response.status}: ${code}`);
-  }
-
+export async function getSampleReport(): Promise<Report> {
+  const response = await askEngine("GET", "sample", "report", "analyze");
   // Zod's own error names fields but not values, so it is safe to log.
   return reportSchema.parse(await response.json());
 }

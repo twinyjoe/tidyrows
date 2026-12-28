@@ -12,11 +12,14 @@ Tests on both sides read the same file. If one side changes a message and the ot
 |---|---|
 | `health.json` | The engine's answer to `GET /health` |
 | `report.json` | The full report for `fixtures/small-orders.csv`. `GET /datasets/sample/report` answers in this shape. |
+| `analysis.json` | How an analysis is going. When it is done, the answer is `{"status":"done","report":…}` with the shape of `report.json`. |
 | `error.json` | The shape of every error. `details` is left out when there is nothing to add. |
 | `token.json` | The claims inside a token from the web app |
 | `upload-token.json` | The claims that let a browser upload one file |
 
 A browser uploads with `PUT /datasets/{id}/original`. The file is the whole body, and the answer is `201` without a body.
+
+The web app starts an analysis with `POST /datasets/{id}/analysis`, which answers `202` without a body, and follows it with `GET` on the same address.
 
 In a report:
 

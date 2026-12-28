@@ -1,0 +1,11 @@
+{
+  "none": { "status": "none" },
+  "running": { "status": "running" },
+  "failed": {
+    "status": "failed",
+    "error": {
+      "code": "UNREADABLE_CSV",
+      "message": "the file cannot be read as CSV"
+    }
+  }
+}

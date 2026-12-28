@@ -1,3 +1,4 @@
+mod analysis;
 mod health;
 mod sample;
 mod upload;
@@ -16,21 +17,25 @@ use tokio::sync::OnceCell;
 use tower_http::cors::CorsLayer;
 
 use crate::{
-    analyze::Report, auth::TokenChecker, config::Config, error::EngineError, storage::Storage,
+    analyze::Report, auth::TokenChecker, config::Config, error::EngineError, jobs::Jobs,
+    storage::Storage,
 };
 
 /// What the handlers share.
 struct AppState {
     tokens: TokenChecker,
     sample_report: OnceCell<Report>,
-    storage: Storage,
+    storage: Arc<Storage>,
+    jobs: Arc<Jobs>,
 }
 
 pub fn router(config: Config) -> Router {
+    let storage = Arc::new(config.storage);
     let state = AppState {
         tokens: config.tokens,
         sample_report: OnceCell::new(),
-        storage: config.storage,
+        jobs: Arc::new(Jobs::new(Arc::clone(&storage))),
+        storage,
     };
     // Lets pages of the web app send files here. The token still decides.
     let cors = CorsLayer::new()
@@ -42,6 +47,10 @@ pub fn router(config: Config) -> Router {
         .route("/health", get(health::health))
         .route("/datasets/sample/report", get(sample::report))
         .route("/datasets/{dataset_id}/original", put(upload::upload))
+        .route(
+            "/datasets/{dataset_id}/analysis",
+            get(analysis::status).post(analysis::start),
+        )
         .layer(cors)
         .with_state(Arc::new(state))
 }

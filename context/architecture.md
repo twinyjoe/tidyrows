@@ -84,7 +84,7 @@ Use the Rust `object_store` crate. It has one interface for local disk and S3-co
 
 ```
 datasets/{datasetId}/original.csv        written once, never changed
-datasets/{datasetId}/analysis.json       job state and result
+datasets/{datasetId}/analysis.json       result of the analysis, once it has ended
 datasets/{datasetId}/runs/{runId}.csv    clean file
 datasets/{datasetId}/runs/{runId}.json   job state and result
 ```
@@ -100,7 +100,9 @@ datasets/{datasetId}/runs/{runId}.json   job state and result
 
 - Polars work runs through `tokio::task::spawn_blocking`, so it does not block web requests.
 - A semaphore limits how many jobs run at once. Start with 2.
-- Job state is written to storage with a last-updated time. If a running job has not updated for 2 minutes, Next.js marks it failed and offers a retry.
+- The engine keeps the list of running jobs in memory and writes only results to storage. After a restart it answers `none` for a job it lost, so Next.js marks that job failed at once and offers a retry.
+- If the engine does not answer, the job may still be running, so Next.js keeps the status and asks again.
+- Starting a job that is running or done changes nothing. A failed one starts again.
 - Next.js saves a finished result the next time its status is read, including when the user returns later. Saving twice must be harmless.
 - This assumes one engine instance. More than one needs a shared queue.
 

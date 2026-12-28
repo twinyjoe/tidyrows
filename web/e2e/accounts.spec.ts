@@ -28,7 +28,7 @@ test("a visitor signs up, logs out and logs in again", async ({ page }) => {
   await page.getByRole("button", { name: "Sign up" }).click();
 
   await expect(page).toHaveURL("/reports");
-  await expect(page.getByText("You have no reports yet.")).toBeVisible();
+  await expect(page.getByText("Upload CSV")).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
 
   // The account pages are only for visitors.

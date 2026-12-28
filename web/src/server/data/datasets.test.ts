@@ -5,11 +5,19 @@ import { prisma } from "@/server/data/client";
 import {
   createDataset,
   getDataset,
+  getReport,
+  markAnalyzing,
+  markFailed,
   markUploaded,
+  saveReport,
 } from "@/server/data/datasets";
+import { reportSchema } from "@/server/engine/report";
+
+import contract from "../../../../contracts/report.json";
 
 const ana = `test-ana-${randomUUID()}`;
 const ben = `test-ben-${randomUUID()}`;
+const report = reportSchema.parse(contract);
 const file = { originalName: "orders.csv", sizeBytes: 1234 };
 
 beforeAll(() =>
@@ -71,6 +79,57 @@ test("a later status is never set back to uploaded", async () => {
 
   expect(await markUploaded(ana, id)).toBe(false);
   expect((await getDataset(ana, id))?.status).toBe("ready");
+});
+
+test("another user cannot start, fail, save or read an analysis", async () => {
+  const { id } = await createDataset(ana, file);
+  await markUploaded(ana, id);
+  const status = async () => (await getDataset(ana, id))?.status;
+
+  await markAnalyzing(ben, id);
+  expect(await status()).toBe("uploaded");
+
+  await markAnalyzing(ana, id);
+  await markFailed(ben, id, "INTERNAL");
+  await saveReport(ben, id, report);
+  expect(await status()).toBe("analyzing");
+  expect(await getReport(ana, id)).toBeNull();
+
+  await saveReport(ana, id, report);
+  expect(await status()).toBe("ready");
+  expect(await getReport(ana, id)).toEqual(report);
+  expect(await getReport(ben, id)).toBeNull();
+});
+
+test("saving a report twice at the same time keeps one", async () => {
+  const { id } = await createDataset(ana, file);
+  await markUploaded(ana, id);
+  await markAnalyzing(ana, id);
+
+  await Promise.all([
+    saveReport(ana, id, report),
+    saveReport(ana, id, report),
+    saveReport(ana, id, report),
+  ]);
+  expect(await prisma.report.count({ where: { datasetId: id } })).toBe(1);
+
+  // A late failure cannot undo it.
+  await markFailed(ana, id, "INTERNAL");
+  expect((await getDataset(ana, id))?.status).toBe("ready");
+});
+
+test("a failed analysis can start again", async () => {
+  const { id } = await createDataset(ana, file);
+  await markUploaded(ana, id);
+  await markAnalyzing(ana, id);
+  await markFailed(ana, id, "INTERRUPTED");
+  expect((await getDataset(ana, id))?.errorCode).toBe("INTERRUPTED");
+
+  await markAnalyzing(ana, id);
+  expect(await getDataset(ana, id)).toMatchObject({
+    status: "analyzing",
+    errorCode: null,
+  });
 });
 
 test("a user with files cannot be deleted, which would lose track of them", async () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { finishUpload, startUpload } from "@/app/reports/actions";
@@ -18,10 +19,10 @@ import { cn } from "@/lib/utils";
 type State =
   | { step: "choose"; problem?: string }
   | { step: "sending"; file: File; sentBytes: number }
-  | { step: "failed"; file: File; problem: string }
-  | { step: "done"; fileName: string };
+  | { step: "failed"; file: File; problem: string };
 
 export function UploadArea() {
+  const router = useRouter();
   const [state, setState] = useState<State>({ step: "choose" });
   const cancel = useRef<AbortController | null>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -62,7 +63,7 @@ export function UploadArea() {
           setState({ step: "sending", file, sentBytes }),
       });
       await finishUpload(datasetId);
-      setState({ step: "done", fileName: file.name });
+      router.push(`/reports/${datasetId}`);
     } catch (error) {
       if (controller.signal.aborted) {
         setState({ step: "choose" });
@@ -121,14 +122,6 @@ export function UploadArea() {
               Choose another file
             </Button>
           </div>
-        </>
-      )}
-      {state.step === "done" && (
-        <>
-          <p role="status" className="break-words">
-            {state.fileName} is uploaded. Reports for your own files come soon.
-          </p>
-          <FilePicker label="Upload another CSV" onFile={upload} />
         </>
       )}
     </div>

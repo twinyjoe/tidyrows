@@ -91,7 +91,25 @@ model Dataset {
   status       DatasetStatus @default(awaiting_upload)
   errorCode    String?
   createdAt    DateTime      @default(now())
+  report       Report?
 
   @@index([userId, createdAt])
   @@map("dataset")
+}
+
+/// The result for one file. A few numbers are repeated outside `summary`, so
+/// that a list of reports does not have to read all of it.
+model Report {
+  id           String   @id @default(uuid())
+  datasetId    String   @unique
+  dataset      Dataset  @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  score        Int?
+  scoreVersion Int
+  rowCount     Int
+  columnCount  Int
+  /// The whole report, in the shape of contracts/report.json.
+  summary      Json
+  createdAt    DateTime @default(now())
+
+  @@map("report")
 }
