@@ -15,7 +15,7 @@ const PUBLIC_KEY_START: &str = "MCowBQYDK2VwAyEA";
 const PUBLIC_KEY_LENGTH: usize = 60;
 
 /// The built-in demo file, which nobody may replace or delete.
-const SAMPLE_DATASET: &str = "sample";
+pub const SAMPLE_DATASET: &str = "sample";
 
 /// The one thing a token allows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -80,7 +80,7 @@ impl TokenChecker {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use jsonwebtoken::{EncodingKey, Header, encode, get_current_timestamp};
     use serde_json::{Value, json};
 
@@ -88,12 +88,12 @@ mod tests {
 
     // The example key pair printed in RFC 8410, so it protects nothing.
     const PRIVATE_KEY: &str = "MC4CAQAwBQYDK2VwBCIEINTuctv5E1hK1bbY8fdp+K06/nwoy/HU++CXqI9EdVhC";
-    const PUBLIC_KEY: &str = "MCowBQYDK2VwAyEAGb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE=";
+    pub const PUBLIC_KEY: &str = "MCowBQYDK2VwAyEAGb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE=";
     const OTHER_PUBLIC_KEY: &str = "MCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=";
 
     /// The agreed claims with a fresh expiry time and the given changes.
     /// `null` removes a claim.
-    fn claims(changes: Value) -> Value {
+    pub fn claims(changes: Value) -> Value {
         let mut claims: Value =
             serde_json::from_str(include_str!("../../contracts/token.json")).unwrap();
         let fields = claims.as_object_mut().unwrap();
@@ -108,7 +108,7 @@ mod tests {
         claims
     }
 
-    fn sign(claims: &Value) -> String {
+    pub fn sign(claims: &Value) -> String {
         let pem =
             format!("-----BEGIN PRIVATE KEY-----\n{PRIVATE_KEY}\n-----END PRIVATE KEY-----\n");
         let key = EncodingKey::from_ed_pem(pem.as_bytes()).unwrap();

@@ -11,8 +11,8 @@ Tests on both sides read the same file. If one side changes a message and the ot
 | File | What it is |
 |---|---|
 | `health.json` | The engine's answer to `GET /health` |
-| `report.json` | The full report for `fixtures/small-orders.csv` |
-| `error.json` | The shape of every error |
+| `report.json` | The full report for `fixtures/small-orders.csv`. `GET /datasets/sample/report` answers in this shape. |
+| `error.json` | The shape of every error. `details` is left out when there is nothing to add. |
 | `token.json` | The claims inside a token from the web app |
 
 In a report:

@@ -62,7 +62,7 @@ Cleaning works the same way: Next.js checks ownership, then starts a job on the 
 
 ## Demo
 
-Next.js issues tokens for a reserved `dataset_id` of `sample`, whose file ships with the engine. The engine refuses the `upload` and `delete` scopes for it. The sample never changes, so the engine analyses it once and keeps the report in memory, with no job and no database record. **Proposed:** limit how often one visitor can start a demo cleaning job.
+Next.js issues tokens for a reserved `dataset_id` of `sample`, whose file ships with the engine. The engine refuses the `upload` and `delete` scopes for it. The sample never changes, so the engine analyses it once and keeps the report in memory, with no job and no database record. Next.js reads it from `GET /datasets/sample/report` with an `analyze` token. **Proposed:** limit how often one visitor can start a demo cleaning job.
 
 ## Data model (Proposed)
 

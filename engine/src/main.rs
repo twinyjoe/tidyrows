@@ -35,6 +35,6 @@ async fn run() -> Result<(), Box<dyn Error>> {
         listener.local_addr()?
     );
 
-    axum::serve(listener, routes::router()).await?;
+    axum::serve(listener, routes::router(config.tokens)).await?;
     Ok(())
 }

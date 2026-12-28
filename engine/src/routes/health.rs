@@ -21,7 +21,7 @@ mod tests {
     use serde_json::Value;
     use tower::ServiceExt;
 
-    use crate::routes::router;
+    use crate::routes::tests::router;
 
     #[tokio::test]
     async fn health_matches_the_contract() {
