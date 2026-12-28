@@ -1,23 +1,25 @@
 import { createPublicKey, generateKeyPairSync } from "node:crypto";
 import { jwtVerify } from "jose";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
-import { createEngineToken } from "@/server/engine/token";
+import { createEngineToken, createUploadToken } from "@/server/engine/token";
 
 import contract from "../../../../contracts/token.json";
+import uploadContract from "../../../../contracts/upload-token.json";
 
 const { privateKey } = generateKeyPairSync("ed25519");
 const publicKey = createPublicKey(privateKey);
-const now = contract.exp - 60;
 
-beforeEach(() => {
-  vi.useFakeTimers({ now: now * 1000, toFake: ["Date"] });
-});
+/** Sets the clock, so that the expiry time can be compared exactly. */
+function setTime(seconds: number) {
+  vi.useFakeTimers({ now: seconds * 1000, toFake: ["Date"] });
+}
 afterEach(() => {
   vi.useRealTimers();
 });
 
 test("creates the token agreed in contracts/token.json", async () => {
+  setTime(contract.exp - 60);
   const token = await createEngineToken("analyze", "sample", privateKey);
   const { payload, protectedHeader } = await jwtVerify(token, publicKey);
 
@@ -25,10 +27,11 @@ test("creates the token agreed in contracts/token.json", async () => {
   expect(protectedHeader).toEqual({ alg: "EdDSA" });
 });
 
-test("gives uploads 5 minutes", async () => {
-  const token = await createEngineToken("upload", "a", privateKey);
+test("creates the token agreed in contracts/upload-token.json", async () => {
+  setTime(uploadContract.exp - 5 * 60);
+  const { dataset_id, max_bytes } = uploadContract;
+  const token = await createUploadToken(dataset_id, max_bytes, privateKey);
   const { payload } = await jwtVerify(token, publicKey);
 
-  expect(payload).toMatchObject({ scope: "upload", dataset_id: "a" });
-  expect(payload.exp).toBe(now + 5 * 60);
+  expect(payload).toEqual(uploadContract);
 });

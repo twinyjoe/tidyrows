@@ -50,11 +50,12 @@ Cleaning works the same way: Next.js checks ownership, then starts a job on the 
 | `scope` | One of `upload`, `analyze`, `clean`, `status`, `preview`, `download`, `delete` |
 | `dataset_id` | The only dataset this token works for |
 | `run_id` | Set for `preview` and `download` of a clean file |
-| `max_bytes` | Upload tokens only |
+| `max_bytes` | Upload tokens only: the size of the file that may be sent |
 
 - The engine fixes the accepted algorithm and never reads it from the token header.
 - The engine accepts a token up to 5 seconds after `exp`, because two servers never agree exactly on the time.
 - Expiry is checked when the request starts, so a slow upload is not cut off.
+- An upload that sends nothing for 30 seconds is given up.
 - A dataset accepts one upload. If the original already exists, the engine returns 409. This also stops a token from being reused.
 - Only `upload` and `download` tokens reach the browser. The rest stay between servers.
 - CORS on the engine allows only the web app's origin. CORS is not a permission check.
@@ -88,6 +89,7 @@ datasets/{datasetId}/runs/{runId}.csv    clean file
 datasets/{datasetId}/runs/{runId}.json   job state and result
 ```
 
+- An upload goes to `datasets/{datasetId}/incoming-{number}` first. The engine moves it to `original.csv` only when it is complete and no original exists, and deletes it otherwise.
 - Keys use generated ids. The user's file name is stored in the database for display and never used in a path.
 - With R2, the engine copies a file to temporary local disk before Polars reads it, and removes the copy afterwards.
 - Container disks are usually wiped on redeploy. The public deployment needs R2, or a mounted volume.
@@ -197,6 +199,7 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | `jose` / `jsonwebtoken` | 6.3.1 / 12.0.0 | Create tokens in the web app and check them in the engine |
 | `dotenvy` | 0.15.7 | Loads `engine/.env` |
 | `object_store` | 0.14.3 | Needs Rust 1.95 or later |
+| `tower-http` | 0.6.11 | CORS. Kept at the version other packages already use. |
 
 **Prisma 7 setup**
 
@@ -219,8 +222,9 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | `ENGINE_TOKEN_PRIVATE_KEY` (one line of base64) | Web |
 | `PORT` (default 8080) | Engine |
 | `ENGINE_TOKEN_PUBLIC_KEY` (one line of base64) | Engine |
-| `WEB_ORIGIN` | Engine |
-| `STORAGE_BACKEND`, `STORAGE_LOCAL_PATH` | Engine |
+| `WEB_ORIGIN` (default `http://localhost:3000`) | Engine |
+| `STORAGE_LOCAL_PATH` (default `data`, below `engine/`) | Engine |
+| `STORAGE_BACKEND`, added with R2 | Engine |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Engine |
 
 ## Sources

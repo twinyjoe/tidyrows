@@ -1,31 +1,48 @@
 mod health;
 mod sample;
+mod upload;
 
 use std::sync::Arc;
 
 use axum::{
     Router,
-    http::{HeaderMap, header::AUTHORIZATION},
-    routing::get,
+    http::{
+        HeaderMap, Method,
+        header::{AUTHORIZATION, CONTENT_TYPE},
+    },
+    routing::{get, put},
 };
 use tokio::sync::OnceCell;
+use tower_http::cors::CorsLayer;
 
-use crate::{analyze::Report, auth::TokenChecker, error::EngineError};
+use crate::{
+    analyze::Report, auth::TokenChecker, config::Config, error::EngineError, storage::Storage,
+};
 
 /// What the handlers share.
 struct AppState {
     tokens: TokenChecker,
     sample_report: OnceCell<Report>,
+    storage: Storage,
 }
 
-pub fn router(tokens: TokenChecker) -> Router {
+pub fn router(config: Config) -> Router {
     let state = AppState {
-        tokens,
+        tokens: config.tokens,
         sample_report: OnceCell::new(),
+        storage: config.storage,
     };
+    // Lets pages of the web app send files here. The token still decides.
+    let cors = CorsLayer::new()
+        .allow_origin(config.web_origin)
+        .allow_methods([Method::PUT])
+        .allow_headers([AUTHORIZATION, CONTENT_TYPE]);
+
     Router::new()
         .route("/health", get(health::health))
         .route("/datasets/sample/report", get(sample::report))
+        .route("/datasets/{dataset_id}/original", put(upload::upload))
+        .layer(cors)
         .with_state(Arc::new(state))
 }
 
@@ -40,12 +57,23 @@ fn bearer_token(headers: &HeaderMap) -> Result<&str, EngineError> {
 
 #[cfg(test)]
 mod tests {
-    use axum::Router;
+    use axum::{Router, http::HeaderValue};
 
-    use crate::auth::{TokenChecker, tests::PUBLIC_KEY};
+    use crate::{
+        auth::{TokenChecker, tests::PUBLIC_KEY},
+        config::Config,
+        storage::Storage,
+    };
+
+    pub const WEB_ORIGIN: &str = "https://web.example";
 
     /// The real routes, with the key that `auth::tests::sign` signs for.
     pub fn router() -> Router {
-        super::router(TokenChecker::new(PUBLIC_KEY).unwrap())
+        super::router(Config {
+            port: 0,
+            tokens: TokenChecker::new(PUBLIC_KEY).unwrap(),
+            web_origin: HeaderValue::from_static(WEB_ORIGIN),
+            storage: Storage::in_memory(),
+        })
     }
 }

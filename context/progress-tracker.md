@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is in progress on the `accounts-upload` branch.
 **Last updated:** 28 December 2026
-**Now:** Joe reviews milestone 2, step 2.
-**Next:** milestone 2, step 3.
+**Now:** Joe reviews milestone 2, step 3.
+**Next:** milestone 2, step 4.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -41,7 +41,7 @@ Done when a visitor can open the demo and see a correct report.
 
 - [x] 1. Sign up, log in and log out with email and password
 - [x] 2. File records in the database, with ownership tests
-- [ ] 3. Engine accepts one upload with a short-lived token and stores it on local disk
+- [x] 3. Engine accepts one upload with a short-lived token and stores it on local disk
 - [ ] 4. Upload page with progress and cancel
 - [ ] 5. Run analysis as a job, save the report and show it
 - [ ] 6. Handle bad, empty and oversized files, and encodings other than UTF-8

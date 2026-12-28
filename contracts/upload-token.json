@@ -1,0 +1,8 @@
+{
+  "iss": "tidyrows-web",
+  "aud": "tidyrows-engine",
+  "exp": 1798481100,
+  "scope": "upload",
+  "dataset_id": "3f0c2a52-7f0e-4c1b-9a53-0d1f6f0a8b11",
+  "max_bytes": 1234
+}
