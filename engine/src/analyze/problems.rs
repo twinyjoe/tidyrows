@@ -20,7 +20,7 @@ pub struct Problems {
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Missing {
-    cell_count: usize,
+    pub cell_count: usize,
     markers: Vec<MarkerCount>,
 }
 
@@ -49,6 +49,9 @@ impl Missing {
 #[serde(rename_all = "camelCase")]
 pub struct Outliers {
     pub cell_count: usize,
+    /// How many numbers were compared with limits. Only the score needs it.
+    #[serde(skip)]
+    pub checked_count: usize,
     pub skipped_columns: Vec<String>,
 }
 
@@ -66,7 +69,7 @@ pub struct Format {
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Duplicates {
-    row_count: usize,
+    pub row_count: usize,
     rows: Vec<usize>,
 }
 

@@ -1,5 +1,6 @@
 mod column;
 mod problems;
+mod score;
 mod statistics;
 pub mod types;
 
@@ -9,6 +10,7 @@ use serde::Serialize;
 use self::{
     column::{ColumnReport, analyze_column},
     problems::{Duplicates, Problems},
+    score::Score,
 };
 use crate::error::EngineError;
 
@@ -18,6 +20,7 @@ use crate::error::EngineError;
 pub struct Report {
     row_count: usize,
     column_count: usize,
+    score: Score,
     problems: Problems,
     columns: Vec<ColumnReport>,
 }
@@ -43,6 +46,7 @@ pub fn analyze(table: &DataFrame) -> Result<Report, EngineError> {
     Ok(Report {
         row_count: table.height(),
         column_count: table.width(),
+        score: Score::new(table.height(), table.width(), &problems),
         problems,
         columns,
     })
@@ -87,13 +91,24 @@ mod tests {
 
     #[test]
     fn small_file_matches_the_contract() {
-        let mut expected: Value =
+        let expected: Value =
             serde_json::from_str(include_str!("../../../contracts/report.json")).unwrap();
-        // The score is milestone 1, step 4.
-        expected.as_object_mut().unwrap().remove("score");
-
         let actual = report(include_bytes!("../../../fixtures/small-orders.csv"));
         assert_matches(&actual, &expected, "report");
+    }
+
+    #[test]
+    fn scores_the_sample() {
+        let report = report(include_bytes!("../../sample/orders.csv"));
+        assert_eq!(report["score"]["value"], 87);
+    }
+
+    #[test]
+    fn a_file_where_every_cell_is_missing_still_gets_a_score() {
+        // Nothing is complete, but the two rows differ: 25 of 65 points.
+        let report = report(b"a,b\n,NA\nNA,\n");
+        assert_eq!(report["score"]["value"], 38);
+        assert!(report["score"]["parts"][2]["ratio"].is_null());
     }
 
     #[test]
@@ -105,6 +120,7 @@ mod tests {
         );
         assert_eq!(report["problems"]["missing"]["cellCount"], 0);
         assert_eq!(report["columns"][0]["type"], "empty");
+        assert!(report["score"]["value"].is_null());
     }
 
     fn column_types(file: &[u8]) -> Vec<(String, ColumnType)> {

@@ -68,7 +68,7 @@ Each part is a ratio from 0 to 1.
 | Consistency | 25 | non-missing cells with no format problem ÷ non-missing cells |
 | Outliers | 10 | numeric values that are not outliers ÷ numeric values checked |
 
-Score = the sum of weight × ratio, rounded to a whole number. If a part has nothing to check, drop it and rescale the other weights to total 100. A file with no data rows gets no score.
+Score = the sum of weight × ratio, rounded to a whole number. If a part has nothing to check, drop it and rescale the other weights to total 100. A file with no data rows gets no score. A file with any problem scores at most 99, so 100 always means nothing was found.
 
 Example: 95% complete, 98% unique, 90% consistent and 99% free of outliers gives 38 + 24.5 + 22.5 + 9.9 = 94.9, shown as **95**.
 

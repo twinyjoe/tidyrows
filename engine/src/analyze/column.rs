@@ -69,11 +69,12 @@ pub fn analyze_column(name: &str, cells: &StringChunked, problems: &mut Problems
         }
 
         let number = parse_number(value);
-        if let (Some(limits), Some(number)) = (limits, number)
-            && limits.exclude(number)
-        {
-            outlier_count += 1;
-            examples.add(ProblemKind::Outlier, index, value);
+        if let (Some(limits), Some(number)) = (limits, number) {
+            problems.outliers.checked_count += 1;
+            if limits.exclude(number) {
+                outlier_count += 1;
+                examples.add(ProblemKind::Outlier, index, value);
+            }
         }
 
         let spaces = has_extra_spaces(value);
