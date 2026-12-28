@@ -1,0 +1,71 @@
+name: CI
+
+# Runs on every pushed branch, so a pull request shows the result of its last push.
+on: push
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Install the Rust version from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: engine
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    services:
+      postgres:
+        image: postgres:16.16-alpine
+        env:
+          POSTGRES_USER: tidyrows
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: tidyrows
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tidyrows"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      # Made-up values that exist only inside this job.
+      DATABASE_URL: postgresql://tidyrows:ci-only@localhost:5432/tidyrows
+      BETTER_AUTH_SECRET: ci-only-value-that-protects-nothing
+      BETTER_AUTH_URL: http://localhost:3000
+      ENGINE_URL: http://localhost:8080
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run db:deploy
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
