@@ -1,0 +1,201 @@
+order_id,order_date,customer_name,city,item,quantity,unit_price,payment_method
+00101,2026-09-01,Sofia Park ,Northport,Croissant,3,3.10,Cash
+00102,"Sep 1, 2026",Priya Haddad,  ,Cappuccino,3,NULL,Card
+00103,2026-09-02,Elena Novak,Lakeview,Espresso,4,2.50,
+00104,,Leila McAllister,Lakeview,Cappuccino  ,1,3.80,Card
+00105,2026-09-03,Priya Rahman,N/A,Carrot Cake,1,4.90,N/A
+00106,2026-09-03,Lukas McAllister,NULL, Cappuccino,2,,Cash
+00107,N/A,Elena Wei,Northport,Carrot Cake,2,5.30,N/A
+00108,"Sep 4, 2026", Fiona Haddad,Lakeview,Carrot Cake ,2,5.10,Card
+00109,2026-09-05, Ravi Haddad,Lakeview,Iced Latte,3,4.80,Card
+00110,2026-09-05,Mina Ek,Lakeview ,Croissant,,2.90,Cash
+00111,2026-09-06,maria lind,Riverside,Filter Coffee,2,2.90,Cash
+00112,2026-09-06, Fiona Vogel,Old Town,Hot Chocolate,None,4.50,Card
+00113,2026-09-07, Jonas Vogel,Lakeview,Espresso  ,3,2.70,  
+00114,2026-09-07, Jonas Shah,Old Town,Filter Coffee,3,2.90,Card
+00115,NA,Fiona Rossi , Northport,Carrot Cake,2,4.90,None
+00116,2026-09-08,,Old Town, Iced Latte,1,4.60,Card
+00117,"Sep 9, 2026",Peter Rossi,Old  Town,Cappuccino,2,3.80,
+00118,2026-09-09,N/A,Northport,Cappuccino,1,3.80,Cash
+00119,2026-09-10, Nadia Wei,,Filter Coffee,1,450.00,Card
+00120,2026-09-10, Mina McAllister, Northport,Iced Latte ,1,N/A,Card
+00121,2026-09-11,Hanna Wei ,Northport,Filter Coffee,2,3.30,Cash
+00122,11 Sep 2026,Chen Weber,Riverside,Iced Latte,4,4.60,
+00123,12 Sep 2026,Lukas Weber ,Northport, Croissant,1,290.00,Card
+00124,2026-09-13,,Lakeview, Croissant,3,NULL,
+00125,2026-09-13,Tom McAllister,Northport,Cappuccino,24,4.00,Cash
+00126,"Sep 14, 2026",Maria Haddad,,Iced Latte,2,4.80,
+00127,2026-09-14,Sofia  Ek,Old Town,Filter Coffee ,45,3.10,Card
+00128,2026-09-15,NA,Lakeview,Flat White,2,,App
+00129,"Sep 15, 2026",,Northport,Carrot Cake,2,$5.30,Card
+00130,2026-09-16,Mina Torres,Northport,Cappuccino,3,3.60,
+00131,16/09/2026,Peter  Petrov,Northport ,Hot Chocolate,3,4.30,Card
+00132,17/09/2026,, Lakeview,Croissant,1,N/A,App
+00133,"Sep 17, 2026",,Old Town,Croissant,,2.70,Cash
+00134,2026-09-18,Tom Lopez ,Northport,Hot Chocolate,1,$4.10,Cash
+00135,"Sep 18, 2026",None,Riverside,Filter Coffee,4,$2.90,  
+00136,2026-09-19,  ,Old  Town,Filter Coffee,3,2.90,NULL
+00137,19/09/2026,,N/A,Iced Latte,1,4.60,Cash
+00138,20/09/2026,Leila Torres,Old Town,Cappuccino,two,4.00,Cash
+00139,2026-09-20,Priya Novak,Old Town,Iced Latte,  ,4.40,NA
+00140,,,Lakeview,Carrot Cake ,4,4.90,
+00141,21 Sep 2026,Karl  Torres,Old Town,Filter Coffee,1,3.10,Card
+00142,2026-09-22,Hanna Novak,Old Town,Filter Coffee,2,3.10,App
+00143,"Sep 22, 2026",Sofia Lind, Northport,Croissant,three,2.90,Card
+00144,2026-09-23,Karl Wei,Northport,Iced Latte ,1,$4.80,  
+00145,2026-09-24,n/a,  ,Cappuccino,2,3.80,Cash
+00146,24 Sep 2026,TOM TORRES,Lakeview  ,Croissant,1,3.10,App
+00147,25/09/2026,Lukas Wei,Old Town,Carrot Cake,two,4.90,NULL
+00148,2026-09-25,oscar novak,Lakeview, Cappuccino,3,3.60,App
+00149,2026-09-26,Lukas McAllister,Northport  ,Croissant,3,2.90,App
+00150,"Sep 26, 2026",Nadia Lopez ,Northport,Cappuccino,1,,n/a
+00151,27/09/2026 ,Mina McAllister,Lakeview,Flat White,3,4.00,
+00152,2026-09-27,Tom Torres,Lakeview,Cappuccino  ,1,3.60,Card
+00153,28 Sep 2026,,Northport, Espresso,1,2.50,App
+00154,2026-09-28,NA,Old Town,Cappuccino,4,$3.80,
+00155,2026-09-29,Priya Weber ,Old Town ,Espresso,1,2.70,NA
+00156,2026-09-29,OSCAR LOPEZ,Old Town,Croissant,3,2.90,Card
+00157,2026-09-30,Fiona Petrov ,,Carrot Cake,2,5.10,
+00158,30 Sep 2026,Sofia Petrov,Riverside,Flat White,3,3.80,App
+00159,2026-10-01,,NA,Flat White,2,4.00,N/A
+00160,2026-10-01,Jonas Marin,Northport,Filter Coffee,2,3.10,Cash
+00161,2026-10-02,Fiona Nair ,Lakeview,Flat  White,4,$4.00,App
+00162,2026-10-02,Aisha Petrov,,Filter Coffee,1,NA,Card
+00163,"Oct 3, 2026",Nadia Amiri, Lakeview,Carrot Cake,60,5.30,
+00164,2026-09-31,Chen Rossi, Northport,Filter Coffee,2,2.90,Cash
+00165,2026-10-04,Omar Shah,NULL,Iced Latte,2,4.80,
+00166,2026-10-05,Maria Petrov,Riverside,Cappuccino ,2,4.00,
+00167,5 Oct 2026, Leila Baker,,Flat White,1,4.20,Cash
+00168,"Oct 6, 2026",Peter Shah,Northport,Filter Coffee,2,2.90,None
+00169,None,Chen Lopez,Northport,Filter Coffee,4,3.10,Cash
+00170,07/10/2026,Mina Berg,Lakeview ,Iced Latte,2,4.40,App
+00171,2026-10-07,Priya Torres,Old  Town,Hot Chocolate,3,$4.10,Card
+00172,2026-10-08,MINA VOGEL, Old Town,Carrot Cake,1,4.90,
+00173,2026-10-08,Elena Amiri ,Northport,Hot Chocolate,3,4.10,Card
+00174,,Lukas Novak,Old Town,Hot Chocolate,1,4.10,NA
+00175,2026-10-09,LUKAS LOPEZ,Riverside,Hot Chocolate,3,4.30,App
+00176,2026-10-10,Aisha Nair,, Iced Latte,3,4.40,Card
+00177,2026-10-10,NULL,,Carrot Cake,4,380.00,Cash
+00103,2026-09-02,Elena Novak,Lakeview,Espresso,4,2.50,
+00178,2026-10-11,Elena Torres ,Riverside,Iced Latte,1,4.80,App
+00179,11 Oct 2026,Nadia  Park,Riverside  ,Filter  Coffee,1,2.90,Card
+00180,2026-10-12,Sofia Lopez, Old Town,Croissant,1,$2.70,Card
+00181,2026-10-12,Tom Nair,Lakeview,Espresso,2,2.50,NULL
+00182,2026-10-13,Priya Rossi, Northport,Espresso  ,3,2.70,Card
+00183,13 Oct 2026,NA,Northport, Flat White,3,4.00,Card
+00184,2026-10-14,Diego Wei,Lakeview  ,Flat White ,1,$4.20,Cash
+00185,2026-10-14,Tom  Lopez,Riverside,Filter Coffee,4,3.10,N/A
+00186,2026-10-15,NULL,Old Town ,Hot Chocolate,1 cup,0.35,n/a
+00187,2026-10-16,n/a,Northport, Espresso,3,2.70,App
+00188,2026-10-16,Aisha Baker,Lakeview,Espresso,2,2.70,
+00189,17 Oct 2026,,Old  Town,Espresso,three,2.90,
+00190,2026-10-17,None,Lakeview,Iced Latte,1,4.80,Card
+00191,2026-10-18,,Lakeview  ,Espresso  ,2,2.50,App
+00192,2026-10-18,Oscar Amiri,Northport,Croissant,2,$2.70,Card
+00193,19/10/2026,Lukas Weber,NA,Cappuccino,2,4.00,
+00194,2026-10-19,Chen  Marin,Lakeview ,Flat White,1,3.80,Card
+00195,2026-10-20,CHEN LOPEZ,Old Town,Croissant,2,2.70,Card
+00196,20/10/2026,,,Flat White,3,,None
+00197,2026-10-21,Sofia McAllister,Northport,Carrot  Cake,2,5.30,Card
+00198,,peter rahman,,Filter Coffee,4,2.90,
+00199,n/a,LUKAS ROSSI,None,Carrot Cake,1,4.90,Cash
+00200,2026-10-22,NULL,Old Town,Hot Chocolate,3,4.10,NA
+00201,2026-10-23,,Old Town,Croissant,2,2.70,NA
+00202,2026-10-23,Karl Lind,Old Town,Hot Chocolate,4,n/a,App
+00108,"Sep 4, 2026", Fiona Haddad,Lakeview,Carrot Cake ,2,5.10,Card
+00203,24 Oct 2026 ,Hanna Vogel,Northport,Espresso,2,$2.50,
+00194,2026-10-19,Chen  Marin,Lakeview ,Flat White,1,3.80,Card
+00204,2026-10-24,Elena McAllister,Lakeview,Croissant,1,$2.70,Card
+00205,25/10/2026,Omar Baker,,Flat White,2,4.00,Card
+00206,2026-10-25,Ravi Lind,Old Town,Iced Latte,1,4.80,
+00207,2026-10-26, Nadia Lind,,Flat White,NULL,None,App
+00208,26/10/2026,Priya Marin,N/A,Hot  Chocolate,2,4.30,App
+00209,2026-10-27,Jonas Berg,,Carrot Cake,1,5.10,Card
+00210,2026-10-28,Maria Vogel,Riverside,Iced Latte,1,4.40,App
+00211,2026-10-28,fiona weber,Northport,Espresso,4,2.50,NULL
+00106,2026-09-03,Lukas McAllister,NULL, Cappuccino,2,,Cash
+00212,2026-10-29,Mina Baker,Lakeview,Flat White,4,4.00,Card
+00213,2026-10-29,Aisha Vogel,Old Town,Iced Latte ,2,4.80,Cash
+00214,"Oct 30, 2026",,,Espresso,3,2.70,Card
+00215,2026-10-30,Diego Rahman,Northport,Croissant,n/a,3.10,
+00216,"Oct 31, 2026",Hanna Shah,Old Town, Filter Coffee,2,,
+00217,2026-10-31,Jonas Haddad,Old Town,Hot  Chocolate,N/A,4.50,App
+00218,1 Nov 2026,,,Croissant,1,2.90,
+00219,"Nov 1, 2026",Aisha Rahman,,Hot Chocolate,2,4.10,n/a
+00220,"Nov 2, 2026",,  ,Flat White,4,4.20,App
+00221,2026-11-02,  ,Old Town,Croissant,1,2.70,
+00222,2026-11-03,Chen  Rossi,,Iced Latte,2,$4.80,
+00223,2026-11-03,Oscar Marin,Riverside,Hot Chocolate,2,$4.50,Cash
+00224,2026-11-04,Hanna Haddad,,Espresso,1,2.90,Cash
+00225,  ,n/a, Riverside, Flat White,1 cup,4.20,Card
+00226,2026-11-05,Fiona Weber,Old Town,Croissant,1,2.90,Card
+00227,, Ravi Amiri,Lakeview,Carrot Cake,1,4.90,Card
+00156,2026-09-29,OSCAR LOPEZ,Old Town,Croissant,3,2.90,Card
+00111,2026-09-06,maria lind,Riverside,Filter Coffee,2,2.90,Cash
+00228,2026-11-06,Nadia Novak,None,Carrot Cake,1,4.90,n/a
+00229,2026-11-06,aisha rahman,Riverside ,Iced Latte,2,,n/a
+00230,2026-11-07,N/A,Northport,Flat White,1,3.80,
+00206,2026-10-25,Ravi Lind,Old Town,Iced Latte,1,4.80,
+00168,"Oct 6, 2026",Peter Shah,Northport,Filter Coffee,2,2.90,None
+00231,"Nov 8, 2026",Priya Lopez, Lakeview,Filter Coffee,,$3.30,Card
+00232,,Sofia Rahman,NULL,Iced Latte,2,4.80,Cash
+00161,2026-10-02,Fiona Nair ,Lakeview,Flat  White,4,$4.00,App
+00233,2026-11-09, Nadia Marin,Northport  ,Cappuccino,2,$3.60,App
+00234,2026-11-09,Mina Lopez,Riverside, Carrot Cake,,4.90,Card
+00204,2026-10-24,Elena McAllister,Lakeview,Croissant,1,$2.70,Card
+00235,2026-11-10,Aisha Petrov,NA,Filter Coffee,3,  ,Card
+00236,2026-11-10,Maria  Berg,Lakeview,Hot Chocolate,2,$4.10,Cash
+00208,26/10/2026,Priya Marin,N/A,Hot  Chocolate,2,4.30,App
+00237,11/11/2026,Chen Rahman,Northport,Croissant,3,2.90,Card
+00238,2026-11-11,Elena Amiri,Riverside ,Filter Coffee,1,2.90,Cash
+00207,2026-10-26, Nadia Lind,,Flat White,NULL,None,App
+00239,2026-11-12, Sofia Ek,Riverside,Hot Chocolate,3,4.50,
+00125,2026-09-13,Tom McAllister,Northport,Cappuccino,24,4.00,Cash
+00240,2026-11-12,Mina Weber,,Carrot Cake,3,4.90,None
+00232,,Sofia Rahman,NULL,Iced Latte,2,4.80,Cash
+00241,2026-11-13,Karl Rossi,Riverside,Espresso,3,,NULL
+00167,5 Oct 2026, Leila Baker,,Flat White,1,4.20,Cash
+00242,13/11/2026,N/A,n/a,Flat White ,1,3.80,
+00243,14/11/2026,Hanna  Torres,n/a,Carrot Cake,,5.10,Cash
+00244,2026-11-14,Peter Marin,N/A,Filter Coffee,1,2.90,  
+00245,2026-11-15,Chen Park,Riverside,Croissant,4,2.90,N/A
+00246,2026-11-15,,Lakeview,Cappuccino,1,3.60,
+00247,2026-11-16,,,Filter Coffee,1,2.90,App
+00248,"Nov 16, 2026",,Northport,Filter Coffee,1,2.90,
+00249,17/11/2026,,Old Town,Iced Latte,2,,Cash
+00250,2026-11-17,Priya Amiri,Riverside,Iced Latte ,1,$4.60,App
+00251,2026-11-18,Lukas Haddad,,Cappuccino,2,4.00,Cash
+00252,2026-11-19,Omar  Rossi,Lakeview,Carrot Cake,3,$4.90,App
+00253,19/11/2026,Nadia  Park,Northport,Filter Coffee,three,,Cash
+00254,,Karl Nair,Old Town ,Flat White,2,3.80,Card
+00255,20 Nov 2026 ,Nadia Wei,Lakeview  ,Carrot Cake,1,5.30,Cash
+00256,2026-11-21,  ,Old Town,Cappuccino,2,$3.60,App
+00257,2026-11-21,Aisha  Berg,Old Town,Croissant  ,1,2.70,Cash
+00258,22 Nov 2026,Nadia Torres,Old Town,Flat White,two,4.20,Card
+00259,22 Nov 2026,Omar Haddad,Lakeview,Cappuccino,1,3.80,None
+00260,NULL,Oscar Novak,Old Town,Espresso ,2,2.50,Card
+00261,2026-11-23,Priya  Berg,Northport,Flat White,2,4.20,Card
+00262,24 Nov 2026,Priya Marin,None,Iced Latte,1,,
+00263,2026-11-24,hanna weber,Northport,Espresso,1,2.50,Card
+00251,2026-11-18,Lukas Haddad,,Cappuccino,2,4.00,Cash
+00231,"Nov 8, 2026",Priya Lopez, Lakeview,Filter Coffee,,$3.30,Card
+00264,2026-11-25,Jonas Nair,Northport,Iced Latte,2,4.40,Card
+00265,2026-11-25, Leila Baker,Northport,Carrot Cake ,2,4.90,  
+00166,2026-10-05,Maria Petrov,Riverside,Cappuccino ,2,4.00,
+00266,2026-11-26,Hanna Petrov ,Old Town,Iced Latte,1,4.40,Cash
+00267,,Maria Petrov,n/a,Hot  Chocolate,2,4.10,
+00233,2026-11-09, Nadia Marin,Northport  ,Cappuccino,2,$3.60,App
+00238,2026-11-11,Elena Amiri,Riverside ,Filter Coffee,1,2.90,Cash
+00268,27/11/2026,Omar Ek ,,Croissant,3,3.10,Card
+00132,17/09/2026,, Lakeview,Croissant,1,N/A,App
+00268,27/11/2026,Omar Ek ,,Croissant,3,3.10,Card
+00269,2026-11-27,None,Riverside ,Croissant,1 cup,$2.70,App
+00270,28 Nov 2026,Chen Amiri, Lakeview,Filter Coffee,3,2.90,Card
+00271,28/11/2026, Hanna Ek,Old Town,Flat White,2,$4.20,Cash
+00267,,Maria Petrov,n/a,Hot  Chocolate,2,4.10,
+00269,2026-11-27,None,Riverside ,Croissant,1 cup,$2.70,App
+00272,2026-11-29,Nadia Berg,Lakeview ,Croissant,2,2.70,App
+00270,28 Nov 2026,Chen Amiri, Lakeview,Filter Coffee,3,2.90,Card
+00136,2026-09-19,  ,Old  Town,Filter Coffee,3,2.90,NULL
+00242,13/11/2026,N/A,n/a,Flat White ,1,3.80,
+00172,2026-10-08,MINA VOGEL, Old Town,Carrot Cake,1,4.90,

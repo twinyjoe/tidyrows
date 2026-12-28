@@ -7,3 +7,15 @@ Tests on both sides read the same file. If one side changes a message and the ot
 - Change the example here first, then the code on both sides.
 - Field names are `camelCase`. Dates are ISO 8601 in UTC.
 - Use made-up values only.
+
+| File | What it is |
+|---|---|
+| `health.json` | The engine's answer to `GET /health` |
+| `report.json` | The full report for `fixtures/small-orders.csv` |
+| `error.json` | The shape of every error |
+
+In a report:
+
+- Row numbers match a spreadsheet: the header is row 1, so the first data row is 2.
+- `examples` and duplicate `rows` list at most 5 entries. The counts next to them are always complete.
+- `value` in the score, `ratio`, `statistics` and `outlierLimits` are `null` when there is nothing to calculate.

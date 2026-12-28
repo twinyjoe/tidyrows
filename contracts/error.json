@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "ROW_LENGTH_MISMATCH",
+    "message": "Row 214 has 9 values, expected 8.",
+    "details": { "row": 214 }
+  }
+}

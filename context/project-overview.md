@@ -42,12 +42,20 @@ TidyRows is a CSV data health checker. You upload a messy file, see what is wron
 3. The original file is never changed. Every fix writes a new file.
 4. Large files are processed in chunks where possible.
 
+## Column types
+
+A column is a number or a date when at least 80% of its filled cells fit. Otherwise it is text. A column with no filled cells is empty.
+
+- A column with codes such as `00123` is text, even if every value looks like a number.
+- `$4.50`, `two` and `1 cup` are not numbers.
+- A slash date such as `03/04/2026` counts as a date, but it can be read two ways. The report counts these and leaves them out of the earliest and latest date.
+
 ## How problems are defined (Proposed)
 
 - **Missing:** an empty cell, a cell with only spaces, or one of `NA`, `N/A`, `NULL`, `NaN`, `None` in any letter case. The report lists which markers it matched, because a value such as `NA` can be real data.
 - **Duplicate:** a row identical to an earlier row in every column. The first one is kept. The report uses the raw values. Cleaning removes duplicates after format fixes, so it can find more than the report did, and the preview says so.
-- **Outlier:** a numeric value below Q1 − 1.5 × IQR or above Q3 + 1.5 × IQR. If the IQR is 0 the check is skipped and the report says so. An outlier is a value to look at, not proof of an error.
-- **Format problem:** leading, trailing or repeated spaces, a value that does not match its column's detected type, or a date in a different format from most of its column.
+- **Outlier:** a numeric value below Q1 − 1.5 × IQR or above Q3 + 1.5 × IQR. Quartiles use linear interpolation, like Excel's `QUARTILE.INC`. If the IQR is 0 the check is skipped and the report says so. An outlier is a value to look at, not proof of an error.
+- **Format problem:** leading, trailing or repeated spaces, a value that does not match its column's detected type, or a date in a different format from most of its column. A cell with two of these counts once.
 
 ### Quality score
 
