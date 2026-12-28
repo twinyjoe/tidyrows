@@ -72,15 +72,29 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # Runs both services together and opens the demo in a real browser.
+  # Runs both services together and uses the app in a real browser.
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
       run:
         working-directory: web
+    services:
+      postgres:
+        image: postgres:16.16-alpine
+        env:
+          POSTGRES_USER: tidyrows
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: tidyrows
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tidyrows"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     env:
-      # The demo does not use the database, so none runs here.
+      # Made-up values that exist only inside this job.
       DATABASE_URL: postgresql://tidyrows:ci-only@localhost:5432/tidyrows
       BETTER_AUTH_SECRET: ci-only-value-that-protects-nothing
       BETTER_AUTH_URL: http://localhost:3000
@@ -106,5 +120,6 @@ jobs:
         working-directory: engine
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - run: npm run db:deploy
       - run: npm run build
       - run: npm run test:e2e

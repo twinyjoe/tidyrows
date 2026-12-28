@@ -1,9 +1,9 @@
 # Progress tracker
 
-**Status:** milestone 0 is done and merged. Milestone 1 is finished on the `sample-report` branch.
+**Status:** milestone 0 is done and merged. Milestone 1 is finished in pull request 2, which is not merged yet. Milestone 2 is in progress on the `accounts-upload` branch, which starts from it.
 **Last updated:** 28 December 2026
-**Now:** Joe reviews the milestone 1 pull request, including step 8.
-**Next:** milestone 2, after the merge.
+**Now:** Joe reviews milestone 2, step 1, and merges pull request 2.
+**Next:** milestone 2, step 2.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -39,12 +39,14 @@ Done when a visitor can open the demo and see a correct report.
 
 ### 2. Accounts and upload (about 1 week)
 
-- [ ] Sign up, log in and log out
-- [ ] Upload with progress, using a short-lived token
-- [ ] Store the original on local disk
-- [ ] Run analysis as a job and save the report
-- [ ] Handle bad, empty and oversized files, and encodings other than UTF-8
-- [ ] Add ownership tests
+- [x] 1. Sign up, log in and log out with email and password
+- [ ] 2. File records in the database, with ownership tests
+- [ ] 3. Engine accepts one upload with a short-lived token and stores it on local disk
+- [ ] 4. Upload page with progress and cancel
+- [ ] 5. Run analysis as a job, save the report and show it
+- [ ] 6. Handle bad, empty and oversized files, and encodings other than UTF-8
+- [ ] 7. Browser test of an upload, in CI
+- [ ] 8. Log in with Google and GitHub, then open the pull request. Joe creates the keys.
 
 Done when a user can upload their own file and nobody else can reach it.
 
@@ -84,8 +86,6 @@ Done when a stranger can use the live demo and open a shared report.
 |---|---|---|---|
 | 1 | Does "names" mean people's names in cells, column names, or both? | People's names in cells, as written in the overview | Milestone 4 |
 | 2 | Railway or Fly.io for the engine? | Test both with a 100 MB file | Milestone 5 |
-| 3 | What is the largest allowed upload? | Start at 100 MB, then measure | Milestone 2 |
-| 4 | Email and password only, or also Google or GitHub login? | Email and password first | Milestone 2 |
 | 5 | Is password reset in the first version? It needs an email service. | Add it before the public launch | Milestone 5 |
 | 6 | How long are files kept? | Delete files after 30 days and keep the report | Milestone 5 |
 | 7 | What may a shared report show? | Score, problem counts, charts of those counts and column names, but no cell values | Milestone 5 |
@@ -105,12 +105,16 @@ Done when a stranger can use the live demo and open a shared report.
 | 28 Dec 2026 | A column is a number or date when 80% of its filled cells fit. Quartiles use linear interpolation. | Joe |
 | 28 Dec 2026 | A file with any problem scores at most 99 | Joe |
 | 28 Dec 2026 | Charts wait for milestone 3. The demo analysis runs once, without a job. | Joe |
+| 28 Dec 2026 | Uploads may be up to 100 MB at first. Measure memory use before launch, then adjust. | Joe |
+| 28 Dec 2026 | Log in with email and password, Google or GitHub | Joe |
 
 ## Known risks
 
 - **Prisma versions:** npm installs Prisma 8 by default, and Better Auth does not support it yet. Install 7.10.1 explicitly.
 - **ESLint 9:** no longer supported by its authors, but the Next.js lint plugins do not accept 10 yet. Check again before launch.
 - **npm audit warnings:** Prisma 7.10.1's command-line tool brings in `effect` 3.20.0 and `mysql2` 3.24.4, both with high-severity warnings. The client the app uses does not depend on them. npm's fix is Prisma 8, which Better Auth does not support. Check again before launch.
+- **Login limits:** Better Auth counts repeated login tries in memory and trusts the `X-Forwarded-For` header. Before launch, count them in the database and set the header that the host controls.
+- **Unconfirmed emails:** without an email service, anyone can sign up with an address that is not theirs. Such an account is never joined to a Google or GitHub login with the same address.
 - **Large files:** duplicates and exact quartiles can use a lot of memory even with streaming.
 - **Polars changes:** its Rust API changes between minor versions. Keep it pinned.
 - **Ambiguous dates:** `03/04/2026` has two readings. Ask the user, never guess.

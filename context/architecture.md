@@ -118,7 +118,7 @@ datasets/{datasetId}/runs/{runId}.json   job state and result
 | Duplicate detection | Grows with the number of distinct rows |
 | Exact quartiles, medians and distinct counts | Can grow with the column size |
 
-Use the Polars lazy API with its streaming engine. Polars quietly falls back to in-memory work for operations that cannot stream, so measure peak memory on a large file. Set the public upload limit from that measurement. **Proposed** starting limit: 100 MB.
+Use the Polars lazy API with its streaming engine. Polars quietly falls back to in-memory work for operations that cannot stream, so measure peak memory on a large file. Set the public upload limit from that measurement. The limit starts at 100 MB.
 
 ## Order of cleaning steps
 
