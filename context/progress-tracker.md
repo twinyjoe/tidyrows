@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is in progress on the `sample-report` branch.
 **Last updated:** 28 December 2026
-**Now:** Joe reviews milestone 1, step 6.
-**Next:** milestone 1, step 7.
+**Now:** Joe reviews milestone 1, step 7.
+**Next:** milestone 1, step 8.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -32,7 +32,7 @@ Done when a new clone runs locally from the README and CI passes.
 - [x] 4. Quality score
 - [x] 5. Create and check service tokens
 - [x] 6. Connect the web app to the engine
-- [ ] 7. Show the report at `/demo`. Charts come in milestone 3.
+- [x] 7. Show the report at `/demo`. Charts come in milestone 3.
 - [ ] 8. Browser test, CI and pull request
 
 Done when a visitor can open the demo and see a correct report.

@@ -4,7 +4,7 @@
 
 A CSV data health checker. Upload a messy file, see what is wrong with it, fix it, and download a clean copy.
 
-**Status:** early development. The web app, the engine and the database run together, but there is no CSV checking yet.
+**Status:** early development. You can open the report for a built-in sample file at `/demo`. Accounts and uploading your own file come next.
 
 ## How it is built
 
@@ -87,7 +87,7 @@ npm run dev
 
 `npm ci` reports some security warnings from Prisma's command-line tool. Do not run `npm audit fix --force`: it installs Prisma 8, which Better Auth does not support yet.
 
-Open <http://localhost:3000>. To check that all the parts are connected, open <http://localhost:3000/api/health>. It should show:
+Open <http://localhost:3000> and choose **Try the sample** to see a report. To check that all the parts are connected, open <http://localhost:3000/api/health>. It should show:
 
 ```json
 { "status": "ok", "database": "up", "engine": "up" }

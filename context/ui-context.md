@@ -41,7 +41,7 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 
 ## Theme
 
-Start from shadcn/ui's neutral theme and use its CSS variables. Do not put raw colours in components. Support light and dark mode, following the system setting.
+Start from shadcn/ui's neutral theme and use its CSS variables. Add components with `npx shadcn@latest add <name>`. The `shadcn` and `tw-animate-css` packages are left out, because no component needs them yet. Do not put raw colours in components. Support light and dark mode, following the system setting.
 
 | Item | Choice |
 |---|---|

@@ -184,6 +184,8 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | `typescript` | 6.0.3 | TypeScript 7 is out, but the lint packages accept only versions below 6.1 |
 | `eslint` | 9.39.5 | Version 10 is out, but the React, import and accessibility plugins inside `eslint-config-next` accept only up to 9. ESLint no longer supports version 9, so move to 10 once those plugins accept it. |
 | `next` | 16.5.3 | Current |
+| `@base-ui/react` / `lucide-react` | 1.10.0 / 1.96.0 | Behind the shadcn/ui components, and icons |
+| `class-variance-authority` / `cn` | 0.7.1 / 0.5.2 | Class names in shadcn/ui components. `cn` is made by shadcn. |
 | `tailwindcss` / `recharts` | 4.3.5 / 3.11.3 | Current |
 | PostgreSQL | 16 | Joe's installed version, used everywhere |
 | Node.js | 26 LTS | Meets the Prisma and Next.js minimums |

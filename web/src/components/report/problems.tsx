@@ -1,0 +1,177 @@
+import type { ReactNode } from "react";
+
+import { columnId } from "@/components/report/column-details";
+import { formatCount, plural } from "@/lib/format";
+import type { Report } from "@/server/engine/report";
+
+type Problem = {
+  title: string;
+  /** Used to put the most affected cells first. */
+  cells: number;
+  amount: string;
+  color: string;
+  details: ReactNode;
+};
+
+export function Problems({ report }: { report: Report }) {
+  const { missing, duplicates, outliers, format } = report.problems;
+  const { columns } = report;
+
+  const problems: Problem[] = [
+    {
+      title: "Missing values",
+      cells: missing.cellCount,
+      amount: plural(missing.cellCount, "cell"),
+      color: "bg-issue-missing",
+      details: (
+        <>
+          <p>
+            Found as{" "}
+            {missing.markers
+              .map(({ marker, count }) => {
+                const name = marker === "empty" ? "blank cells" : marker;
+                return `${name} (${formatCount(count)})`;
+              })
+              .join(", ")}
+            .
+          </p>
+          <ColumnLinks
+            columns={columns}
+            count={(column) => column.missingCount}
+          />
+        </>
+      ),
+    },
+    {
+      title: "Duplicate rows",
+      cells: duplicates.rowCount * report.columnCount,
+      amount: plural(duplicates.rowCount, "row"),
+      color: "bg-issue-duplicate",
+      details: (
+        <p>
+          The same as an earlier row in every column:{" "}
+          {duplicates.rows.length === 1 ? "row" : "rows"}{" "}
+          {duplicates.rows.map(formatCount).join(", ")}
+          {duplicates.rowCount > duplicates.rows.length &&
+            ` and ${formatCount(duplicates.rowCount - duplicates.rows.length)} more`}
+          .
+        </p>
+      ),
+    },
+    {
+      title: "Unusual values worth checking",
+      cells: outliers.cellCount,
+      amount: plural(outliers.cellCount, "cell"),
+      color: "bg-issue-outlier",
+      details: (
+        <>
+          <p>
+            Numbers far above or below most of their column. They can still be
+            correct.
+          </p>
+          <ColumnLinks
+            columns={columns}
+            count={(column) => column.outlierCount}
+          />
+        </>
+      ),
+    },
+    {
+      title: "Format problems",
+      cells: format.cellCount,
+      amount: plural(format.cellCount, "cell"),
+      color: "bg-issue-format",
+      details: (
+        <>
+          <p>
+            Extra spaces ({formatCount(format.spaces)}), wrong type (
+            {formatCount(format.wrongType)}), dates in another format (
+            {formatCount(format.mixedDates)}).
+            {format.spaces + format.wrongType + format.mixedDates >
+              format.cellCount && " Some cells have two of these."}
+          </p>
+          <ColumnLinks
+            columns={columns}
+            count={(column) => column.formatCount}
+          />
+        </>
+      ),
+    },
+  ];
+  const found = problems
+    .filter((problem) => problem.cells > 0)
+    .sort((a, b) => b.cells - a.cells);
+
+  return (
+    <section aria-labelledby="problems">
+      <h2 id="problems" className="text-xl font-semibold">
+        Problems
+      </h2>
+      {found.length === 0 ? (
+        <p className="mt-2">No problems found.</p>
+      ) : (
+        <ul className="mt-4 grid gap-4 md:grid-cols-2">
+          {found.map((problem) => (
+            <li
+              key={problem.title}
+              className="bg-card flex flex-col gap-2 rounded-lg border p-4"
+            >
+              <h3 className="flex items-baseline gap-2 font-medium">
+                <span
+                  aria-hidden
+                  className={`size-3 shrink-0 rounded-sm ${problem.color}`}
+                />
+                {problem.title}
+                <span className="ml-auto shrink-0 tabular-nums">
+                  {problem.amount}
+                </span>
+              </h3>
+              <div className="text-muted-foreground flex flex-col gap-2 text-sm">
+                {problem.details}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {outliers.skippedColumns.length > 0 && (
+        <p className="text-muted-foreground mt-4 text-sm">
+          Not checked for unusual values, because at least half of the numbers
+          are the same: {outliers.skippedColumns.join(", ")}.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ColumnLinks({
+  columns,
+  count,
+}: {
+  columns: Report["columns"];
+  count: (column: Report["columns"][number]) => number;
+}) {
+  const affected = columns
+    .map((column, index) => ({
+      name: column.name,
+      index,
+      count: count(column),
+    }))
+    .filter((column) => column.count > 0)
+    .sort((a, b) => b.count - a.count);
+
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1">
+      {affected.map((column) => (
+        <li key={column.index}>
+          <a
+            href={`#${columnId(column.index)}`}
+            className="text-foreground break-all underline underline-offset-4"
+          >
+            {column.name}
+          </a>{" "}
+          <span className="tabular-nums">{formatCount(column.count)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
