@@ -71,6 +71,8 @@ Web app, run in `web/` with Node 26 (`nvm use`):
 
 Tests, the build and the web app need a `web/.env` copied from `web/.env.example`. Tests and the web app also need PostgreSQL running with the migrations applied. Never print or commit `web/.env`.
 
+CI runs the same checks on every push: `.github/workflows/ci.yml`. To run the whole app, follow the README.
+
 ## Git
 
 Commit a step only after Joe has reviewed it. Never commit `.env` files or secrets. Commits use Joe's GitHub no-reply address, set for this repository only.
