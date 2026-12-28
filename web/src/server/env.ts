@@ -1,15 +1,18 @@
 import { z } from "zod";
 
+const webAddress = z.url({
+  protocol: /^https?$/,
+  error: "must be an http:// or https:// address",
+});
+
 const envSchema = z.object({
   DATABASE_URL: z.url({
     protocol: /^postgres(ql)?$/,
     error: "must be a postgresql:// address",
   }),
   BETTER_AUTH_SECRET: z.string("is missing").min(32, "is too short"),
-  BETTER_AUTH_URL: z.url({
-    protocol: /^https?$/,
-    error: "must be an http:// or https:// address",
-  }),
+  BETTER_AUTH_URL: webAddress,
+  ENGINE_URL: webAddress,
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -2,7 +2,7 @@
 
 A CSV data health checker. Upload a messy file, see what is wrong with it, fix it, and download a clean copy.
 
-**Status:** in setup. The engine and a plain home page run so far.
+**Status:** in setup. The engine, the database and a plain home page run together.
 
 ## How it is built
 
@@ -55,4 +55,4 @@ npm run db:deploy
 npm run dev
 ```
 
-Then open <http://localhost:3000>.
+Then open <http://localhost:3000>. With the engine also running, <http://localhost:3000/api/health> should show the database and the engine as `up`.

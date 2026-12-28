@@ -5,7 +5,11 @@ import { env } from "@/server/env";
 
 function createClient() {
   return new PrismaClient({
-    adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
+    adapter: new PrismaPg({
+      connectionString: env.DATABASE_URL,
+      // The driver waits forever by default if the server never answers.
+      connectionTimeoutMillis: 5000,
+    }),
   });
 }
 

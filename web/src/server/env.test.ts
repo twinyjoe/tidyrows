@@ -6,6 +6,7 @@ const valid = {
   DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
   BETTER_AUTH_SECRET: "x".repeat(32),
   BETTER_AUTH_URL: "http://localhost:3000",
+  ENGINE_URL: "http://localhost:8080",
 };
 
 test("accepts valid settings", () => {
