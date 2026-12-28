@@ -208,6 +208,7 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Web |
 | `ENGINE_URL`, `NEXT_PUBLIC_ENGINE_URL` | Web |
 | `ENGINE_TOKEN_PRIVATE_KEY` | Web |
+| `PORT` (default 8080) | Engine |
 | `ENGINE_TOKEN_PUBLIC_KEY`, `WEB_ORIGIN` | Engine |
 | `STORAGE_BACKEND`, `STORAGE_LOCAL_PATH` | Engine |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Engine |

@@ -2,14 +2,14 @@
 
 A CSV data health checker. Upload a messy file, see what is wrong with it, fix it, and download a clean copy.
 
-**Status:** in setup. There is nothing to run yet.
+**Status:** in setup. Only the engine runs so far.
 
 ## How it is built
 
 | Folder | What it holds |
 |---|---|
 | `web/` | Next.js app: pages, accounts, permissions and the database (added in setup step 3) |
-| `engine/` | Rust service: reads, checks and cleans CSV files (added in setup step 2) |
+| `engine/` | Rust service: reads, checks and cleans CSV files |
 | `contracts/` | Example JSON messages that both services are tested against |
 | `fixtures/` | Small messy CSV files with expected results |
 | `context/` | Scope, design decisions and progress |
@@ -21,3 +21,14 @@ Start with [the project overview](context/project-overview.md) or [the architect
 - Node.js 26. The exact version is in `.nvmrc`, so `nvm install` picks it up.
 - Rust, installed with rustup
 - PostgreSQL 16
+
+## Run the engine
+
+```bash
+cd engine
+cargo run
+```
+
+Then open <http://localhost:8080/health>. It should show `{"status":"ok"}`. To use another port, run `PORT=9000 cargo run`.
+
+The first run downloads the Rust version named in `engine/rust-toolchain.toml`.

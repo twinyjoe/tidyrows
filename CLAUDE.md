@@ -45,7 +45,16 @@ If a task seems to need breaking one of these, stop and ask.
 
 ## Commands
 
-There is no code yet. Add the run, test, lint and type check commands here during milestone 0.
+Engine, run in `engine/`:
+
+| Task | Command |
+|---|---|
+| Run on port 8080 | `cargo run` |
+| Test | `cargo test` |
+| Lint | `cargo clippy --all-targets -- -D warnings` |
+| Format | `cargo fmt` (`cargo fmt --check` only checks) |
+
+Add the web commands here in milestone 0, step 3.
 
 ## Git
 

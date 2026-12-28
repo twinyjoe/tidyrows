@@ -1,9 +1,9 @@
 # Progress tracker
 
-**Status:** milestone 0 in progress. No app code yet.
+**Status:** milestone 0 in progress. The engine answers `GET /health`.
 **Last updated:** 28 December 2026
-**Now:** Joe reviews milestone 0, step 1.
-**Next:** milestone 0, step 2.
+**Now:** Joe reviews milestone 0, step 2.
+**Next:** milestone 0, step 3.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -14,7 +14,7 @@ The brief estimates about 4–5 weeks part-time and calls that a rough guess. Th
 One step at a time. Joe reviews each step before it is committed and the next one starts.
 
 - [x] 1. Create the repository: current files on `main`, then a `setup` branch
-- [ ] 2. Engine with `GET /health`
+- [x] 2. Engine with `GET /health`
 - [ ] 3. Web app with a plain home page
 - [ ] 4. Prisma 7 connected to the local `tidyrows` database
 - [ ] 5. Better Auth base and the first migration. Sign-up and login stay off until milestone 2.
