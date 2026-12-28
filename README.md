@@ -1,0 +1,95 @@
+# TidyRows
+
+[![CI](https://github.com/twinyjoe/tidyrows/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/twinyjoe/tidyrows/actions/workflows/ci.yml)
+
+A CSV data health checker. Upload a messy file, see what is wrong with it, fix it, and download a clean copy.
+
+**Status:** early development. The web app, the engine and the database run together, but there is no CSV checking yet.
+
+## How it is built
+
+A Next.js web app handles pages, accounts and permissions. A separate Rust service, the engine, does the work on the files.
+
+| Folder | What it holds |
+|---|---|
+| `web/` | Next.js app, with PostgreSQL through Prisma |
+| `engine/` | Rust service built with Axum |
+| `contracts/` | Example JSON messages that both services are tested against |
+| `fixtures/` | Small messy CSV files for tests |
+| `context/` | Scope, design decisions and progress |
+
+To learn more, read [the project overview](context/project-overview.md), [the architecture](context/architecture.md) or [the progress tracker](context/progress-tracker.md).
+
+## Run it on your computer
+
+These steps were tested on Linux. You need:
+
+- [nvm](https://github.com/nvm-sh/nvm), which installs the right Node.js version
+- [rustup](https://rustup.rs), which installs the right Rust version, and a C compiler (`build-essential` on Ubuntu)
+- PostgreSQL 16, running on port 5432
+
+### 1. Get the code
+
+```bash
+git clone https://github.com/twinyjoe/tidyrows.git
+cd tidyrows
+```
+
+### 2. Create the database
+
+The first command asks you to choose a password. Use only letters and numbers, because it becomes part of a web address.
+
+```bash
+sudo -u postgres createuser --createdb --pwprompt tidyrows
+sudo -u postgres createdb --owner=tidyrows tidyrows
+```
+
+### 3. Add your settings
+
+```bash
+cp web/.env.example web/.env
+openssl rand -base64 32
+```
+
+Open `web/.env`. Replace `your-password` with your database password, and set `BETTER_AUTH_SECRET` to the text the second command printed. Git ignores this file.
+
+### 4. Start the engine
+
+```bash
+cd engine
+cargo run
+```
+
+Leave it running. The first start takes longer, because it downloads and builds everything.
+
+### 5. Start the web app
+
+In a second terminal, from the `tidyrows` folder:
+
+```bash
+nvm install
+cd web
+npm ci
+npm run db:deploy
+npm run dev
+```
+
+`npm ci` reports some security warnings from Prisma's command-line tool. Do not run `npm audit fix --force`: it installs Prisma 8, which Better Auth does not support yet.
+
+Open <http://localhost:3000>. To check that all the parts are connected, open <http://localhost:3000/api/health>. It should show:
+
+```json
+{ "status": "ok", "database": "up", "engine": "up" }
+```
+
+## Run the checks
+
+| In `engine/` | In `web/` |
+|---|---|
+| `cargo fmt --check` | `npm run format:check` |
+| `cargo clippy --all-targets -- -D warnings` | `npm run lint` |
+| `cargo test` | `npm run typecheck` |
+| | `npm test` |
+| | `npm run build` |
+
+GitHub runs the same checks on every push.

@@ -178,10 +178,10 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | Package | Use | Why |
 |---|---|---|
 | `prisma`, `@prisma/client`, `@prisma/adapter-pg` | 7.10.1, exact | npm's latest `prisma` is 8.0.1, which Better Auth's adapter does not support |
-| `better-auth`, `@better-auth/prisma-adapter` | 1.7.32 | Supports Prisma 5 to 7 |
+| `better-auth` | 1.7.32 | Supports Prisma 5 to 7. Includes its Prisma adapter, so import that from `better-auth/adapters/prisma`. |
 | `auth` | 1.7.32 | Better Auth's generator. The older `@better-auth/cli` stopped at 1.4.21. |
 | `typescript` | 6.0.3 | TypeScript 7 is out, but the lint packages accept only versions below 6.1 |
-| `eslint` | 9.39.5 | Version 10 is out, but the React, import and accessibility plugins inside `eslint-config-next` accept only up to 9 |
+| `eslint` | 9.39.5 | Version 10 is out, but the React, import and accessibility plugins inside `eslint-config-next` accept only up to 9. ESLint no longer supports version 9, so move to 10 once those plugins accept it. |
 | `next` | 16.5.3 | Current |
 | `tailwindcss` / `recharts` | 4.3.5 / 3.11.3 | Current |
 | PostgreSQL | 16 | Joe's installed version, used everywhere |
@@ -197,6 +197,8 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 - The generator is `prisma-client` and needs an `output` path.
 - The database URL lives in the Prisma config file, not in `schema.prisma`. From 7.10, `prisma init` names that file `prisma7.config.ts`.
 - The client needs a driver adapter, here `PrismaPg`.
+- Prisma does not read `.env` by itself, so `prisma7.config.ts` loads it. `npm ci` generates the client.
+- `DIRECT_URL` is only for Neon. Without it, migrations use `DATABASE_URL`.
 - With Neon, use the direct URL for migrations and the pooled URL in the app.
 - Better Auth can generate its models but cannot migrate them. Use `prisma migrate`.
 
@@ -208,6 +210,7 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Web |
 | `ENGINE_URL`, `NEXT_PUBLIC_ENGINE_URL` | Web |
 | `ENGINE_TOKEN_PRIVATE_KEY` | Web |
+| `PORT` (default 8080) | Engine |
 | `ENGINE_TOKEN_PUBLIC_KEY`, `WEB_ORIGIN` | Engine |
 | `STORAGE_BACKEND`, `STORAGE_LOCAL_PATH` | Engine |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Engine |

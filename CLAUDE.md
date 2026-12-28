@@ -45,7 +45,33 @@ If a task seems to need breaking one of these, stop and ask.
 
 ## Commands
 
-There is no code yet. Add the run, test, lint and type check commands here during milestone 0.
+Engine, run in `engine/`:
+
+| Task | Command |
+|---|---|
+| Run on port 8080 | `cargo run` |
+| Test | `cargo test` |
+| Lint | `cargo clippy --all-targets -- -D warnings` |
+| Format | `cargo fmt` (`cargo fmt --check` only checks) |
+
+Web app, run in `web/` with Node 26 (`nvm use`):
+
+| Task | Command |
+|---|---|
+| Install, and generate the Prisma client | `npm ci` |
+| Run on port 3000 | `npm run dev` |
+| Test | `npm test` |
+| Lint | `npm run lint` |
+| Type check | `npm run typecheck` |
+| Format | `npm run format` (`npm run format:check` only checks) |
+| Production build | `npm run build` |
+| Generate the Prisma client after a schema change | `npm run db:generate` |
+| Apply existing migrations | `npm run db:deploy` |
+| Create a migration after a schema change | `npm run db:migrate -- --name <name>` |
+
+Tests, the build and the web app need a `web/.env` copied from `web/.env.example`. Tests and the web app also need PostgreSQL running with the migrations applied. Never print or commit `web/.env`.
+
+CI runs the same checks on every push: `.github/workflows/ci.yml`. To run the whole app, follow the README.
 
 ## Git
 

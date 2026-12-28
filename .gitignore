@@ -1,0 +1,29 @@
+# Secrets. Only the example files are committed.
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+target/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Generated Prisma client
+web/src/generated/
+
+# Files uploaded during local development
+engine/data/
+
+# Logs, editors and operating systems
+*.log
+.DS_Store
+.idea/
+.vscode/
+
+# Personal Claude Code settings
+.claude/settings.local.json
+CLAUDE.local.md
