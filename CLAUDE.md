@@ -61,6 +61,7 @@ Web app, run in `web/` with Node 26 (`nvm use`):
 | Install, and generate the Prisma client | `npm ci` |
 | Run on port 3000 | `npm run dev` |
 | Test | `npm test` |
+| Browser test, with both services | `npm run test:e2e` (first time: `npx playwright install chromium`) |
 | Lint | `npm run lint` |
 | Type check | `npm run typecheck` |
 | Format | `npm run format` (`npm run format:check` only checks) |
@@ -69,7 +70,7 @@ Web app, run in `web/` with Node 26 (`nvm use`):
 | Apply existing migrations | `npm run db:deploy` |
 | Create a migration after a schema change | `npm run db:migrate -- --name <name>` |
 
-Tests, the build and the web app need a `web/.env` copied from `web/.env.example`. Tests and the web app also need PostgreSQL running with the migrations applied. Never print or commit `web/.env`.
+The web app, its tests and its build need `web/.env`. The running engine needs `engine/.env`, but its tests do not. README step 3 creates both files and the key pair they share. Web tests and the web app also need PostgreSQL running with the migrations applied. Never print or commit a `.env` file.
 
 CI runs the same checks on every push: `.github/workflows/ci.yml`. To run the whole app, follow the README.
 

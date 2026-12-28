@@ -1,10 +1,12 @@
 use std::env::{self, VarError};
 
+use crate::auth::TokenChecker;
+
 const DEFAULT_PORT: u16 = 8080;
 
-#[derive(Debug, PartialEq)]
 pub struct Config {
     pub port: u16,
+    pub tokens: TokenChecker,
 }
 
 impl Config {
@@ -14,7 +16,13 @@ impl Config {
             Err(VarError::NotPresent) => DEFAULT_PORT,
             Err(VarError::NotUnicode(_)) => return Err("PORT is not valid text".to_string()),
         };
-        Ok(Self { port })
+
+        let public_key = env::var("ENGINE_TOKEN_PUBLIC_KEY")
+            .map_err(|_| "ENGINE_TOKEN_PUBLIC_KEY is missing, see engine/.env.example")?;
+        let tokens = TokenChecker::new(&public_key)
+            .ok_or("ENGINE_TOKEN_PUBLIC_KEY is not an Ed25519 public key")?;
+
+        Ok(Self { port, tokens })
     }
 }
 

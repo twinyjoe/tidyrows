@@ -1,11 +1,7 @@
-mod config;
-mod routes;
-
 use std::{error::Error, net::Ipv4Addr, process::ExitCode};
 
+use tidyrows_engine::{config::Config, routes};
 use tokio::net::TcpListener;
-
-use crate::config::Config;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -21,6 +17,13 @@ async fn main() -> ExitCode {
 }
 
 async fn run() -> Result<(), Box<dyn Error>> {
+    // Real environment variables win over the file, which is optional.
+    if let Err(error) = dotenvy::from_path(".env")
+        && !error.not_found()
+    {
+        // The cause can quote a secret from the file.
+        return Err("engine/.env cannot be read".into());
+    }
     let config = Config::from_env()?;
 
     // Only this machine can connect. Deployment will need a wider address.
@@ -32,6 +35,6 @@ async fn run() -> Result<(), Box<dyn Error>> {
         listener.local_addr()?
     );
 
-    axum::serve(listener, routes::router()).await?;
+    axum::serve(listener, routes::router(config.tokens)).await?;
     Ok(())
 }

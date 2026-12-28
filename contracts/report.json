@@ -1,0 +1,240 @@
+{
+  "rowCount": 8,
+  "columnCount": 6,
+  "score": {
+    "version": 1,
+    "value": 85,
+    "parts": [
+      {
+        "name": "completeness",
+        "weight": 40,
+        "ratio": 0.8125
+      },
+      {
+        "name": "uniqueness",
+        "weight": 25,
+        "ratio": 0.875
+      },
+      {
+        "name": "consistency",
+        "weight": 25,
+        "ratio": 0.871795
+      },
+      {
+        "name": "outliers",
+        "weight": 10,
+        "ratio": 0.857143
+      }
+    ]
+  },
+  "problems": {
+    "missing": {
+      "cellCount": 9,
+      "markers": [
+        {
+          "marker": "empty",
+          "count": 8
+        },
+        {
+          "marker": "N/A",
+          "count": 1
+        }
+      ]
+    },
+    "duplicates": {
+      "rowCount": 1,
+      "rows": [9]
+    },
+    "outliers": {
+      "cellCount": 1,
+      "skippedColumns": ["tax_rate"]
+    },
+    "format": {
+      "cellCount": 5,
+      "spaces": 2,
+      "wrongType": 1,
+      "mixedDates": 2
+    }
+  },
+  "columns": [
+    {
+      "name": "code",
+      "type": "text",
+      "missingCount": 0,
+      "distinctCount": 7,
+      "outlierCount": 0,
+      "formatCount": 0,
+      "statistics": {
+        "topValues": [
+          {
+            "value": "007",
+            "count": 2
+          },
+          {
+            "value": "001",
+            "count": 1
+          },
+          {
+            "value": "002",
+            "count": 1
+          }
+        ]
+      },
+      "examples": []
+    },
+    {
+      "name": "ordered_on",
+      "type": "date",
+      "missingCount": 0,
+      "distinctCount": 7,
+      "outlierCount": 0,
+      "formatCount": 2,
+      "statistics": {
+        "earliest": "2026-09-01",
+        "latest": "2026-09-25",
+        "ambiguousCount": 1
+      },
+      "examples": [
+        {
+          "problem": "mixedDates",
+          "row": 4,
+          "value": "03/04/2026"
+        },
+        {
+          "problem": "mixedDates",
+          "row": 5,
+          "value": "25/09/2026"
+        }
+      ]
+    },
+    {
+      "name": "amount",
+      "type": "number",
+      "missingCount": 0,
+      "distinctCount": 6,
+      "outlierCount": 1,
+      "formatCount": 1,
+      "statistics": {
+        "min": 10.0,
+        "max": 900.0,
+        "mean": 138.571429,
+        "standardDeviation": 310.853138,
+        "firstQuartile": 11.5,
+        "median": 12.0,
+        "thirdQuartile": 12.5,
+        "outlierLimits": {
+          "lower": 10.0,
+          "upper": 14.0
+        }
+      },
+      "examples": [
+        {
+          "problem": "outlier",
+          "row": 6,
+          "value": "900"
+        },
+        {
+          "problem": "wrongType",
+          "row": 7,
+          "value": "$14"
+        }
+      ]
+    },
+    {
+      "name": "tax_rate",
+      "type": "number",
+      "missingCount": 0,
+      "distinctCount": 1,
+      "outlierCount": 0,
+      "formatCount": 0,
+      "statistics": {
+        "min": 20.0,
+        "max": 20.0,
+        "mean": 20.0,
+        "standardDeviation": 0.0,
+        "firstQuartile": 20.0,
+        "median": 20.0,
+        "thirdQuartile": 20.0,
+        "outlierLimits": null
+      },
+      "examples": []
+    },
+    {
+      "name": "city",
+      "type": "text",
+      "missingCount": 1,
+      "distinctCount": 4,
+      "outlierCount": 0,
+      "formatCount": 2,
+      "statistics": {
+        "topValues": [
+          {
+            "value": "Riverside",
+            "count": 4
+          },
+          {
+            "value": " Lakeview",
+            "count": 1
+          },
+          {
+            "value": "Lakeview",
+            "count": 1
+          }
+        ]
+      },
+      "examples": [
+        {
+          "problem": "missing",
+          "row": 5,
+          "value": "N/A"
+        },
+        {
+          "problem": "spaces",
+          "row": 3,
+          "value": " Lakeview"
+        },
+        {
+          "problem": "spaces",
+          "row": 7,
+          "value": "Old  Town"
+        }
+      ]
+    },
+    {
+      "name": "note",
+      "type": "empty",
+      "missingCount": 8,
+      "distinctCount": 0,
+      "outlierCount": 0,
+      "formatCount": 0,
+      "statistics": null,
+      "examples": [
+        {
+          "problem": "missing",
+          "row": 2,
+          "value": ""
+        },
+        {
+          "problem": "missing",
+          "row": 3,
+          "value": ""
+        },
+        {
+          "problem": "missing",
+          "row": 4,
+          "value": ""
+        },
+        {
+          "problem": "missing",
+          "row": 5,
+          "value": ""
+        },
+        {
+          "problem": "missing",
+          "row": 6,
+          "value": ""
+        }
+      ]
+    }
+  ]
+}

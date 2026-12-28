@@ -1,0 +1,58 @@
+import { columnId, typeNames } from "@/components/report/column-details";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { formatCount } from "@/lib/format";
+import type { Report } from "@/server/engine/report";
+
+export function ColumnTable({ columns }: { columns: Report["columns"] }) {
+  return (
+    <section aria-labelledby="columns">
+      <h2 id="columns" className="mb-2 text-xl font-semibold">
+        Columns
+      </h2>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Type</TableHead>
+            <TableHead className="text-right">Missing</TableHead>
+            <TableHead className="text-right">Distinct values</TableHead>
+            <TableHead className="text-right">Unusual</TableHead>
+            <TableHead className="text-right">Format problems</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {columns.map((column, index) => (
+            <TableRow key={index}>
+              <TableHead scope="row">
+                <a
+                  href={`#${columnId(index)}`}
+                  className="underline underline-offset-4"
+                >
+                  {column.name}
+                </a>
+              </TableHead>
+              <TableCell>{typeNames[column.type]}</TableCell>
+              {[
+                column.missingCount,
+                column.distinctCount,
+                column.outlierCount,
+                column.formatCount,
+              ].map((count, position) => (
+                <TableCell key={position} className="text-right tabular-nums">
+                  {formatCount(count)}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </section>
+  );
+}

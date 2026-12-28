@@ -10,3 +10,7 @@ test("home page has one heading and says what the app does", () => {
   expect(html).toContain("TidyRows</h1>");
   expect(html).toContain("download a clean copy");
 });
+
+test("home page leads to the sample", () => {
+  expect(renderToStaticMarkup(<HomePage />)).toContain('href="/demo"');
+});

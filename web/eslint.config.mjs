@@ -9,6 +9,7 @@ export default defineConfig([
     ".next/**",
     "out/**",
     "coverage/**",
+    "playwright-report/**",
     "next-env.d.ts",
     "src/generated/**",
   ]),

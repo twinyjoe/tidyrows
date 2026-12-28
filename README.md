@@ -4,7 +4,7 @@
 
 A CSV data health checker. Upload a messy file, see what is wrong with it, fix it, and download a clean copy.
 
-**Status:** early development. The web app, the engine and the database run together, but there is no CSV checking yet.
+**Status:** early development. You can open the report for a built-in sample file at `/demo`. Accounts and uploading your own file come next.
 
 ## How it is built
 
@@ -48,10 +48,21 @@ sudo -u postgres createdb --owner=tidyrows tidyrows
 
 ```bash
 cp web/.env.example web/.env
+cp engine/.env.example engine/.env
 openssl rand -base64 32
 ```
 
-Open `web/.env`. Replace `your-password` with your database password, and set `BETTER_AUTH_SECRET` to the text the second command printed. Git ignores this file.
+Open `web/.env`. Replace `your-password` with your database password, and set `BETTER_AUTH_SECRET` to the text the last command printed.
+
+The web app signs its requests to the engine with a private key, and the engine checks them with the matching public key. Run these commands once. They create both keys and add them to the two files:
+
+```bash
+key=$(openssl genpkey -algorithm ed25519)
+echo "ENGINE_TOKEN_PRIVATE_KEY=$(openssl pkey -outform DER <<< "$key" | base64 -w0)" >> web/.env
+echo "ENGINE_TOKEN_PUBLIC_KEY=$(openssl pkey -pubout -outform DER <<< "$key" | base64 -w0)" >> engine/.env
+```
+
+To make new keys later, delete the old lines from both files first. Git ignores both files.
 
 ### 4. Start the engine
 
@@ -76,7 +87,7 @@ npm run dev
 
 `npm ci` reports some security warnings from Prisma's command-line tool. Do not run `npm audit fix --force`: it installs Prisma 8, which Better Auth does not support yet.
 
-Open <http://localhost:3000>. To check that all the parts are connected, open <http://localhost:3000/api/health>. It should show:
+Open <http://localhost:3000> and choose **Try the sample** to see a report. To check that all the parts are connected, open <http://localhost:3000/api/health>. It should show:
 
 ```json
 { "status": "ok", "database": "up", "engine": "up" }
@@ -91,5 +102,14 @@ Open <http://localhost:3000>. To check that all the parts are connected, open <h
 | `cargo test` | `npm run typecheck` |
 | | `npm test` |
 | | `npm run build` |
+
+The browser test opens the demo with both services running, and starts them if needed. In `web/`:
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+The first command downloads a test browser and is needed only once.
 
 GitHub runs the same checks on every push.

@@ -45,7 +45,7 @@ Cleaning works the same way: Next.js checks ownership, then starts a job on the 
 
 | Claim | Meaning |
 |---|---|
-| `iss`, `aud` | Fixed values, always checked |
+| `iss`, `aud` | `tidyrows-web` and `tidyrows-engine`, always checked |
 | `exp` | 5 minutes for uploads, 1 minute for everything else |
 | `scope` | One of `upload`, `analyze`, `clean`, `status`, `preview`, `download`, `delete` |
 | `dataset_id` | The only dataset this token works for |
@@ -53,6 +53,7 @@ Cleaning works the same way: Next.js checks ownership, then starts a job on the 
 | `max_bytes` | Upload tokens only |
 
 - The engine fixes the accepted algorithm and never reads it from the token header.
+- The engine accepts a token up to 5 seconds after `exp`, because two servers never agree exactly on the time.
 - Expiry is checked when the request starts, so a slow upload is not cut off.
 - A dataset accepts one upload. If the original already exists, the engine returns 409. This also stops a token from being reused.
 - Only `upload` and `download` tokens reach the browser. The rest stay between servers.
@@ -61,7 +62,7 @@ Cleaning works the same way: Next.js checks ownership, then starts a job on the 
 
 ## Demo
 
-Next.js issues tokens for a reserved `dataset_id` of `sample`, whose file ships with the engine. The engine refuses the `upload` and `delete` scopes for it. Demo results are temporary, with no database records. **Proposed:** limit how often one visitor can start a demo job.
+Next.js issues tokens for a reserved `dataset_id` of `sample`, whose file ships with the engine. The engine refuses the `upload` and `delete` scopes for it. The sample never changes, so the engine analyses it once and keeps the report in memory, with no job and no database record. Next.js reads it from `GET /datasets/sample/report` with an `analyze` token. **Proposed:** limit how often one visitor can start a demo cleaning job.
 
 ## Data model (Proposed)
 
@@ -183,12 +184,18 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | `typescript` | 6.0.3 | TypeScript 7 is out, but the lint packages accept only versions below 6.1 |
 | `eslint` | 9.39.5 | Version 10 is out, but the React, import and accessibility plugins inside `eslint-config-next` accept only up to 9. ESLint no longer supports version 9, so move to 10 once those plugins accept it. |
 | `next` | 16.5.3 | Current |
+| `@base-ui/react` / `lucide-react` | 1.10.0 / 1.96.0 | Behind the shadcn/ui components, and icons |
+| `class-variance-authority` / `cn` | 0.7.1 / 0.5.2 | Class names in shadcn/ui components. `cn` is made by shadcn. |
+| `@playwright/test` | 1.66.1 | Browser test of the demo, with both services running |
 | `tailwindcss` / `recharts` | 4.3.5 / 3.11.3 | Current |
 | PostgreSQL | 16 | Joe's installed version, used everywhere |
 | Node.js | 26 LTS | Meets the Prisma and Next.js minimums |
 | Rust | 1.101 | Current stable |
 | `axum` / `tokio` / `serde` | 0.8.9 / 1.55.1 / 1.0.230 | Current |
 | `polars` | 0.55.2, exact | Minor releases before 1.0 can break code |
+| `chrono` / `thiserror` | 0.4.46 / 2.0.27 | Dates and error types |
+| `jose` / `jsonwebtoken` | 6.3.1 / 12.0.0 | Create tokens in the web app and check them in the engine |
+| `dotenvy` | 0.15.7 | Loads `engine/.env` |
 | `object_store` | 0.14.3 | Needs Rust 1.95 or later |
 
 **Prisma 7 setup**
@@ -209,9 +216,10 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | `DATABASE_URL`, `DIRECT_URL` | Web |
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Web |
 | `ENGINE_URL`, `NEXT_PUBLIC_ENGINE_URL` | Web |
-| `ENGINE_TOKEN_PRIVATE_KEY` | Web |
+| `ENGINE_TOKEN_PRIVATE_KEY` (one line of base64) | Web |
 | `PORT` (default 8080) | Engine |
-| `ENGINE_TOKEN_PUBLIC_KEY`, `WEB_ORIGIN` | Engine |
+| `ENGINE_TOKEN_PUBLIC_KEY` (one line of base64) | Engine |
+| `WEB_ORIGIN` | Engine |
 | `STORAGE_BACKEND`, `STORAGE_LOCAL_PATH` | Engine |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Engine |
 
