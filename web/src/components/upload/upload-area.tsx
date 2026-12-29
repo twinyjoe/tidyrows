@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { finishUpload, startUpload } from "@/app/reports/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -137,6 +137,8 @@ function Problem({ text }: { text?: string }) {
   );
 }
 
+const noChanges = () => () => {};
+
 function FilePicker({
   label,
   onFile,
@@ -144,17 +146,25 @@ function FilePicker({
   label: string;
   onFile: (file: File) => void;
 }) {
+  // False until the page's code has loaded. A file chosen before that would be
+  // ignored without a word.
+  const isReady = useSyncExternalStore(
+    noChanges,
+    () => true,
+    () => false,
+  );
   return (
     // The real input is hidden but still takes the keyboard focus.
     <label
       className={cn(
         buttonVariants({ size: "lg" }),
-        "has-focus-visible:border-ring has-focus-visible:ring-ring/50 cursor-pointer has-focus-visible:ring-3",
+        "has-disabled:pointer-events-none has-disabled:opacity-50 has-focus-visible:border-ring has-focus-visible:ring-ring/50 cursor-pointer has-focus-visible:ring-3",
       )}
     >
       {label}
       <input
         type="file"
+        disabled={!isReady}
         accept={FILE_ENDINGS.join()}
         className="sr-only"
         onChange={(event) => {

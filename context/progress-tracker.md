@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is in progress on the `accounts-upload` branch.
 **Last updated:** 29 December 2026
-**Now:** Joe reviews milestone 2, step 6 and the money and footnote rules.
-**Next:** milestone 2, step 7.
+**Now:** Joe reviews milestone 2, step 7.
+**Next:** milestone 2, step 8. Joe creates the Google and GitHub keys first.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -46,7 +46,7 @@ Done when a visitor can open the demo and see a correct report.
 - [x] 5. Run analysis as a job, save the report and show it
 - [x] 6. Handle bad, empty and oversized files, and encodings other than UTF-8
 - [x] Extra: read money as numbers and report footnote marks. Joe asked for this after testing a real file.
-- [ ] 7. Browser test of an upload, in CI
+- [x] 7. Browser test of an upload, in CI
 - [ ] 8. Log in with Google and GitHub, then open the pull request. Joe creates the keys.
 
 Done when a user can upload their own file and nobody else can reach it.

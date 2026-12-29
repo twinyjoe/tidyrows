@@ -1,4 +1,6 @@
 import { existsSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 import { PrismaClient } from "../src/generated/prisma/client";
@@ -6,11 +8,19 @@ import { PrismaClient } from "../src/generated/prisma/client";
 // Playwright does not read .env by itself.
 if (existsSync(".env")) process.loadEnvFile(".env");
 
-/** Removes a test account, so none stay in the local database. */
+const storedFiles = "../engine/data/datasets";
+
+/** Removes a test account and its files, so nothing stays on this computer. */
 export async function deleteUser(email: string) {
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
   });
+  const owned = { where: { user: { email } } };
+  const datasets = await prisma.dataset.findMany(owned);
+  for (const { id } of datasets) {
+    await rm(join(storedFiles, id), { recursive: true, force: true });
+  }
+  await prisma.dataset.deleteMany(owned);
   await prisma.user.deleteMany({ where: { email } });
   await prisma.$disconnect();
 }

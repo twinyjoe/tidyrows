@@ -103,7 +103,7 @@ Open <http://localhost:3000> and choose **Try the sample** to see a report. To c
 | | `npm test` |
 | | `npm run build` |
 
-The browser test opens the demo with both services running, and starts them if needed. In `web/`:
+The browser tests open the demo, sign up and upload files with both services running, and start them if needed. They remove the accounts and files they create. In `web/`:
 
 ```bash
 npx playwright install chromium
