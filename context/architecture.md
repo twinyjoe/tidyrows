@@ -76,7 +76,7 @@ Better Auth generates `User`, `Session`, `Account` and `Verification`. The token
 | `CleanRun` | `id`, `datasetId`, `options` (JSON), `status`, `changes` (JSON), `errorCode`, `createdAt` |
 | `ShareLink` | `id`, `reportId`, `token` (unique), `revokedAt`, `createdAt` |
 
-`Dataset.status` moves through `awaiting_upload → uploaded → analyzing → ready`, or to `failed`. Deleting a dataset deletes its report, runs, links and stored files. It first gets the status `deleting`, which nothing can change back, then its files go, then the record. If the engine does not answer, the record stays and the next visit to the list tries again. The database refuses to delete a user who still has datasets, because their stored files would be left behind.
+`Dataset.status` moves through `awaiting_upload → uploaded → analyzing → ready`, or to `failed`. Deleting a dataset deletes its report, runs, links and stored files. It first gets the status `deleting`, which nothing can change back, then its files go, then the record. If the engine does not answer, the record stays and the next visit to the list tries again. A cancelled or failed upload is deleted the same way at once. One that never finished for another reason, such as a closed tab or a crash, goes when its owner opens the list more than 24 hours after it started. The database refuses to delete a user who still has datasets, because their stored files would be left behind.
 
 ## Storage
 

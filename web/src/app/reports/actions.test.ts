@@ -12,6 +12,7 @@ import {
 } from "vitest";
 
 import {
+  cancelUpload,
   deleteReport,
   finishUpload,
   retryAnalysis,
@@ -148,10 +149,28 @@ test("only the owner can delete a report", async () => {
   expect(count).toBe(0);
 });
 
+test("only the owner can cancel an upload, and only before it is finished", async () => {
+  const { datasetId } = await startUpload(file);
+  session.userId = ben;
+  await cancelUpload(datasetId);
+  expect(await getDataset(ana, datasetId)).not.toBeNull();
+
+  session.userId = ana;
+  await cancelUpload(datasetId);
+  expect(await getDataset(ana, datasetId)).toBeNull();
+  await expect(finishUpload(datasetId)).rejects.toThrow("no upload");
+
+  const finished = await startUpload(file);
+  await finishUpload(finished.datasetId);
+  await cancelUpload(finished.datasetId);
+  expect(await getDataset(ana, finished.datasetId)).not.toBeNull();
+});
+
 test("visitors cannot start or finish an upload, or delete a report", async () => {
   session.userId = null;
   await expect(startUpload(file)).rejects.toThrow("login");
   await expect(finishUpload(randomUUID())).rejects.toThrow("login");
   await expect(retryAnalysis(randomUUID())).rejects.toThrow("login");
   await expect(deleteReport(randomUUID())).rejects.toThrow("login");
+  await expect(cancelUpload(randomUUID())).rejects.toThrow("login");
 });

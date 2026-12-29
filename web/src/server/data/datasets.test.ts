@@ -10,6 +10,7 @@ import {
   markAnalyzing,
   markDeleting,
   markFailed,
+  markUnfinishedDeleting,
   markUploaded,
   removeDataset,
   saveReport,
@@ -212,6 +213,28 @@ test("a file marked for deletion looks missing and stays marked", async () => {
   await markFailed(ana, id, { code: "INTERNAL" });
   const list = await listDatasets(ana);
   expect(list.find((item) => item.id === id)?.status).toBe("deleting");
+});
+
+test("only the owner's unfinished uploads can be marked as such", async () => {
+  const [waiting, arrived] = [
+    await createDataset(ana, file),
+    await createDataset(ana, file),
+  ];
+  await markUploaded(ana, arrived.id);
+  const inAnHour = new Date(Date.now() + 3_600_000);
+  const anHourAgo = new Date(Date.now() - 3_600_000);
+  const status = async (id: string) =>
+    (await prisma.dataset.findUniqueOrThrow({ where: { id } })).status;
+
+  expect(await markUnfinishedDeleting(ben, { id: waiting.id })).toBe(0);
+  await markUnfinishedDeleting(ben, { startedBefore: inAnHour });
+  await markUnfinishedDeleting(ana, { startedBefore: anHourAgo });
+  expect(await status(waiting.id)).toBe("awaiting_upload");
+
+  expect(await markUnfinishedDeleting(ana, { id: arrived.id })).toBe(0);
+  await markUnfinishedDeleting(ana, { startedBefore: inAnHour });
+  expect(await status(waiting.id)).toBe("deleting");
+  expect(await status(arrived.id)).toBe("uploaded");
 });
 
 test("a user with files cannot be deleted, which would lose track of them", async () => {

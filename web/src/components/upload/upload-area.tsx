@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { finishUpload, startUpload } from "@/app/reports/actions";
+import { cancelUpload, finishUpload, startUpload } from "@/app/reports/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatBytes } from "@/lib/format";
 import {
@@ -49,11 +49,11 @@ export function UploadArea() {
     const controller = new AbortController();
     cancel.current = controller;
     setState({ step: "sending", file, sentBytes: 0 });
+    let datasetId: string | undefined;
     try {
-      const { datasetId, url, token } = await startUpload({
-        name: file.name,
-        size: file.size,
-      });
+      const started = await startUpload({ name: file.name, size: file.size });
+      const { url, token } = started;
+      datasetId = started.datasetId;
       controller.signal.throwIfAborted();
       await sendFile({
         file,
@@ -66,6 +66,8 @@ export function UploadArea() {
       await finishUpload(datasetId);
       router.push(`/reports/${datasetId}`);
     } catch (error) {
+      // Nobody has to wait for this. If it fails, the list cleans up later.
+      if (datasetId) cancelUpload(datasetId).catch(() => {});
       if (controller.signal.aborted) {
         setState({ step: "choose" });
         return;

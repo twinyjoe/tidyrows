@@ -1,4 +1,8 @@
-import { markDeleting, removeDataset } from "@/server/data/datasets";
+import {
+  markDeleting,
+  markUnfinishedDeleting,
+  removeDataset,
+} from "@/server/data/datasets";
 import { deleteEngineFiles } from "@/server/engine/files";
 
 /**
@@ -8,6 +12,27 @@ import { deleteEngineFiles } from "@/server/engine/files";
 export async function deleteDataset(userId: string, datasetId: string) {
   const exists = await markDeleting(userId, datasetId);
   if (exists) await finishDeletion(userId, datasetId);
+}
+
+/**
+ * Deletes what a cancelled or failed upload left behind. Changes nothing if the
+ * file did arrive, so a late call cannot delete a good upload.
+ */
+export async function discardUpload(userId: string, datasetId: string) {
+  const count = await markUnfinishedDeleting(userId, { id: datasetId });
+  if (count > 0) await finishDeletion(userId, datasetId);
+}
+
+/** Longer than any upload takes, so one that is still running is safe. */
+const UNFINISHED_FOR_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Marks old uploads that never finished, such as after a closed tab or a crash.
+ * The list deletes them together with everything else that is marked.
+ */
+export async function markOldUnfinishedUploads(userId: string) {
+  const startedBefore = new Date(Date.now() - UNFINISHED_FOR_MS);
+  await markUnfinishedDeleting(userId, { startedBefore });
 }
 
 /**

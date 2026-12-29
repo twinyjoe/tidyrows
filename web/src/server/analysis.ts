@@ -6,7 +6,7 @@ import {
   markFailed,
   saveReport,
 } from "@/server/data/datasets";
-import { finishDeletion } from "@/server/deletion";
+import { finishDeletion, markOldUnfinishedUploads } from "@/server/deletion";
 import {
   getEngineAnalysis,
   startEngineAnalysis,
@@ -46,9 +46,10 @@ export async function loadReport(userId: string, datasetId: string) {
 
 /**
  * Lists a user's files, newest first. Before that, it asks about analyses that
- * were still running and tries again to finish deletions, so the list is right.
+ * were still running, and deletes what is marked for it or was never finished.
  */
 export async function loadReportList(userId: string) {
+  await markOldUnfinishedUploads(userId);
   const datasets = await listDatasets(userId);
   const running = datasets.filter(({ status }) => status === "analyzing");
   const deleting = datasets.filter(({ status }) => status === "deleting");

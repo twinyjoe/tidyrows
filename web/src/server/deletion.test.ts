@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 import { loadReport, loadReportList, startAnalysis } from "@/server/analysis";
 import { prisma } from "@/server/data/client";
 import { createDataset, markUploaded } from "@/server/data/datasets";
-import { deleteDataset } from "@/server/deletion";
+import { deleteDataset, discardUpload } from "@/server/deletion";
 
 import report from "../../../contracts/report.json";
 
@@ -90,4 +90,49 @@ test("keeps the record until the stored files are really gone", async () => {
 
   expect(await inList(id)).toBeUndefined();
   expect(await prisma.dataset.count({ where: { id } })).toBe(0);
+});
+
+const exists = async (id: string) =>
+  (await prisma.dataset.count({ where: { id } })) === 1;
+
+async function unfinishedUpload(hoursAgo: number) {
+  const file = { originalName: "half.csv", sizeBytes: 10 };
+  const { id } = await createDataset(ana, file);
+  const createdAt = new Date(Date.now() - hoursAgo * 3_600_000);
+  await prisma.dataset.update({ where: { id }, data: { createdAt } });
+  return id;
+}
+
+test("a cancelled upload is removed, but never a file that arrived", async () => {
+  const cancelled = await unfinishedUpload(0);
+  const arrived = await finishedReport();
+  const engine = engineAnswers(204);
+
+  await discardUpload(ben, cancelled);
+  await discardUpload(ana, arrived);
+  expect(engine).not.toHaveBeenCalled();
+  expect(await exists(cancelled)).toBe(true);
+  expect(await exists(arrived)).toBe(true);
+
+  await discardUpload(ana, cancelled);
+  expect(engine).toHaveBeenCalledTimes(1);
+  expect(await exists(cancelled)).toBe(false);
+});
+
+test("the owner's visit removes uploads unfinished for a day", async () => {
+  const old = await unfinishedUpload(25);
+  const recent = await unfinishedUpload(23);
+  const arrived = await finishedReport();
+  const engine = engineAnswers(204);
+
+  await loadReportList(ben);
+  expect(engine).not.toHaveBeenCalled();
+  expect(await exists(old)).toBe(true);
+
+  await loadReportList(ana);
+  expect(engine).toHaveBeenCalledTimes(1);
+  expect(await exists(old)).toBe(false);
+  // It may still be arriving.
+  expect(await exists(recent)).toBe(true);
+  expect(await exists(arrived)).toBe(true);
 });

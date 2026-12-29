@@ -139,6 +139,28 @@ export async function markDeleting(userId: string, datasetId: string) {
 }
 
 /**
+ * Marks uploads that never finished for deletion: one of them, or all that
+ * started before a moment. A file that did arrive is never touched. Gives the
+ * number of marked records.
+ */
+export async function markUnfinishedDeleting(
+  userId: string,
+  which: { id: string } | { startedBefore: Date },
+) {
+  const { count } = await prisma.dataset.updateMany({
+    where: {
+      userId,
+      status: "awaiting_upload",
+      ...("id" in which
+        ? { id: which.id }
+        : { createdAt: { lt: which.startedBefore } }),
+    },
+    data: { status: "deleting" },
+  });
+  return count;
+}
+
+/**
  * Removes a record and its report. Call it only when the stored files are gone,
  * because nothing else knows about them.
  */

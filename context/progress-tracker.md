@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is in progress on the `history` branch.
 **Last updated:** 29 December 2026
-**Now:** milestone 3, step 4.
-**Next:** milestone 3, step 5.
+**Now:** milestone 3, step 5.
+**Next:** milestone 3, step 6.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -56,7 +56,7 @@ Done when a user can upload their own file and nobody else can reach it.
 - [x] 1. List your own reports at `/reports` and reopen them. Let the browser tests run on other ports.
 - [x] 2. Engine deletes everything stored for one file, with a short-lived `delete` token
 - [x] 3. Delete a report, its record and its stored files, after a confirmation
-- [ ] 4. Clean up what cancelled, failed and interrupted uploads leave behind. Cancelled and failed ones go at once, the rest after 24 hours, when their owner opens the list.
+- [x] 4. Clean up what cancelled, failed and interrupted uploads leave behind. Cancelled and failed ones go at once, the rest after 24 hours, when their owner opens the list.
 - [ ] 5. Engine adds grouped chart data to the report. Reports saved earlier still open, with a note instead of charts.
 - [ ] 6. Finish the column details: charts with a tooltip and a table, and a small chart in the column table
 - [ ] 7. Browser tests, CI and pull request
@@ -129,7 +129,7 @@ Done when a stranger can use the live demo and open a shared report.
 - **Login limits:** Better Auth counts repeated login tries in memory and trusts the `X-Forwarded-For` header. Before launch, count them in the database and set the header that the host controls.
 - **Google login name:** Google's page shows the app name of the Google Cloud project that holds the keys, now `n8n-local`. Create a separate project for TidyRows before launch.
 - **Unconfirmed emails:** without an email service, anyone can sign up with an address that is not theirs. Such an account is never joined to a Google or GitHub login with the same address.
-- **Unfinished uploads:** a cancelled or failed upload leaves a record that still waits for its file. If the engine is killed during an upload, a partial file can stay on disk. If someone cancels just as the file is saved, the whole file stays. Remove all three when reports can be deleted (milestone 3).
+- **Unfinished uploads of people who never return:** what a closed tab or a crash leaves behind is removed only when its owner opens the list. Before launch, decide with open question 6 whether a daily job should do this for everyone.
 - **Large files:** the whole file is held in memory. One of 104 MB needed 480 MB, and two can run at once, so the host needs more than 1 GB or a lower limit.
 - **Quotation marks inside values:** a file with a value such as `5" pipe` without quotes around it is refused, although Excel accepts it.
 - **Star ratings:** `5*` looks like a number with a footnote mark, so a column of these is reported as format problems.

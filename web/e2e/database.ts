@@ -17,11 +17,23 @@ export function hasStoredFiles(datasetId: string) {
   return existsSync(join(storedFiles, datasetId));
 }
 
-/** Removes a test account and its files, so nothing stays on this computer. */
-export async function deleteUser(email: string) {
-  const prisma = new PrismaClient({
+function connect() {
+  return new PrismaClient({
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
   });
+}
+
+/** Says whether the database still knows a file. */
+export async function hasRecord(datasetId: string) {
+  const prisma = connect();
+  const count = await prisma.dataset.count({ where: { id: datasetId } });
+  await prisma.$disconnect();
+  return count > 0;
+}
+
+/** Removes a test account and its files, so nothing stays on this computer. */
+export async function deleteUser(email: string) {
+  const prisma = connect();
   const owned = { where: { user: { email } } };
   const datasets = await prisma.dataset.findMany(owned);
   for (const { id } of datasets) {

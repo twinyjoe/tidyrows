@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { fileProblem } from "@/lib/upload";
 import { startAnalysis } from "@/server/analysis";
-import { deleteDataset } from "@/server/deletion";
+import { deleteDataset, discardUpload } from "@/server/deletion";
 import { createDataset, markUploaded } from "@/server/data/datasets";
 import { createUploadToken } from "@/server/engine/token";
 import { env } from "@/server/env";
@@ -42,6 +42,12 @@ export async function finishUpload(datasetId: string) {
   if (!isNew) throw new Error("There is no upload to finish.");
   // If this fails, the file is safe and its page offers another try.
   await tryToStart(user.id, id);
+}
+
+/** Cleans up after an upload that was cancelled or failed. */
+export async function cancelUpload(datasetId: string) {
+  const user = await requireUser();
+  await discardUpload(user.id, z.uuid().parse(datasetId));
 }
 
 /** Checks a file again after a failure. Gives false if it could not start. */

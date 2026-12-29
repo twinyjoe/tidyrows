@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { expect, test as base, type Page } from "@playwright/test";
 
-import { deleteUser, hasStoredFiles } from "./database";
+import { deleteUser, hasRecord, hasStoredFiles } from "./database";
 
 const test = base.extend<{ newUser: () => Promise<Page> }>({
   /** Signs up a new person in a browser window of their own. */
@@ -51,6 +51,12 @@ async function choose(
           buffer: Buffer.from(file.text),
         },
   );
+}
+
+/** Waits for the next upload to start, and gives the id of its file. */
+async function nextUpload(page: Page) {
+  const request = await page.waitForRequest("**/datasets/*/original");
+  return new URL(request.url()).pathname.split("/")[2]!;
 }
 
 test("only the owner can open the report of an upload", async ({
@@ -144,6 +150,7 @@ test("an upload shows its progress and can be cancelled", async ({
 
   // Slow enough to take about 20 seconds, so there is time to cancel.
   await limitUpload(500_000);
+  const started = nextUpload(page);
   await choose(page, {
     name: "big.csv",
     text: "a,b\n" + "1,2\n".repeat(2.5e6),
@@ -153,9 +160,14 @@ test("an upload shows its progress and can be cancelled", async ({
     "aria-valuenow",
     /^[1-9]\d?$/,
   );
+  const id = await started;
+  expect(hasStoredFiles(id)).toBe(true);
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByText("Drop a CSV file here")).toBeVisible();
   await expect(page).toHaveURL("/reports");
+  // Nothing of it stays behind.
+  await expect.poll(() => hasRecord(id)).toBe(false);
+  expect(hasStoredFiles(id)).toBe(false);
 
   await limitUpload(-1);
   await choose(page, smallOrders);
@@ -165,8 +177,11 @@ test("an upload shows its progress and can be cancelled", async ({
 test("a lost connection can be tried again", async ({ newUser }) => {
   const page = await newUser();
   await page.route("**/datasets/*/original", (route) => route.abort());
+  const started = nextUpload(page);
   await choose(page, smallOrders);
   await expect(page.getByText("The upload stopped")).toBeVisible();
+  const id = await started;
+  await expect.poll(() => hasRecord(id)).toBe(false);
 
   await page.unroute("**/datasets/*/original");
   await page.getByRole("button", { name: "Try again" }).click();
