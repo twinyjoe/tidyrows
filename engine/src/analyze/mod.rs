@@ -1,4 +1,5 @@
 mod column;
+mod groups;
 mod problems;
 mod score;
 mod statistics;

@@ -85,6 +85,9 @@ Always show the number, label and icon together. Never rely on colour alone.
 
 - Use Recharts through shadcn's chart component.
 - Numbers get a histogram. Text gets horizontal bars of the top values. Dates get a count over time.
+- The engine makes the groups: up to about 16 round ranges for numbers, and days, weeks, months or groups of years for dates. Text shows the 10 most common values.
+- Unusual values are not in the histogram, because one of them would squeeze the rest into one bar. The chart says how many are below and above it.
+- A report saved before there were charts says to upload the file again to see them.
 - One vertical axis per chart. No pie charts, 3D or dual axes.
 - A single-series chart has no legend. Its title says what it shows.
 - Every chart has a tooltip and a table with the same values.

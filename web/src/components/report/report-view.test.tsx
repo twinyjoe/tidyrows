@@ -146,9 +146,14 @@ test("a report saved by an older version still opens", () => {
       statistics: column.statistics && {
         ...column.statistics,
         currency: undefined,
+        histogram: undefined,
+        timeline: undefined,
       },
     })),
   });
   expect(old.encoding).toBe("utf-8");
   expect(old.problems.format).toMatchObject({ mixedNumbers: 0, footnotes: 0 });
+  expect(old.columns[1]?.statistics).toMatchObject({ timeline: null });
+  expect(old.columns[2]?.statistics).toMatchObject({ histogram: null });
+  expect(render(old).text).toContain("85 out of 100");
 });

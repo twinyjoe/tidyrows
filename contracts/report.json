@@ -80,6 +80,22 @@
           {
             "value": "002",
             "count": 1
+          },
+          {
+            "value": "003",
+            "count": 1
+          },
+          {
+            "value": "004",
+            "count": 1
+          },
+          {
+            "value": "005",
+            "count": 1
+          },
+          {
+            "value": "006",
+            "count": 1
           }
         ]
       },
@@ -95,7 +111,113 @@
       "statistics": {
         "earliest": "2026-09-01",
         "latest": "2026-09-25",
-        "ambiguousCount": 1
+        "ambiguousCount": 1,
+        "timeline": {
+          "unit": "day",
+          "step": 1,
+          "bins": [
+            {
+              "from": "2026-09-01",
+              "count": 1
+            },
+            {
+              "from": "2026-09-02",
+              "count": 1
+            },
+            {
+              "from": "2026-09-03",
+              "count": 0
+            },
+            {
+              "from": "2026-09-04",
+              "count": 0
+            },
+            {
+              "from": "2026-09-05",
+              "count": 1
+            },
+            {
+              "from": "2026-09-06",
+              "count": 1
+            },
+            {
+              "from": "2026-09-07",
+              "count": 2
+            },
+            {
+              "from": "2026-09-08",
+              "count": 0
+            },
+            {
+              "from": "2026-09-09",
+              "count": 0
+            },
+            {
+              "from": "2026-09-10",
+              "count": 0
+            },
+            {
+              "from": "2026-09-11",
+              "count": 0
+            },
+            {
+              "from": "2026-09-12",
+              "count": 0
+            },
+            {
+              "from": "2026-09-13",
+              "count": 0
+            },
+            {
+              "from": "2026-09-14",
+              "count": 0
+            },
+            {
+              "from": "2026-09-15",
+              "count": 0
+            },
+            {
+              "from": "2026-09-16",
+              "count": 0
+            },
+            {
+              "from": "2026-09-17",
+              "count": 0
+            },
+            {
+              "from": "2026-09-18",
+              "count": 0
+            },
+            {
+              "from": "2026-09-19",
+              "count": 0
+            },
+            {
+              "from": "2026-09-20",
+              "count": 0
+            },
+            {
+              "from": "2026-09-21",
+              "count": 0
+            },
+            {
+              "from": "2026-09-22",
+              "count": 0
+            },
+            {
+              "from": "2026-09-23",
+              "count": 0
+            },
+            {
+              "from": "2026-09-24",
+              "count": 0
+            },
+            {
+              "from": "2026-09-25",
+              "count": 1
+            }
+          ]
+        }
       },
       "examples": [
         {
@@ -129,6 +251,33 @@
         "outlierLimits": {
           "lower": 10.0,
           "upper": 14.0
+        },
+        "histogram": {
+          "wholeNumbers": true,
+          "below": 0,
+          "above": 1,
+          "bins": [
+            {
+              "from": 10.0,
+              "to": 11.0,
+              "count": 1
+            },
+            {
+              "from": 11.0,
+              "to": 12.0,
+              "count": 1
+            },
+            {
+              "from": 12.0,
+              "to": 13.0,
+              "count": 3
+            },
+            {
+              "from": 13.0,
+              "to": 14.0,
+              "count": 1
+            }
+          ]
         }
       },
       "examples": [
@@ -160,7 +309,19 @@
         "firstQuartile": 20.0,
         "median": 20.0,
         "thirdQuartile": 20.0,
-        "outlierLimits": null
+        "outlierLimits": null,
+        "histogram": {
+          "wholeNumbers": true,
+          "below": 0,
+          "above": 0,
+          "bins": [
+            {
+              "from": 20.0,
+              "to": 21.0,
+              "count": 8
+            }
+          ]
+        }
       },
       "examples": []
     },
@@ -183,6 +344,10 @@
           },
           {
             "value": "Lakeview",
+            "count": 1
+          },
+          {
+            "value": "Old  Town",
             "count": 1
           }
         ]

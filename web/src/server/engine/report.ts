@@ -6,6 +6,25 @@ const count = z.int().nonnegative();
 // The engine sends null when there is nothing to calculate.
 const decimal = z.number().nullable();
 
+// Reports saved before there were charts have null in place of these two.
+const histogramSchema = z
+  .object({
+    wholeNumbers: z.boolean(),
+    below: count,
+    above: count,
+    bins: z.array(z.object({ from: z.number(), to: z.number(), count })),
+  })
+  .nullable()
+  .default(null);
+const timelineSchema = z
+  .object({
+    unit: z.enum(["day", "week", "month", "year"]),
+    step: z.int().positive(),
+    bins: z.array(z.object({ from: z.iso.date(), count })),
+  })
+  .nullable()
+  .default(null);
+
 const columnFields = {
   name: z.string(),
   missingCount: count,
@@ -44,6 +63,7 @@ const columnSchema = z.discriminatedUnion("type", [
       median: decimal,
       thirdQuartile: decimal,
       outlierLimits: z.object({ lower: decimal, upper: decimal }).nullable(),
+      histogram: histogramSchema,
     }),
   }),
   z.object({
@@ -53,6 +73,7 @@ const columnSchema = z.discriminatedUnion("type", [
       earliest: z.iso.date().nullable(),
       latest: z.iso.date().nullable(),
       ambiguousCount: count,
+      timeline: timelineSchema,
     }),
   }),
   z.object({
