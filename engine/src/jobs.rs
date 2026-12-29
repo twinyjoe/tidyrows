@@ -1,5 +1,7 @@
+mod cleaning;
+
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
@@ -17,13 +19,15 @@ use crate::{
 /// Each job holds a whole file in memory, so only a few may run at once.
 const JOBS_AT_ONCE: usize = 2;
 
-/// Runs analysis in the background.
+/// Runs analysis and cleaning in the background.
 ///
 /// Results are stored next to the file. Which jobs are running is known only
 /// here, so this works for one engine and not for several side by side.
 pub struct Jobs {
     storage: Arc<Storage>,
     running: Mutex<HashSet<String>>,
+    /// The newest cleaning run of each dataset, while it is running.
+    cleaning: Mutex<HashMap<String, String>>,
     slots: Semaphore,
 }
 
@@ -40,6 +44,7 @@ impl Jobs {
         Self {
             storage,
             running: Mutex::default(),
+            cleaning: Mutex::default(),
             slots: Semaphore::new(JOBS_AT_ONCE),
         }
     }

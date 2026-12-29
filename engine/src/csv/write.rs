@@ -1,28 +1,41 @@
-use std::io::{self, Write};
+use std::{
+    io::{self, Write},
+    ops::Range,
+};
 
-use polars::prelude::StringChunked;
+use polars::prelude::*;
 
-/// Writes a table as UTF-8 with one `\n` after each row.
+/// Writes the column names as UTF-8 text.
 ///
 /// `with_mark` puts a byte order mark in front. Excel needs it to show letters
 /// such as `é` correctly.
-pub fn write_csv(
+pub fn write_header(
     out: &mut impl Write,
     names: &[String],
-    columns: &[StringChunked],
     separator: u8,
     with_mark: bool,
 ) -> io::Result<()> {
     if with_mark {
         out.write_all("\u{feff}".as_bytes())?;
     }
-
     // Programs look at the header to find the separator, so every character that
     // could be one is quoted there.
-    write_row(out, names.iter().map(String::as_str), separator, b",;\t")?;
+    write_row(out, names.iter().map(String::as_str), separator, b",;\t")
+}
 
+/// Writes some rows of a table, with one `\n` after each.
+pub fn write_rows(
+    out: &mut impl Write,
+    columns: &[StringChunked],
+    rows: Range<usize>,
+    separator: u8,
+) -> io::Result<()> {
+    let columns: Vec<_> = columns
+        .iter()
+        .map(|column| column.slice(rows.start as i64, rows.len()))
+        .collect();
     let mut cells: Vec<_> = columns.iter().map(|column| column.iter()).collect();
-    for _ in 0..columns.first().map_or(0, |column| column.len()) {
+    for _ in rows {
         let row = cells
             .iter_mut()
             .map(|column| column.next().flatten().unwrap_or_default());
@@ -70,14 +83,12 @@ mod tests {
             .map(|column| column.str().unwrap().clone())
             .collect();
         let mut out = Vec::new();
-        write_csv(
-            &mut out,
-            &table.names,
-            &columns,
-            table.separator,
-            table.needs_mark,
-        )
-        .unwrap();
+        write_header(&mut out, &table.names, table.separator, table.needs_mark).unwrap();
+        // In two parts, which must not show.
+        let rows = table.cells.height();
+        for part in [0..rows / 2, rows / 2..rows] {
+            write_rows(&mut out, &columns, part, table.separator).unwrap();
+        }
 
         // Whatever the file looks like, reading it again gives the same table.
         let again = read_csv(&out).unwrap();

@@ -1,0 +1,15 @@
+{
+  "spaces": true,
+  "duplicates": true,
+  "markers": ["NA", "N/A", "NULL", "NaN", "None", "ERROR", "UNKNOWN"],
+  "columns": {
+    "1": { "dates": "dayFirst" },
+    "2": {
+      "footnotes": true,
+      "money": true,
+      "outliers": "cap",
+      "scaling": "minMax"
+    },
+    "4": { "names": true, "missing": { "action": "text", "text": "Nowhere" } }
+  }
+}

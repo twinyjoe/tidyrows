@@ -36,6 +36,8 @@ pub struct Claims {
     dataset_id: String,
     /// Only in upload tokens: the size of the file that may be sent.
     pub max_bytes: Option<u64>,
+    /// Only in tokens for cleaning: the run it works for.
+    run_id: Option<String>,
 }
 
 /// Checks tokens from the web app. It holds only the public key, so the engine
@@ -84,6 +86,22 @@ impl TokenChecker {
         }
         Ok(claims)
     }
+
+    /// Accepts a token only for this action on this run of this dataset.
+    pub fn check_run(
+        &self,
+        token: &str,
+        scope: Scope,
+        dataset_id: &str,
+        run_id: &str,
+    ) -> Result<(), EngineError> {
+        let claims = self.check(token, scope, dataset_id)?;
+        if claims.run_id.as_deref() == Some(run_id) {
+            Ok(())
+        } else {
+            Err(EngineError::TokenNotAllowed)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -106,6 +124,10 @@ pub(crate) mod tests {
 
     pub fn upload_claims(changes: Value) -> Value {
         change(include_str!("../../contracts/upload-token.json"), changes)
+    }
+
+    pub fn run_claims(changes: Value) -> Value {
+        change(include_str!("../../contracts/run-token.json"), changes)
     }
 
     fn change(contract: &str, changes: Value) -> Value {

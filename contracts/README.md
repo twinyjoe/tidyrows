@@ -16,12 +16,44 @@ Tests on both sides read the same file. If one side changes a message and the ot
 | `error.json` | The shape of every error. `details` holds numbers that say where the problem is, never cell values. It is left out when there is nothing to add. |
 | `token.json` | The claims inside a token from the web app |
 | `upload-token.json` | The claims that let a browser upload one file |
+| `run-token.json` | The claims inside a token for one cleaning run |
+| `clean-options.json` | The fixes to apply. The web app sends this to start a cleaning run. |
+| `clean-run.json` | How a cleaning run is going. `done` is the result for `fixtures/small-orders.csv` with the options above. |
+| `preview.json` | The first rows of a clean file, here for ` x,1`, `x,1` and `y,2` below the names `a,b` |
 
 A browser uploads with `PUT /datasets/{id}/original`. The file is the whole body, and the answer is `201` without a body.
 
 The web app starts an analysis with `POST /datasets/{id}/analysis`, which answers `202` without a body, and follows it with `GET` on the same address.
 
-The web app deletes everything stored for a dataset with `DELETE /datasets/{id}`, which answers `204` without a body, also when nothing was there. After that, an upload or analysis for this dataset gets `404` with the code `FILE_NOT_FOUND`.
+The web app deletes everything stored for a dataset with `DELETE /datasets/{id}`, which answers `204` without a body, also when nothing was there. After that, an upload, analysis or cleaning run for this dataset gets `404` with the code `FILE_NOT_FOUND`.
+
+Cleaning uses an id that the web app makes up for each run:
+
+| Request | Token scope | Answer |
+|---|---|---|
+| `POST /datasets/{id}/runs/{run}` with the options | `clean` | `202` without a body |
+| `GET /datasets/{id}/runs/{run}` | `status` | The shape of `clean-run.json` |
+| `GET /datasets/{id}/runs/{run}/preview` | `preview` | The shape of `preview.json` |
+| `GET /datasets/{id}/runs/{run}/file` | `download` | The clean file. The browser asks for it directly. |
+
+Only the newest run of a dataset is kept, so an older one answers `none` or `404`.
+
+In the options:
+
+- `markers` lists what counts as missing besides blank cells. The names are those in the report.
+- `columns` goes by the position of a column, from 0, because names can repeat. A fix that is left out is off.
+- `dates` is `dayFirst`, `monthFirst` or `keep`, for dates with two readings.
+- `outliers` is `cap`, `blank` or `dropRow`. `scaling` is `minMax` or `zScore`.
+- `missing` has an `action`: `dropRow`, `median`, `mean`, `mostCommon`, or `text` with the `text` to fill in.
+- An unknown field or value gets `422` with the code `INVALID_OPTIONS`.
+
+In a cleaning run and its preview:
+
+- `rowCount` and `changedCells` describe the clean file. The counts of single fixes include rows that were removed afterwards.
+- `outliersNotChecked` and `scaledToZero` list positions of columns, from 0.
+- A preview has up to 100 rows. `row` is the row number in the original, as a spreadsheet shows it.
+- `before` holds the old values of the changed cells, by the position of the column.
+- Values longer than 200 characters are cut and end with `…`. The clean file has all of them.
 
 In a report:
 

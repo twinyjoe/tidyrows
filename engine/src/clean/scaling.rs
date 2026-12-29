@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 
 use polars::prelude::*;
+use serde::Deserialize;
 
 use super::{
     cell::{Parts, change_cells},
@@ -14,7 +15,8 @@ const DECIMALS: usize = 6;
 /// A decimal number holds about 15 digits exactly. More would be noise.
 const MOST_DECIMALS: usize = 15;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Scaling {
     /// The lowest number becomes 0 and the highest 1.
     MinMax,

@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 
 use polars::prelude::*;
+use serde::Deserialize;
 
 use super::{
     cell::{Parts, change_cells},
@@ -9,7 +10,8 @@ use super::{
 use crate::analyze::types::{DateOrder, parse_date, slash_date_in_order};
 
 /// What the user wants for dates such as `03/04/2026`, which have two readings.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum UnclearDates {
     DayFirst,
     MonthFirst,

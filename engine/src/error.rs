@@ -49,6 +49,9 @@ pub enum EngineError {
     FileNotFound,
     #[error("the upload stopped before the end")]
     UploadInterrupted,
+    /// Only when nobody takes the output any more, so the reason lies there.
+    #[error("the clean file could not be written")]
+    Write(#[from] std::io::Error),
     #[error("the storage failed")]
     Storage(#[from] object_store::Error),
     #[error("the engine failed")]
@@ -76,7 +79,7 @@ impl EngineError {
             Self::AlreadyUploaded => (StatusCode::CONFLICT, "ALREADY_UPLOADED"),
             Self::FileNotFound => (StatusCode::NOT_FOUND, "FILE_NOT_FOUND"),
             Self::UploadInterrupted => (StatusCode::BAD_REQUEST, "UPLOAD_INTERRUPTED"),
-            Self::Storage(_) => (StatusCode::INTERNAL_SERVER_ERROR, "STORAGE"),
+            Self::Storage(_) | Self::Write(_) => (StatusCode::INTERNAL_SERVER_ERROR, "STORAGE"),
             Self::Internal => (StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL"),
         }
     }

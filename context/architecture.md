@@ -37,7 +37,7 @@ sequenceDiagram
 
 The browser sends the file straight to the engine. It does not pass through Next.js, because Vercel Functions reject request bodies over 4.5 MB by default. A 20 MiB limit exists in beta on paid plans, which is still small for this app.
 
-Cleaning works the same way: Next.js checks ownership, then starts a job on the engine with the chosen options. The job writes a new file. The preview reads the first rows of that file, and the download returns the same file, so the two cannot disagree.
+Cleaning works the same way: Next.js checks ownership, then starts a job on the engine with the chosen options. The job writes a new file. The preview is read from the very bytes that start that file, and the download returns the same file, so the two cannot disagree.
 
 ## Tokens
 
@@ -49,7 +49,7 @@ Cleaning works the same way: Next.js checks ownership, then starts a job on the 
 | `exp` | 5 minutes for uploads, 1 minute for everything else |
 | `scope` | One of `upload`, `analyze`, `clean`, `status`, `preview`, `download`, `delete` |
 | `dataset_id` | The only dataset this token works for |
-| `run_id` | Set for `preview` and `download` of a clean file |
+| `run_id` | The only cleaning run this token works for. Set for `clean`, `preview` and `download`, and for the `status` of a run. |
 | `max_bytes` | Upload tokens only: the size of the file that may be sent |
 
 - The engine fixes the accepted algorithm and never reads it from the token header.
@@ -86,13 +86,16 @@ Use the Rust `object_store` crate. It has one interface for local disk and S3-co
 datasets/{datasetId}/original.csv        written once, never changed
 datasets/{datasetId}/analysis.json       result of the analysis, once it has ended
 datasets/{datasetId}/runs/{runId}.csv    clean file, only the newest is kept
-datasets/{datasetId}/runs/{runId}.json   job state and result
+datasets/{datasetId}/runs/{runId}.json   what changed, or why the run failed
+datasets/{datasetId}/runs/{runId}.preview.json   the first 100 rows with the old values
 ```
 
 - An upload goes to `datasets/{datasetId}/incoming-{number}` first. The engine moves it to `original.csv` only when it is complete and no original exists, and deletes it otherwise.
 - Deleting a dataset removes its whole folder. The store does not list the half-written files that stay when the engine is killed, so listing and deleting them one by one would miss some.
-- The engine remembers in memory which datasets it deleted. An upload that is still arriving stops, a running analysis stores nothing, and an unused upload token no longer works. A restart also ends uploads and analyses, but an unused upload token then works again until its 5 minutes are over.
-- With R2, half-written uploads need a rule in the bucket that removes them (milestone 5).
+- The engine remembers in memory which datasets it deleted. An upload that is still arriving stops, a running analysis or cleaning stores nothing, and an unused upload token no longer works. A restart also ends uploads and analyses, but an unused upload token then works again until its 5 minutes are over.
+- A clean file is written in pieces and appears only when it is complete. The earlier run is deleted after that, and stays if the new one fails.
+- An engine that is killed while it writes a clean file leaves a half-written one, which goes when the report is deleted.
+- With R2, half-written uploads and clean files need a rule in the bucket that removes them (milestone 5).
 - Keys use generated ids. The user's file name is stored in the database for display and never used in a path.
 - With R2, the engine copies a file to temporary local disk before Polars reads it, and removes the copy afterwards.
 - Container disks are usually wiped on redeploy. The public deployment needs R2, or a mounted volume.
@@ -106,6 +109,7 @@ datasets/{datasetId}/runs/{runId}.json   job state and result
 - The engine keeps the list of running jobs in memory and writes only results to storage. After a restart it answers `none` for a job it lost, so Next.js marks that job failed at once and offers a retry.
 - If the engine does not answer, the job may still be running, so Next.js keeps the status and asks again.
 - Starting a job that is running or done changes nothing. A failed one starts again.
+- Starting a new cleaning run while an older one for the same file is going makes the older one give up. A deletion does the same.
 - Next.js saves a finished result the next time its status is read, including when the user returns later. Saving twice must be harmless.
 - This assumes one engine instance. More than one needs a shared queue.
 

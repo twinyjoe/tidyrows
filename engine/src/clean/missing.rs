@@ -1,12 +1,14 @@
 use std::{borrow::Cow, collections::HashMap};
 
 use polars::prelude::*;
+use serde::Deserialize;
 
 use super::{cell::change_cells, numbers::Numbers};
 use crate::analyze::types::{MISSING_MARKERS, missing_marker};
 
 /// The markers, such as `NA`, that count as missing. In some files one of them is
 /// real data, so the user can take it out. A blank cell is always missing.
+#[derive(Deserialize)]
 pub struct MissingMarkers(pub Vec<String>);
 
 impl Default for MissingMarkers {
@@ -23,12 +25,14 @@ impl MissingMarkers {
 }
 
 /// What to do with a missing value.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", tag = "action")]
 pub enum MissingValues {
     DropRow,
     Median,
     Mean,
     MostCommon,
-    Text(String),
+    Text { text: String },
 }
 
 /// The value that fills the gaps of a column. Gives nothing if it has no value to
@@ -48,7 +52,7 @@ pub fn value_for(
         MissingValues::Median => calculated(|numbers| numbers.statistics.median),
         MissingValues::Mean => calculated(|numbers| numbers.statistics.mean),
         MissingValues::MostCommon => most_common(column, markers),
-        MissingValues::Text(text) => Some(text.clone()),
+        MissingValues::Text { text } => Some(text.clone()),
     }
 }
 

@@ -1,0 +1,37 @@
+{
+  "none": { "status": "none" },
+  "running": { "status": "running" },
+  "failed": {
+    "status": "failed",
+    "error": {
+      "code": "MIXED_CURRENCIES",
+      "message": "Column 3 has more than one currency.",
+      "details": { "column": 3 }
+    }
+  },
+  "done": {
+    "status": "done",
+    "changes": {
+      "rowCount": 7,
+      "changedCells": 12,
+      "spaces": 2,
+      "footnotes": 0,
+      "dates": 2,
+      "unclearDatesKept": 0,
+      "notDates": 0,
+      "money": 1,
+      "notNumbers": 0,
+      "names": 0,
+      "duplicates": 1,
+      "outliers": 1,
+      "outlierRows": 0,
+      "outliersNotChecked": [],
+      "missing": 1,
+      "missingRows": 0,
+      "missingKept": 0,
+      "scaled": 7,
+      "notScaled": 0,
+      "scaledToZero": []
+    }
+  }
+}

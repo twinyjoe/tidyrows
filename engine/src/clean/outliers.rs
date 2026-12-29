@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 
 use polars::prelude::*;
+use serde::Deserialize;
 
 use super::{
     cell::{Parts, change_cells},
@@ -9,7 +10,8 @@ use super::{
 use crate::analyze::{statistics::OutlierLimits, types::parse_number};
 
 /// What to do with a number outside the limits that the report explains.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Outliers {
     /// Replace it with the nearest limit.
     Cap,

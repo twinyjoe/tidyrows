@@ -7,25 +7,25 @@ mod money;
 mod names;
 mod numbers;
 mod outliers;
+mod preview;
 mod scaling;
 mod spaces;
 
-use std::{
-    collections::BTreeMap,
-    io::{self, Write},
-};
+use std::{collections::BTreeMap, io::Write};
 
 use polars::prelude::*;
+use serde::{Deserialize, Serialize};
 
 pub use self::{
     dates::UnclearDates,
     missing::{MissingMarkers, MissingValues},
     outliers::Outliers,
+    preview::Preview,
     scaling::Scaling,
 };
 use crate::{
     analyze::types::{ColumnType, detect_type},
-    csv::{Table, write_csv},
+    csv::{Table, write_header, write_rows},
     error::EngineError,
 };
 
@@ -33,6 +33,8 @@ use crate::{
 const MAX_ADDED_BYTES: usize = 100 * 1024 * 1024;
 
 /// The fixes to apply. The default is what the page suggests.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Options {
     /// Trim the ends of every cell and make repeated spaces one.
     pub spaces: bool,
@@ -45,7 +47,8 @@ pub struct Options {
 }
 
 /// The fixes for one column. The default is none.
-#[derive(Default)]
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct ColumnFixes {
     /// Write dates as `YYYY-MM-DD`. Says what to do with the ones that have two
     /// readings, so dates cannot be fixed without that choice.
@@ -76,8 +79,11 @@ impl Default for Options {
 }
 
 /// What cleaning did to the whole file.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Changes {
+    /// Rows in the clean file.
+    pub row_count: usize,
     /// Cells in the clean file that differ from the original.
     pub changed_cells: usize,
     // The counts of each fix include rows that were removed afterwards.
@@ -155,19 +161,31 @@ pub fn clean<'a>(table: &'a Table, options: &Options) -> Result<Cleaned<'a>, Eng
     cleaned.scale(&options.columns, &options.markers);
 
     cleaned.changes.changed_cells = cleaned.count_changed_cells()?;
+    cleaned.changes.row_count = cleaned.rows.len();
     Ok(cleaned)
 }
 
 impl Cleaned<'_> {
-    /// Writes a new file with the separator of the original.
-    pub fn write(&self, out: &mut impl Write) -> io::Result<()> {
-        write_csv(
-            out,
-            &self.original.names,
-            &self.columns,
-            self.original.separator,
-            self.original.needs_mark,
-        )
+    /// Writes a new file with the separator of the original, and gives a preview
+    /// of it. The preview is read from the very bytes that start the file, so the
+    /// two cannot disagree.
+    pub fn write(&self, out: &mut impl Write) -> Result<Preview, EngineError> {
+        let Table {
+            names,
+            separator,
+            needs_mark,
+            ..
+        } = self.original;
+        let shown = self.rows.len().min(preview::ROWS);
+
+        let mut start = Vec::new();
+        write_header(&mut start, names, *separator, *needs_mark)?;
+        write_rows(&mut start, &self.columns, 0..shown, *separator)?;
+        out.write_all(&start)?;
+        write_rows(out, &self.columns, shown..self.rows.len(), *separator)?;
+        out.flush()?;
+
+        Preview::read(&start, self.original, &self.rows)
     }
 
     /// Fixes how the values of one column are written.
@@ -366,6 +384,7 @@ mod tests {
             007,2026-09-07,12,20,Riverside,\n";
         assert_eq!(text, expected);
         let expected = Changes {
+            row_count: 7,
             changed_cells: 2,
             spaces: 2,
             duplicates: 1,
@@ -389,7 +408,11 @@ mod tests {
         assert_eq!(cleaned(file, &duplicates).0, "a,b\nx ,1\nx,1\n");
         let (text, changes) = cleaned(file, &NOTHING);
         assert_eq!(text.as_bytes(), file);
-        assert_eq!(changes, Changes::default());
+        let nothing = Changes {
+            row_count: 3,
+            ..Changes::default()
+        };
+        assert_eq!(changes, nothing);
     }
 
     #[test]
@@ -398,6 +421,7 @@ mod tests {
         let (text, changes) = cleaned(b"a,b\nx,1\n x,1\ny,2\n", &Options::default());
         assert_eq!(text, "a,b\nx,1\ny,2\n");
         let expected = Changes {
+            row_count: 2,
             changed_cells: 0,
             spaces: 1,
             duplicates: 1,
@@ -418,7 +442,11 @@ mod tests {
 
         // Cleaning again finds nothing.
         let again = cleaned(text.as_bytes(), &Options::default());
-        assert_eq!(again, (text, Changes::default()));
+        let nothing = Changes {
+            row_count: changes.row_count,
+            ..Changes::default()
+        };
+        assert_eq!(again, (text, nothing));
     }
 
     #[test]
@@ -640,7 +668,7 @@ mod tests {
     fn an_unticked_marker_stays() {
         let options = Options {
             markers: MissingMarkers(vec!["NULL".into()]),
-            columns: BTreeMap::from([(0, missing(MissingValues::Text("?".into())))]),
+            columns: BTreeMap::from([(0, missing(MissingValues::Text { text: "?".into() }))]),
             ..NOTHING
         };
         let (text, changes) = cleaned(b"a,b\nERROR,1\nnull,2\n,3\nNA,4\n", &options);
@@ -685,7 +713,7 @@ mod tests {
         let table = read_csv(format!("a,b\n{}", ",1\n".repeat(11)).as_bytes()).unwrap();
         let long = "x".repeat(10 * 1024 * 1024);
         let options = Options {
-            columns: BTreeMap::from([(0, missing(MissingValues::Text(long)))]),
+            columns: BTreeMap::from([(0, missing(MissingValues::Text { text: long }))]),
             ..NOTHING
         };
         let result = clean(&table, &options);
