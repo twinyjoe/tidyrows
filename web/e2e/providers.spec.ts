@@ -1,9 +1,16 @@
+import { randomInt } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
 const providers = [
   { name: "Google", id: "google", host: "accounts.google.com" },
   { name: "GitHub", id: "github", host: "github.com" },
 ];
+
+test.beforeEach(({ context }) => {
+  // Login tries are limited per address, and all tests come from this computer.
+  const visitor = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}`;
+  return context.setExtraHTTPHeaders({ "x-forwarded-for": visitor });
+});
 
 for (const { name, id, host } of providers) {
   // The unit tests cover a login that succeeds, because the web server then
