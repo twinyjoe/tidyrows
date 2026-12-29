@@ -7,6 +7,7 @@ mod money;
 mod names;
 mod numbers;
 mod outliers;
+mod scaling;
 mod spaces;
 
 use std::{
@@ -20,6 +21,7 @@ pub use self::{
     dates::UnclearDates,
     missing::{MissingMarkers, MissingValues},
     outliers::Outliers,
+    scaling::Scaling,
 };
 use crate::{
     analyze::types::{ColumnType, detect_type},
@@ -58,6 +60,8 @@ pub struct ColumnFixes {
     pub outliers: Option<Outliers>,
     /// What to do with missing values, also with the outliers that were blanked.
     pub missing: Option<MissingValues>,
+    /// Bring the numbers to a common scale. This comes last.
+    pub scaling: Option<Scaling>,
 }
 
 impl Default for Options {
@@ -103,6 +107,11 @@ pub struct Changes {
     pub missing_rows: usize,
     /// Missing values in a column without any value to fill them with.
     pub missing_kept: usize,
+    pub scaled: usize,
+    /// Filled cells in a scaled column that are not a number in its main format.
+    pub not_scaled: usize,
+    /// Positions of columns where every number is the same, so all became 0.
+    pub scaled_to_zero: Vec<usize>,
 }
 
 /// A clean copy of a table. It holds cell values, so never log it.
@@ -143,6 +152,7 @@ pub fn clean<'a>(table: &'a Table, options: &Options) -> Result<Cleaned<'a>, Eng
     }
     cleaned.handle_outliers(&options.columns)?;
     cleaned.handle_missing(&options.columns, &options.markers)?;
+    cleaned.scale(&options.columns, &options.markers);
 
     cleaned.changes.changed_cells = cleaned.count_changed_cells()?;
     Ok(cleaned)
@@ -173,6 +183,7 @@ impl Cleaned<'_> {
 
         // An average of codes such as 00123 would make no sense.
         let needs_numbers = fixes.outliers.is_some()
+            || fixes.scaling.is_some()
             || matches!(
                 fixes.missing,
                 Some(MissingValues::Mean | MissingValues::Median)
@@ -268,6 +279,20 @@ impl Cleaned<'_> {
             self.changes.missing += missing::fill(column, &value, markers);
         }
         Ok(())
+    }
+
+    fn scale(&mut self, columns: &BTreeMap<usize, ColumnFixes>, markers: &MissingMarkers) {
+        for (&position, fixes) in columns {
+            let Some(scaling) = fixes.scaling else {
+                continue;
+            };
+            let result = scaling::fix(&mut self.columns[position], scaling, markers);
+            self.changes.scaled += result.changed;
+            self.changes.not_scaled += result.not_scaled;
+            if result.all_equal {
+                self.changes.scaled_to_zero.push(position);
+            }
+        }
     }
 
     /// Removes the rows marked `false`, and says how many that were.
@@ -405,6 +430,7 @@ mod tests {
         let price = options.columns.get_mut(&6).unwrap();
         price.outliers = Some(Outliers::Cap);
         price.missing = Some(MissingValues::Mean);
+        price.scaling = Some(Scaling::ZScore);
         clean(&table, &options).unwrap();
         assert!(table.cells.equals(&before));
         assert_eq!(file, SAMPLE);
@@ -532,6 +558,38 @@ mod tests {
         }
     }
 
+    fn scaled(scaling: Scaling) -> ColumnFixes {
+        ColumnFixes {
+            scaling: Some(scaling),
+            ..ColumnFixes::default()
+        }
+    }
+
+    #[test]
+    fn scaling_comes_after_every_other_fix() {
+        let fixes = ColumnFixes {
+            money: true,
+            missing: Some(MissingValues::Median),
+            scaling: Some(Scaling::MinMax),
+            ..outliers(Outliers::DropRow)
+        };
+        // The outlier goes first, so it does not squeeze the others together.
+        let file = "n\n$1\n2\n\n3\n4\n5\n900\n";
+        let (text, changes) = with_columns(file, [(0, fixes)]);
+        assert_eq!(text, "n\n0\n0.25\n0.5\n0.5\n0.75\n1\n");
+        assert_eq!((changes.outlier_rows, changes.missing), (1, 1));
+        assert_eq!((changes.scaled, changes.changed_cells), (6, 6));
+    }
+
+    #[test]
+    fn says_which_columns_became_zero() {
+        let file = "a,b\n5,1\n5,2\n,3\n";
+        let columns = [(0, scaled(Scaling::ZScore)), (1, scaled(Scaling::MinMax))];
+        let (text, changes) = with_columns(file, columns);
+        assert_eq!(text, "a,b\n0,0\n0,0.5\n,1\n");
+        assert_eq!(changes.scaled_to_zero, [0]);
+    }
+
     #[test]
     fn a_blanked_outlier_is_filled_without_counting_itself() {
         let fixes = ColumnFixes {
@@ -611,6 +669,7 @@ mod tests {
             missing(MissingValues::Mean),
             missing(MissingValues::Median),
             outliers(Outliers::Cap),
+            scaled(Scaling::MinMax),
         ] {
             let options = Options {
                 columns: BTreeMap::from([(0, fixes)]),

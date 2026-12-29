@@ -24,10 +24,10 @@ pub struct NumberStatistics {
     currency: Option<char>,
     /// Every symbol in the column, also of numbers that are not in these statistics.
     pub currencies: Vec<char>,
-    min: f64,
-    max: f64,
+    pub min: f64,
+    pub max: f64,
     pub mean: f64,
-    standard_deviation: f64,
+    pub standard_deviation: f64,
     first_quartile: f64,
     pub median: f64,
     third_quartile: f64,

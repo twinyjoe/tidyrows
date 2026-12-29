@@ -10,7 +10,7 @@ pub struct Numbers {
     pub statistics: NumberStatistics,
     pub currency: Option<char>,
     /// The most decimals of any number.
-    decimals: usize,
+    pub decimals: usize,
 }
 
 impl Numbers {

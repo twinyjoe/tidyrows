@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is in progress on the `cleaning` branch.
 **Last updated:** 29 December 2026
-**Now:** milestone 4, step 5.
-**Next:** milestone 4, step 6.
+**Now:** milestone 4, step 6.
+**Next:** milestone 4, step 7.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -71,7 +71,7 @@ Done when a user can leave, come back and find their report.
 - [x] 2. Engine cleans a table and writes it as a new CSV: spaces and duplicate rows, with counts of what changed
 - [x] 3. Fix dates, names, footnote marks and money, per column. Dates with two readings follow the user's choice.
 - [x] 4. Handle missing values and outliers, per column. Only the markers the user left ticked count as missing.
-- [ ] 5. Min-max and z-score scaling, per column
+- [x] 5. Min-max and z-score scaling, per column
 - [ ] 6. Engine runs cleaning as a job, with preview and download. Both read the same stored file, and only the newest clean file is kept.
 - [ ] 7. Cleaning runs in the database, with permission checks. Deleting a report also removes its clean files.
 - [ ] 8. Clean page: choose the fixes and answer the question about unclear dates

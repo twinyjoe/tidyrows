@@ -142,14 +142,19 @@ Use the Polars lazy API with its streaming engine. Polars quietly falls back to 
 Statistics for each step come from the output of the step before it, and never depend on the order of the columns.
 
 - A blanked outlier counts as missing in step 5, so it can be filled with an average that leaves it out.
-- Averages, medians and outliers need a column that the report calls a number. Only numbers in the column's main format are compared.
+- Averages, medians, outliers and scaling need a column that the report calls a number. Only numbers in the column's main format are compared.
 - A calculated value gets at most three decimals more than the numbers in its column. Money gets two, because `$1.234` can be read two ways.
 - The most common value follows the report: equal counts go in alphabetical order.
 - Filling can make two rows the same. They stay, because the filled value is a guess and no proof of a repeat.
 - Filling with an average or median puts more numbers in the middle, which narrows the limits. Checking a clean file again can therefore report a few new outliers.
 - Filling may add at most 100 MB to a file. Otherwise one long value in millions of cells would fill the memory.
 
-Z-score uses the population standard deviation. A column where every value is equal scales to 0, with a warning. Blank cells stay blank.
+About scaling:
+
+- Z-score uses the population standard deviation.
+- A column where every value is equal scales to 0, with a warning.
+- Missing values stay as they are. Other cells that are not a number in the main format keep their value and are counted, such as `two`, or `$5` in a column of plain numbers.
+- Scaled numbers have up to six decimals, and more only when two different numbers would become the same. They have no currency symbol.
 
 ## The clean file
 
