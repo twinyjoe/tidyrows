@@ -1,6 +1,12 @@
 import { expect, test } from "vitest";
 
-import { formatBytes, formatNumber, formatPercent, plural } from "@/lib/format";
+import {
+  formatBytes,
+  formatDateTime,
+  formatNumber,
+  formatPercent,
+  plural,
+} from "@/lib/format";
 
 test("keeps small numbers readable", () => {
   expect(formatNumber(1234.567)).toBe("1,234.57");
@@ -28,4 +34,12 @@ test("shows file sizes in the largest unit that fits", () => {
   expect(formatBytes(1536)).toBe("1.5 KB");
   expect(formatBytes(100 * mb)).toBe("100 MB");
   expect(formatBytes(100 * mb + 1)).toBe("100.1 MB");
+});
+
+test("shows a time in the zone that is asked for", () => {
+  const justAfterMidnight = new Date("2026-12-29T00:04:00Z");
+  expect(formatDateTime(justAfterMidnight, "UTC")).toBe("Dec 29, 2026, 00:04");
+  expect(formatDateTime(justAfterMidnight, "America/New_York")).toBe(
+    "Dec 28, 2026, 19:04",
+  );
 });

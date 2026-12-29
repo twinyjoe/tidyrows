@@ -1,5 +1,6 @@
 import { createPublicKey, randomUUID } from "node:crypto";
 import { jwtVerify } from "jose";
+import { revalidatePath } from "next/cache";
 import {
   afterAll,
   afterEach,
@@ -28,6 +29,9 @@ vi.mock("@/server/session", () => ({
     return { id: session.userId };
   },
 }));
+
+// It works only inside a running Next.js server.
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const ana = `test-ana-${randomUUID()}`;
 const ben = `test-ben-${randomUUID()}`;
@@ -100,6 +104,7 @@ test("only the owner can finish an upload, and only once", async () => {
   session.userId = ana;
   await finishUpload(datasetId);
   expect((await getDataset(ana, datasetId))?.status).toBe("analyzing");
+  expect(revalidatePath).toHaveBeenCalledWith("/reports");
   await expect(finishUpload(datasetId)).rejects.toThrow("no upload");
 });
 

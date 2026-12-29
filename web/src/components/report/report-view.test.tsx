@@ -30,8 +30,8 @@ test("shows the size, the score and its parts", () => {
 });
 
 test("names each score band at its limits", () => {
-  expect(withScore(90)).toContain("Healthy");
-  expect(withScore(89)).toContain("Needs some cleaning");
+  expect(withScore(95)).toContain("Healthy");
+  expect(withScore(94)).toContain("Needs some cleaning");
   expect(withScore(70)).toContain("Needs some cleaning");
   expect(withScore(69)).toContain("Needs a lot of cleaning");
 });

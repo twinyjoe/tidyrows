@@ -45,3 +45,16 @@ export function formatBytes(bytes: number) {
   if (kilobytes < 1024) return `${oneDecimal.format(kilobytes)} KB`;
   return `${oneDecimal.format(kilobytes / 1024)} MB`;
 }
+
+/**
+ * `formatDateTime(date, "UTC")` gives "Dec 29, 2026, 15:04". Without a time
+ * zone, it uses the one of the computer it runs on.
+ */
+export function formatDateTime(date: Date, timeZone?: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    hourCycle: "h23",
+    timeZone,
+  }).format(date);
+}

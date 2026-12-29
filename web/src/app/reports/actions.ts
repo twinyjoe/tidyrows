@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { fileProblem } from "@/lib/upload";
@@ -54,5 +55,8 @@ async function tryToStart(userId: string, datasetId: string) {
   } catch (error) {
     console.error("An analysis could not start:", error);
     return false;
+  } finally {
+    // Without this, the browser's back button shows the list as it was before.
+    revalidatePath("/reports");
   }
 }

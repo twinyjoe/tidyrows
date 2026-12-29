@@ -6,6 +6,7 @@ import {
   createDataset,
   getDataset,
   getReport,
+  listDatasets,
   markAnalyzing,
   markFailed,
   markUploaded,
@@ -20,18 +21,21 @@ const ben = `test-ben-${randomUUID()}`;
 const report = reportSchema.parse(contract);
 const file = { originalName: "orders.csv", sizeBytes: 1234 };
 
-beforeAll(() =>
-  prisma.user.createMany({
-    data: [ana, ben].map((id) => ({
+const users = [ana, ben];
+
+function addUsers(ids: string[]) {
+  return prisma.user.createMany({
+    data: ids.map((id) => ({
       id,
       name: "Test",
       email: `${id}@example.com`,
     })),
-  }),
-);
+  });
+}
+
+beforeAll(() => addUsers(users));
 
 afterAll(async () => {
-  const users = [ana, ben];
   await prisma.dataset.deleteMany({ where: { userId: { in: users } } });
   await prisma.user.deleteMany({ where: { id: { in: users } } });
   await prisma.$disconnect();
@@ -99,6 +103,38 @@ test("another user cannot start, fail, save or read an analysis", async () => {
   expect(await status()).toBe("ready");
   expect(await getReport(ana, id)).toEqual(report);
   expect(await getReport(ben, id)).toBeNull();
+});
+
+test("a list holds only the user's own files, newest first", async () => {
+  const cleo = `test-cleo-${randomUUID()}`;
+  const dan = `test-dan-${randomUUID()}`;
+  users.push(cleo, dan);
+  await addUsers([cleo, dan]);
+
+  const add = async (userId: string, originalName: string, day: number) => {
+    const { id } = await createDataset(userId, { ...file, originalName });
+    const createdAt = new Date(Date.UTC(2026, 0, day));
+    await prisma.dataset.update({ where: { id }, data: { createdAt } });
+    return id;
+  };
+  const older = await add(cleo, "older.csv", 1);
+  const newer = await add(cleo, "newer.csv", 2);
+  const unfinished = await add(cleo, "unfinished.csv", 3);
+  const other = await add(dan, "other.csv", 4);
+  for (const id of [older, newer]) await markUploaded(cleo, id);
+  await markUploaded(dan, other);
+  await markAnalyzing(cleo, older);
+  await saveReport(cleo, older, report);
+
+  const list = await listDatasets(cleo);
+  expect(list.map(({ id }) => id)).toEqual([newer, older]);
+  expect(list.map(({ id }) => id)).not.toContain(unfinished);
+  expect(list[0]?.report).toBeNull();
+  // Only what the list shows, never the values inside the report.
+  expect(list[1]?.report).toEqual({ score: 85, rowCount: 8 });
+
+  expect((await listDatasets(dan)).map(({ id }) => id)).toEqual([other]);
+  expect(await listDatasets(randomUUID())).toEqual([]);
 });
 
 test("saving a report twice at the same time keeps one", async () => {

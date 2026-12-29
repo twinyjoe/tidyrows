@@ -30,6 +30,12 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 4. Column table: name, type, missing, distinct, and a small distribution.
 5. Column details, opened from the table: statistics, chart and examples.
 
+## Report list
+
+- One row for each file, newest first: name, result, rows, size and upload time in the reader's own time zone. A phone shows the name, result and time.
+- The result is the score with its label and icon, or words such as "Checking the file".
+- An upload that never finished is left out.
+
 ## Clean page
 
 - Options on the left and preview on the right. They stack on small screens.
@@ -68,8 +74,8 @@ Keep this order when problems appear next to each other in a chart. The order ke
 
 | Score | Label | Icon |
 |---|---|---|
-| 90–100 | Healthy | check |
-| 70–89 | Needs some cleaning | alert |
+| 95–100 | Healthy | check |
+| 70–94 | Needs some cleaning | alert |
 | 0–69 | Needs a lot of cleaning | cross |
 
 Always show the number, label and icon together. Never rely on colour alone.

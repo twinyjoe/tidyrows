@@ -1,6 +1,7 @@
 import {
   getDataset,
   getReport,
+  listDatasets,
   markAnalyzing,
   markFailed,
   saveReport,
@@ -40,6 +41,19 @@ export async function loadReport(userId: string, datasetId: string) {
     report:
       dataset.status === "ready" ? await getReport(userId, datasetId) : null,
   };
+}
+
+/**
+ * Lists a user's files, newest first. Analyses that were still running are
+ * asked about first, so the list is right without opening each report.
+ */
+export async function loadReportList(userId: string) {
+  const datasets = await listDatasets(userId);
+  const running = datasets.filter(({ status }) => status === "analyzing");
+  if (running.length === 0) return datasets;
+
+  await Promise.all(running.map(({ id }) => saveResult(userId, id)));
+  return listDatasets(userId);
 }
 
 /** Gives false if the engine did not answer. The job may still be running. */

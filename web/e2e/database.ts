@@ -8,7 +8,9 @@ import { PrismaClient } from "../src/generated/prisma/client";
 // Playwright does not read .env by itself.
 if (existsSync(".env")) process.loadEnvFile(".env");
 
-const storedFiles = "../engine/data/datasets";
+// Below the folder that playwright.config.ts gives the engine, so a test never
+// touches the files of your own server.
+const storedFiles = "../engine/data/e2e/datasets";
 
 /** Removes a test account and its files, so nothing stays on this computer. */
 export async function deleteUser(email: string) {

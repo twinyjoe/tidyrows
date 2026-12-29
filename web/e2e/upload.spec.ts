@@ -69,7 +69,19 @@ test("only the owner can open the report of an upload", async ({
   await owner.reload();
   await expect(owner.getByText("85 out of 100")).toBeVisible();
 
+  // The report can be found again from the list, also with the back button.
+  const row = owner.getByRole("row").filter({ hasText: "small-orders.csv" });
+  await owner.goBack();
+  await expect(row).toContainText("85 Needs some cleaning");
+  await owner.goForward();
+  await owner.getByRole("link", { name: "Your reports" }).click();
+  await expect(row).toContainText("85 Needs some cleaning");
+  await row.getByRole("link", { name: "small-orders.csv" }).click();
+  await expect(owner.getByText("85 out of 100")).toBeVisible();
+
   const stranger = await newUser();
+  await expect(stranger.getByText("You have no reports yet.")).toBeVisible();
+  await expect(stranger.getByText("small-orders.csv")).toBeHidden();
   const answer = await stranger.goto(owner.url());
   expect(answer?.status()).toBe(404);
   await expect(stranger.getByText("small-orders.csv")).toBeHidden();

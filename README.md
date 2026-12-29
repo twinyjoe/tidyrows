@@ -114,7 +114,7 @@ Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or `GITHUB_CLIENT_ID` and `GI
 | | `npm test` |
 | | `npm run build` |
 
-The browser tests open the demo, sign up and upload files with both services running, and start them if needed. They remove the accounts and files they create. In `web/`:
+The browser tests open the demo, sign up and upload files. They start both services on ports 3100 and 8180, so your own can keep running. They use the same database and remove the accounts and files they create. In `web/`:
 
 ```bash
 npx playwright install chromium

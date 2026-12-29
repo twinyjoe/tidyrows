@@ -25,6 +25,26 @@ export function getDataset(userId: string, datasetId: string) {
 }
 
 /**
+ * The user's files with the main result of each, newest first. An upload that
+ * never finished has nothing to open, so it is left out.
+ */
+export function listDatasets(userId: string) {
+  return prisma.dataset.findMany({
+    where: { userId, status: { not: "awaiting_upload" } },
+    orderBy: { createdAt: "desc" },
+    // The whole report can be large, and a list does not need it.
+    select: {
+      id: true,
+      originalName: true,
+      sizeBytes: true,
+      status: true,
+      createdAt: true,
+      report: { select: { score: true, rowCount: true } },
+    },
+  });
+}
+
+/**
  * Notes that the file has arrived. Gives false if there is no such record or it
  * is already past this point, so repeating the call changes nothing.
  */
