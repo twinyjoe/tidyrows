@@ -1,3 +1,6 @@
+mod decode;
+mod layout;
 mod read;
 
-pub use read::read_csv;
+pub use decode::Encoding;
+pub use read::{Table, read_csv};

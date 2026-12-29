@@ -12,12 +12,16 @@ use self::{
     problems::{Duplicates, Problems},
     score::Score,
 };
-use crate::error::EngineError;
+use crate::{
+    csv::{Encoding, Table},
+    error::EngineError,
+};
 
 /// Everything the engine found in a file. It holds cell values, so never log it.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
+    encoding: Encoding,
     row_count: usize,
     column_count: usize,
     score: Score,
@@ -26,27 +30,32 @@ pub struct Report {
 }
 
 /// Checks a table whose columns are all text, as `read_csv` returns it.
-pub fn analyze(table: &DataFrame) -> Result<Report, EngineError> {
+pub fn analyze(table: &Table) -> Result<Report, EngineError> {
+    let (row_count, column_count) = table.cells.shape();
     let cells = table
+        .cells
         .columns()
         .iter()
         .map(|column| column.str())
         .collect::<PolarsResult<Vec<_>>>()?;
 
     let mut problems = Problems {
-        duplicates: Duplicates::find(&cells, table.height()),
+        duplicates: Duplicates::find(&cells, row_count),
         ..Problems::default()
     };
-    let columns = cells
+    let columns = table
+        .names
         .iter()
-        .map(|column| analyze_column(column.name(), column, &mut problems))
+        .zip(cells)
+        .map(|(name, column)| analyze_column(name, column, &mut problems))
         .collect();
     problems.missing.sort_markers();
 
     Ok(Report {
-        row_count: table.height(),
-        column_count: table.width(),
-        score: Score::new(table.height(), table.width(), &problems),
+        encoding: table.encoding,
+        row_count,
+        column_count,
+        score: Score::new(row_count, column_count, &problems),
         problems,
         columns,
     })
@@ -126,6 +135,7 @@ mod tests {
     fn column_types(file: &[u8]) -> Vec<(String, ColumnType)> {
         let table = read_csv(file).unwrap();
         table
+            .cells
             .columns()
             .iter()
             .map(|column| {

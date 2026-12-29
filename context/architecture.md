@@ -50,11 +50,12 @@ Cleaning works the same way: Next.js checks ownership, then starts a job on the 
 | `scope` | One of `upload`, `analyze`, `clean`, `status`, `preview`, `download`, `delete` |
 | `dataset_id` | The only dataset this token works for |
 | `run_id` | Set for `preview` and `download` of a clean file |
-| `max_bytes` | Upload tokens only |
+| `max_bytes` | Upload tokens only: the size of the file that may be sent |
 
 - The engine fixes the accepted algorithm and never reads it from the token header.
 - The engine accepts a token up to 5 seconds after `exp`, because two servers never agree exactly on the time.
 - Expiry is checked when the request starts, so a slow upload is not cut off.
+- An upload that sends nothing for 30 seconds is given up.
 - A dataset accepts one upload. If the original already exists, the engine returns 409. This also stops a token from being reused.
 - Only `upload` and `download` tokens reach the browser. The rest stay between servers.
 - CORS on the engine allows only the web app's origin. CORS is not a permission check.
@@ -66,16 +67,16 @@ Next.js issues tokens for a reserved `dataset_id` of `sample`, whose file ships 
 
 ## Data model (Proposed)
 
-Better Auth generates `User`, `Session`, `Account` and `Verification`. The app adds:
+Better Auth generates `User`, `Session`, `Account` and `Verification`. The tokens that Google and GitHub send at login are not kept, because nothing needs them later. The app adds:
 
 | Model | Main fields |
 |---|---|
-| `Dataset` | `id`, `userId`, `originalName`, `sizeBytes`, `status`, `errorCode`, `createdAt` |
+| `Dataset` | `id`, `userId`, `originalName`, `sizeBytes`, `status`, `errorCode`, `errorDetails` (JSON), `createdAt` |
 | `Report` | `id`, `datasetId`, `score`, `scoreVersion`, `rowCount`, `columnCount`, `summary` (JSON), `createdAt` |
 | `CleanRun` | `id`, `datasetId`, `options` (JSON), `status`, `changes` (JSON), `errorCode`, `createdAt` |
 | `ShareLink` | `id`, `reportId`, `token` (unique), `revokedAt`, `createdAt` |
 
-`Dataset.status` moves through `awaiting_upload → uploaded → analyzing → ready`, or to `failed`. Deleting a dataset deletes its report, runs, links and stored files. If file deletion fails, keep the record marked for deletion and try again.
+`Dataset.status` moves through `awaiting_upload → uploaded → analyzing → ready`, or to `failed`. Deleting a dataset deletes its report, runs, links and stored files. If file deletion fails, keep the record marked for deletion and try again. The database refuses to delete a user who still has datasets, because their stored files would be left behind.
 
 ## Storage
 
@@ -83,11 +84,12 @@ Use the Rust `object_store` crate. It has one interface for local disk and S3-co
 
 ```
 datasets/{datasetId}/original.csv        written once, never changed
-datasets/{datasetId}/analysis.json       job state and result
+datasets/{datasetId}/analysis.json       result of the analysis, once it has ended
 datasets/{datasetId}/runs/{runId}.csv    clean file
 datasets/{datasetId}/runs/{runId}.json   job state and result
 ```
 
+- An upload goes to `datasets/{datasetId}/incoming-{number}` first. The engine moves it to `original.csv` only when it is complete and no original exists, and deletes it otherwise.
 - Keys use generated ids. The user's file name is stored in the database for display and never used in a path.
 - With R2, the engine copies a file to temporary local disk before Polars reads it, and removes the copy afterwards.
 - Container disks are usually wiped on redeploy. The public deployment needs R2, or a mounted volume.
@@ -98,16 +100,21 @@ datasets/{datasetId}/runs/{runId}.json   job state and result
 
 - Polars work runs through `tokio::task::spawn_blocking`, so it does not block web requests.
 - A semaphore limits how many jobs run at once. Start with 2.
-- Job state is written to storage with a last-updated time. If a running job has not updated for 2 minutes, Next.js marks it failed and offers a retry.
+- The engine keeps the list of running jobs in memory and writes only results to storage. After a restart it answers `none` for a job it lost, so Next.js marks that job failed at once and offers a retry.
+- If the engine does not answer, the job may still be running, so Next.js keeps the status and asks again.
+- Starting a job that is running or done changes nothing. A failed one starts again.
 - Next.js saves a finished result the next time its status is read, including when the user returns later. Saving twice must be harmless.
 - This assumes one engine instance. More than one needs a shared queue.
 
 ## Reading CSV files
 
-1. Check the size, then detect encoding and delimiter from the first part of the file. **Proposed:** support UTF-8, UTF-16 with a byte order mark, and Windows-1252, separated by commas, semicolons or tabs.
-2. If needed, write a temporary UTF-8 working copy. The original stays as uploaded.
-3. Read every column as text first, then detect types. Otherwise values such as `00123` lose their zeros.
-4. Reject an empty file, a file with no header, or rows with the wrong number of fields. Name the first bad row.
+1. Turn the file into UTF-8 text. The engine reads UTF-8, UTF-16 with a byte order mark, and Windows-1252. The original stays as uploaded. For now the text is converted in memory, not in a temporary file.
+2. Windows-1252 is a guess, because almost any bytes fit it. The report says so, and the engine refuses files that look like damaged UTF-8 or are not text.
+3. Find the separator (comma, semicolon or tab) and the line ends (Windows, Unix or old Mac) from the header.
+4. Check every row before Polars reads the file, because Polars quietly fills short rows with blanks. Reject an empty file, a blank first row, a misplaced quotation mark, a row with the wrong number of values, or more than 1,000 columns (**Proposed**). Name the first bad row.
+5. Read every column as text, then detect types. Otherwise values such as `00123` lose their zeros. If Polars finds another size than the check did, stop instead of reporting something wrong.
+
+A blank line between two rows counts as a blank row, as in a spreadsheet. Blank lines at the end are ignored.
 
 **What can be chunked**
 
@@ -118,7 +125,7 @@ datasets/{datasetId}/runs/{runId}.json   job state and result
 | Duplicate detection | Grows with the number of distinct rows |
 | Exact quartiles, medians and distinct counts | Can grow with the column size |
 
-Use the Polars lazy API with its streaming engine. Polars quietly falls back to in-memory work for operations that cannot stream, so measure peak memory on a large file. Set the public upload limit from that measurement. **Proposed** starting limit: 100 MB.
+Use the Polars lazy API with its streaming engine. Polars quietly falls back to in-memory work for operations that cannot stream, so measure peak memory on a large file. Set the public upload limit from that measurement. The limit starts at 100 MB. One file of 104 MB with 2.2 million rows needed 480 MB at its peak on 29 December 2026, and two files can be checked at once.
 
 ## Order of cleaning steps
 
@@ -197,6 +204,7 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | `jose` / `jsonwebtoken` | 6.3.1 / 12.0.0 | Create tokens in the web app and check them in the engine |
 | `dotenvy` | 0.15.7 | Loads `engine/.env` |
 | `object_store` | 0.14.3 | Needs Rust 1.95 or later |
+| `tower-http` | 0.6.11 | CORS. Kept at the version other packages already use. |
 
 **Prisma 7 setup**
 
@@ -215,12 +223,14 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 |---|---|
 | `DATABASE_URL`, `DIRECT_URL` | Web |
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Web |
-| `ENGINE_URL`, `NEXT_PUBLIC_ENGINE_URL` | Web |
+| `ENGINE_URL`, which browsers must reach too, because they upload there | Web |
 | `ENGINE_TOKEN_PRIVATE_KEY` (one line of base64) | Web |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, optional | Web |
 | `PORT` (default 8080) | Engine |
 | `ENGINE_TOKEN_PUBLIC_KEY` (one line of base64) | Engine |
-| `WEB_ORIGIN` | Engine |
-| `STORAGE_BACKEND`, `STORAGE_LOCAL_PATH` | Engine |
+| `WEB_ORIGIN` (default `http://localhost:3000`) | Engine |
+| `STORAGE_LOCAL_PATH` (default `data`, below `engine/`) | Engine |
+| `STORAGE_BACKEND`, added with R2 | Engine |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Engine |
 
 ## Sources

@@ -26,10 +26,12 @@ test("reads every field agreed in contracts/report.json", async () => {
 
 test("asks for the sample with a token for that alone", async () => {
   const fetch = answer(200, contract);
-  await getSampleReport("http://engine.test");
+  await getSampleReport();
 
   const [url, options] = fetch.mock.calls[0]!;
-  expect(String(url)).toBe("http://engine.test/datasets/sample/report");
+  expect(String(url)).toBe(
+    `${new URL(env.ENGINE_URL).origin}/datasets/sample/report`,
+  );
 
   const authorization = new Headers(options?.headers).get("authorization");
   const { payload } = await jwtVerify(

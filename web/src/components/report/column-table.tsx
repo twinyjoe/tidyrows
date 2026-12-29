@@ -1,4 +1,8 @@
-import { columnId, typeNames } from "@/components/report/column-details";
+import {
+  columnId,
+  columnName,
+  typeNames,
+} from "@/components/report/column-details";
 import {
   Table,
   TableBody,
@@ -35,7 +39,7 @@ export function ColumnTable({ columns }: { columns: Report["columns"] }) {
                   href={`#${columnId(index)}`}
                   className="underline underline-offset-4"
                 >
-                  {column.name}
+                  {columnName(column.name, index)}
                 </a>
               </TableHead>
               <TableCell>{typeNames[column.type]}</TableCell>

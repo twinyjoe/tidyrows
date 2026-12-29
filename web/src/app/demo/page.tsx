@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { ButtonLink } from "@/components/button-link";
 import { ReportView } from "@/components/report/report-view";
-import { buttonVariants } from "@/components/ui/button";
+import { SiteHeader } from "@/components/site-header";
 import { getSampleReport } from "@/server/engine/report";
 
 export const metadata: Metadata = { title: "Sample report - TidyRows" };
@@ -18,11 +19,11 @@ export default async function DemoPage() {
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
-      <nav className="mb-10">
-        <Link href="/" className="font-semibold">
-          TidyRows
+      <SiteHeader>
+        <Link href="/signup" className="underline underline-offset-4">
+          Sign up
         </Link>
-      </nav>
+      </SiteHeader>
       <main>
         {report ? (
           <ReportView
@@ -48,13 +49,9 @@ function Unavailable() {
         The part of TidyRows that checks files did not answer. Wait a moment,
         then try again.
       </p>
-      <Link
-        href="/demo"
-        prefetch={false}
-        className={buttonVariants({ size: "lg" })}
-      >
+      <ButtonLink href="/demo" prefetch={false}>
         Try again
-      </Link>
+      </ButtonLink>
     </div>
   );
 }

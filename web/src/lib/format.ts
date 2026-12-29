@@ -12,10 +12,15 @@ export function formatCount(count: number) {
   return whole.format(count);
 }
 
-/** Two decimals, or three digits for small values such as 0.00123. */
-export function formatNumber(value: number | null) {
+/**
+ * Two decimals, or three digits for small values such as 0.00123.
+ * `formatNumber(-5, "$")` gives "-$5".
+ */
+export function formatNumber(value: number | null, currency?: string | null) {
   if (value === null) return "Not available";
-  return (Math.abs(value) < 1 ? small : decimals).format(value);
+  const text = (Math.abs(value) < 1 ? small : decimals).format(value);
+  if (!currency) return text;
+  return value < 0 ? text.replace("-", `-${currency}`) : currency + text;
 }
 
 export function formatPercent(ratio: number) {
@@ -25,4 +30,18 @@ export function formatPercent(ratio: number) {
 /** `plural(2, "row")` gives "2 rows". */
 export function plural(count: number, one: string, many = `${one}s`) {
   return `${formatCount(count)} ${count === 1 ? one : many}`;
+}
+
+const oneDecimal = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 1,
+  // Rounds up, so a file just over a limit never seems to fit.
+  roundingMode: "ceil",
+});
+
+/** `formatBytes(1536)` gives "1.5 KB". One KB is 1024 bytes. */
+export function formatBytes(bytes: number) {
+  if (bytes < 1024) return plural(bytes, "byte");
+  const kilobytes = bytes / 1024;
+  if (kilobytes < 1024) return `${oneDecimal.format(kilobytes)} KB`;
+  return `${oneDecimal.format(kilobytes / 1024)} MB`;
 }

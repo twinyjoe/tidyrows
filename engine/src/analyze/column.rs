@@ -7,8 +7,8 @@ use super::{
     problems::{Example, Examples, ProblemKind, Problems},
     statistics::{DateStatistics, NumberStatistics, Statistics, TextStatistics},
     types::{
-        ColumnType, DateFormat, ParsedDate, detect_type, is_missing, missing_marker, parse_date,
-        parse_number,
+        CURRENCIES, ColumnType, DateFormat, ParsedDate, ParsedNumber, detect_type, is_missing,
+        missing_marker, parse_date, parse_number, without_footnotes,
     },
 };
 
@@ -39,10 +39,16 @@ pub fn analyze_column(name: &str, cells: &StringChunked, problems: &mut Problems
 
     let mut limits = None;
     let mut date_format = None;
+    let mut currency = None;
     let statistics = match column_type {
         ColumnType::Empty => None,
         ColumnType::Number => {
-            let numbers = NumberStatistics::new(filled().filter_map(parse_number).collect());
+            let numbers: Vec<ParsedNumber> = filled().filter_map(parse_number).collect();
+            currency = most_common_currency(&numbers);
+            // Dollars and euros cannot be compared, so only the main format counts.
+            let comparable = numbers.iter().filter(|number| number.currency == currency);
+            let numbers =
+                NumberStatistics::new(comparable.map(|number| number.value).collect(), currency);
             limits = numbers.outlier_limits;
             if limits.is_none() {
                 problems.outliers.skipped_columns.push(name.to_owned());
@@ -69,37 +75,41 @@ pub fn analyze_column(name: &str, cells: &StringChunked, problems: &mut Problems
         }
 
         let number = parse_number(value);
-        if let (Some(limits), Some(number)) = (limits, number) {
+        let comparable = number.filter(|number| number.currency == currency);
+        if let (Some(limits), Some(number)) = (limits, comparable) {
             problems.outliers.checked_count += 1;
-            if limits.exclude(number) {
+            if limits.exclude(number.value) {
                 outlier_count += 1;
                 examples.add(ProblemKind::Outlier, index, value);
             }
         }
 
-        let spaces = has_extra_spaces(value);
-        let (wrong_type, mixed_dates) = match column_type {
-            ColumnType::Number => (number.is_none(), false),
-            ColumnType::Date => match parse_date(value) {
-                Some(date) => (false, Some(date.format) != date_format),
-                None => (true, false),
+        let type_problem = match column_type {
+            ColumnType::Number => match number {
+                Some(number) if number.currency == currency => None,
+                Some(_) => Some(ProblemKind::MixedNumbers),
+                None => Some(ProblemKind::WrongType),
             },
-            ColumnType::Text | ColumnType::Empty => (false, false),
+            ColumnType::Date => match parse_date(value) {
+                Some(date) if Some(date.format) == date_format => None,
+                Some(_) => Some(ProblemKind::MixedDates),
+                None => Some(ProblemKind::WrongType),
+            },
+            ColumnType::Text | ColumnType::Empty => None,
         };
+        let trimmed = value.trim();
+        let has_footnote = without_footnotes(trimmed) != trimmed;
+        let found = [
+            has_extra_spaces(value).then_some(ProblemKind::Spaces),
+            type_problem,
+            has_footnote.then_some(ProblemKind::Footnote),
+        ];
 
-        if spaces {
-            problems.format.spaces += 1;
-            examples.add(ProblemKind::Spaces, index, value);
+        for kind in found.into_iter().flatten() {
+            problems.format.add(kind);
+            examples.add(kind, index, value);
         }
-        if wrong_type {
-            problems.format.wrong_type += 1;
-            examples.add(ProblemKind::WrongType, index, value);
-        }
-        if mixed_dates {
-            problems.format.mixed_dates += 1;
-            examples.add(ProblemKind::MixedDates, index, value);
-        }
-        if spaces || wrong_type || mixed_dates {
+        if found.iter().any(Option::is_some) {
             format_count += 1;
         }
     }
@@ -121,6 +131,15 @@ pub fn analyze_column(name: &str, cells: &StringChunked, problems: &mut Problems
 
 fn has_extra_spaces(value: &str) -> bool {
     value.trim() != value || value.contains("  ")
+}
+
+/// A tie goes to plain numbers, then to the earlier currency in the list.
+fn most_common_currency(numbers: &[ParsedNumber]) -> Option<char> {
+    std::iter::once(None)
+        .chain(CURRENCIES.map(Some))
+        .rev() // `max_by_key` keeps the last of equal counts.
+        .max_by_key(|currency| numbers.iter().filter(|n| n.currency == *currency).count())
+        .flatten()
 }
 
 /// A tie goes to the earlier format in the list, so `2026-09-01` comes first.
@@ -168,6 +187,38 @@ mod tests {
         assert_eq!(problems.format.mixed_dates, 1);
         let examples = serde_json::to_value(report.examples).unwrap();
         assert_eq!(examples[0]["value"], "Sep 1, 2026");
+    }
+
+    #[test]
+    fn compares_only_numbers_in_the_main_format() {
+        let (report, problems) = analyze(&["$1", "$2", "$3", "$4", "€900", "900", "two"]);
+        assert_eq!(report.column_type, ColumnType::Number);
+        let format = &problems.format;
+        assert_eq!((format.mixed_numbers, format.wrong_type), (2, 1));
+        assert_eq!(report.outlier_count, 0);
+        assert_eq!(problems.outliers.checked_count, 4);
+
+        let statistics = serde_json::to_value(report.statistics).unwrap();
+        assert_eq!(
+            (&statistics["max"], &statistics["currency"]),
+            (&4.0.into(), &"$".into())
+        );
+    }
+
+    #[test]
+    fn plain_numbers_win_a_tie_with_money() {
+        let (report, _) = analyze(&["$1", "2"]);
+        let examples = serde_json::to_value(report.examples).unwrap();
+        assert_eq!(examples[0]["value"], "$1");
+    }
+
+    #[test]
+    fn a_footnote_is_a_problem_but_its_number_still_counts() {
+        let (report, problems) = analyze(&["1", "2", "3", "4 ", "900[a] "]);
+        assert_eq!((report.outlier_count, report.format_count), (1, 2));
+        let format = &problems.format;
+        assert_eq!((format.footnotes, format.spaces), (1, 2));
+        assert_eq!(format.wrong_type, 0);
     }
 
     #[test]

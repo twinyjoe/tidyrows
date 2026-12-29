@@ -24,11 +24,18 @@ const problemNames = {
   spaces: "Extra spaces",
   wrongType: "Wrong type",
   mixedDates: "Another date format",
+  mixedNumbers: "Another number format",
+  footnote: "Footnote mark",
 } as const;
 
 /** Column names can repeat or hold any character, so links use the position. */
 export function columnId(index: number) {
   return `column-${index + 1}`;
+}
+
+/** A link without words cannot be seen or read out. */
+export function columnName(name: string, index: number) {
+  return name.trim() === "" ? `Column ${index + 1} (no name)` : name;
 }
 
 export function ColumnDetails({ columns }: { columns: Report["columns"] }) {
@@ -41,7 +48,7 @@ export function ColumnDetails({ columns }: { columns: Report["columns"] }) {
         {columns.map((column, index) => (
           <details key={index}>
             <summary className="hover:bg-muted/50 cursor-pointer px-4 py-3 font-medium break-all">
-              {column.name}{" "}
+              {columnName(column.name, index)}{" "}
               <span className="text-muted-foreground font-normal">
                 {typeNames[column.type]}
               </span>
@@ -74,22 +81,24 @@ function Statistics({ column }: { column: Column }) {
     case "number": {
       const { statistics } = column;
       const limits = statistics.outlierLimits;
+      const amount = (value: number | null) =>
+        formatNumber(value, statistics.currency);
       return (
         <Facts
           facts={[
-            ["Lowest", formatNumber(statistics.min)],
-            ["Highest", formatNumber(statistics.max)],
-            ["Average", formatNumber(statistics.mean)],
-            ["Median", formatNumber(statistics.median)],
-            ["Standard deviation", formatNumber(statistics.standardDeviation)],
+            ["Lowest", amount(statistics.min)],
+            ["Highest", amount(statistics.max)],
+            ["Average", amount(statistics.mean)],
+            ["Median", amount(statistics.median)],
+            ["Standard deviation", amount(statistics.standardDeviation)],
             [
               "Middle half of values",
-              `${formatNumber(statistics.firstQuartile)} to ${formatNumber(statistics.thirdQuartile)}`,
+              `${amount(statistics.firstQuartile)} to ${amount(statistics.thirdQuartile)}`,
             ],
             [
               "Unusual if outside",
               limits
-                ? `${formatNumber(limits.lower)} to ${formatNumber(limits.upper)}`
+                ? `${amount(limits.lower)} to ${amount(limits.upper)}`
                 : "Not checked",
             ],
           ]}

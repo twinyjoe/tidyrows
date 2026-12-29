@@ -1,8 +1,9 @@
 {
+  "encoding": "utf-8",
   "rowCount": 8,
   "columnCount": 6,
   "score": {
-    "version": 1,
+    "version": 2,
     "value": 85,
     "parts": [
       {
@@ -52,8 +53,10 @@
     "format": {
       "cellCount": 5,
       "spaces": 2,
-      "wrongType": 1,
-      "mixedDates": 2
+      "wrongType": 0,
+      "mixedDates": 2,
+      "mixedNumbers": 1,
+      "footnotes": 0
     }
   },
   "columns": [
@@ -115,6 +118,7 @@
       "outlierCount": 1,
       "formatCount": 1,
       "statistics": {
+        "currency": null,
         "min": 10.0,
         "max": 900.0,
         "mean": 138.571429,
@@ -134,7 +138,7 @@
           "value": "900"
         },
         {
-          "problem": "wrongType",
+          "problem": "mixedNumbers",
           "row": 7,
           "value": "$14"
         }
@@ -148,6 +152,7 @@
       "outlierCount": 0,
       "formatCount": 0,
       "statistics": {
+        "currency": null,
         "min": 20.0,
         "max": 20.0,
         "mean": 20.0,

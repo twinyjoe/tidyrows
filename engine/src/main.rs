@@ -27,14 +27,15 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let config = Config::from_env()?;
 
     // Only this machine can connect. Deployment will need a wider address.
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, config.port))
+    let port = config.port;
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
         .await
-        .map_err(|error| format!("cannot listen on port {}: {error}", config.port))?;
+        .map_err(|error| format!("cannot listen on port {port}: {error}"))?;
     tracing::info!(
         "engine running, check http://{}/health",
         listener.local_addr()?
     );
 
-    axum::serve(listener, routes::router(config.tokens)).await?;
+    axum::serve(listener, routes::router(config)).await?;
     Ok(())
 }

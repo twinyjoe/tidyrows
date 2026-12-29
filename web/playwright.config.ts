@@ -7,6 +7,10 @@ const isCI = Boolean(process.env.CI);
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: isCI,
+  // The development server builds each page on its first visit, which can take
+  // much longer than the usual 5 seconds. A passing test never waits for this.
+  timeout: 90_000,
+  expect: { timeout: 30_000 },
   use: { baseURL: "http://localhost:3000", trace: "retain-on-failure" },
   projects: [
     { name: "desktop", use: devices["Desktop Chrome"] },
@@ -25,6 +29,7 @@ export default defineConfig({
       command: isCI ? "npm run start" : "npm run dev",
       url: "http://localhost:3000",
       reuseExistingServer: !isCI,
+      timeout: 3 * 60_000,
     },
   ],
 });

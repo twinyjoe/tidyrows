@@ -11,5 +11,8 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.{ts,tsx}"],
+    // Password hashing and the database can be slow on a busy computer. A test
+    // that is stopped halfway leaves its records behind.
+    testTimeout: 30_000,
   },
 });

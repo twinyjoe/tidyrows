@@ -1,0 +1,143 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, expect, test } from "vitest";
+
+import { prisma } from "@/server/data/client";
+import {
+  createDataset,
+  getDataset,
+  getReport,
+  markAnalyzing,
+  markFailed,
+  markUploaded,
+  saveReport,
+} from "@/server/data/datasets";
+import { reportSchema } from "@/server/engine/report";
+
+import contract from "../../../../contracts/report.json";
+
+const ana = `test-ana-${randomUUID()}`;
+const ben = `test-ben-${randomUUID()}`;
+const report = reportSchema.parse(contract);
+const file = { originalName: "orders.csv", sizeBytes: 1234 };
+
+beforeAll(() =>
+  prisma.user.createMany({
+    data: [ana, ben].map((id) => ({
+      id,
+      name: "Test",
+      email: `${id}@example.com`,
+    })),
+  }),
+);
+
+afterAll(async () => {
+  const users = [ana, ben];
+  await prisma.dataset.deleteMany({ where: { userId: { in: users } } });
+  await prisma.user.deleteMany({ where: { id: { in: users } } });
+  await prisma.$disconnect();
+});
+
+test("a new record belongs to its user and waits for the file", async () => {
+  const { id } = await createDataset(ana, file);
+
+  expect(await getDataset(ana, id)).toMatchObject({
+    ...file,
+    userId: ana,
+    status: "awaiting_upload",
+    errorCode: null,
+  });
+});
+
+test("a caller cannot choose the owner or the status", async () => {
+  const sneaky = { ...file, userId: ben, status: "ready", id: "chosen" };
+  const dataset = await createDataset(ana, sneaky);
+
+  expect(dataset).toMatchObject({ userId: ana, status: "awaiting_upload" });
+  expect(dataset.id).not.toBe("chosen");
+});
+
+test("another user's record looks like a missing one", async () => {
+  const { id } = await createDataset(ana, file);
+
+  expect(await getDataset(ben, id)).toBeNull();
+  expect(await getDataset(ben, randomUUID())).toBeNull();
+});
+
+test("only the owner can mark a file as uploaded", async () => {
+  const { id } = await createDataset(ana, file);
+
+  expect(await markUploaded(ben, id)).toBe(false);
+  expect((await getDataset(ana, id))?.status).toBe("awaiting_upload");
+
+  expect(await markUploaded(ana, id)).toBe(true);
+  expect((await getDataset(ana, id))?.status).toBe("uploaded");
+});
+
+test("a later status is never set back to uploaded", async () => {
+  const { id } = await createDataset(ana, file);
+  await prisma.dataset.update({ where: { id }, data: { status: "ready" } });
+
+  expect(await markUploaded(ana, id)).toBe(false);
+  expect((await getDataset(ana, id))?.status).toBe("ready");
+});
+
+test("another user cannot start, fail, save or read an analysis", async () => {
+  const { id } = await createDataset(ana, file);
+  await markUploaded(ana, id);
+  const status = async () => (await getDataset(ana, id))?.status;
+
+  await markAnalyzing(ben, id);
+  expect(await status()).toBe("uploaded");
+
+  await markAnalyzing(ana, id);
+  await markFailed(ben, id, { code: "INTERNAL" });
+  await saveReport(ben, id, report);
+  expect(await status()).toBe("analyzing");
+  expect(await getReport(ana, id)).toBeNull();
+
+  await saveReport(ana, id, report);
+  expect(await status()).toBe("ready");
+  expect(await getReport(ana, id)).toEqual(report);
+  expect(await getReport(ben, id)).toBeNull();
+});
+
+test("saving a report twice at the same time keeps one", async () => {
+  const { id } = await createDataset(ana, file);
+  await markUploaded(ana, id);
+  await markAnalyzing(ana, id);
+
+  await Promise.all([
+    saveReport(ana, id, report),
+    saveReport(ana, id, report),
+    saveReport(ana, id, report),
+  ]);
+  expect(await prisma.report.count({ where: { datasetId: id } })).toBe(1);
+
+  // A late failure cannot undo it.
+  await markFailed(ana, id, { code: "INTERNAL" });
+  expect((await getDataset(ana, id))?.status).toBe("ready");
+});
+
+test("a failed analysis can start again", async () => {
+  const { id } = await createDataset(ana, file);
+  await markUploaded(ana, id);
+  await markAnalyzing(ana, id);
+  const error = { code: "BAD_QUOTES", details: { row: 12 } };
+  await markFailed(ana, id, error);
+  expect(await getDataset(ana, id)).toMatchObject({
+    errorCode: "BAD_QUOTES",
+    errorDetails: { row: 12 },
+  });
+
+  await markAnalyzing(ana, id);
+  expect(await getDataset(ana, id)).toMatchObject({
+    status: "analyzing",
+    errorCode: null,
+    errorDetails: null,
+  });
+});
+
+test("a user with files cannot be deleted, which would lose track of them", async () => {
+  await createDataset(ana, file);
+  await expect(prisma.user.delete({ where: { id: ana } })).rejects.toThrow();
+});

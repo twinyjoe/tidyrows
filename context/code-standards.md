@@ -89,7 +89,7 @@ engine/src/
 - Errors always look like this:
 
 ```json
-{ "error": { "code": "ROW_LENGTH_MISMATCH", "message": "Row 214 has 9 values, expected 8.", "details": { "row": 214 } } }
+{ "error": { "code": "ROW_LENGTH_MISMATCH", "message": "Row 214 has 9 values, expected 8.", "details": { "row": 214, "found": 9, "expected": 8 } } }
 ```
 
 The UI chooses its wording from `code`. `message` is for developers.

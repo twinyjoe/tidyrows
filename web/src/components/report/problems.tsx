@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { columnId } from "@/components/report/column-details";
+import { columnId, columnName } from "@/components/report/column-details";
 import { formatCount, plural } from "@/lib/format";
 import type { Report } from "@/server/engine/report";
 
@@ -16,6 +16,16 @@ type Problem = {
 export function Problems({ report }: { report: Report }) {
   const { missing, duplicates, outliers, format } = report.problems;
   const { columns } = report;
+
+  const formatKinds = (
+    [
+      ["extra spaces", format.spaces],
+      ["wrong type", format.wrongType],
+      ["dates in another format", format.mixedDates],
+      ["numbers in another format", format.mixedNumbers],
+      ["footnote marks", format.footnotes],
+    ] satisfies [name: string, count: number][]
+  ).filter(([, count]) => count > 0);
 
   const problems: Problem[] = [
     {
@@ -84,11 +94,13 @@ export function Problems({ report }: { report: Report }) {
       details: (
         <>
           <p>
-            Extra spaces ({formatCount(format.spaces)}), wrong type (
-            {formatCount(format.wrongType)}), dates in another format (
-            {formatCount(format.mixedDates)}).
-            {format.spaces + format.wrongType + format.mixedDates >
-              format.cellCount && " Some cells have two of these."}
+            Found{" "}
+            {formatKinds
+              .map(([name, count]) => `${name} (${formatCount(count)})`)
+              .join(", ")}
+            .
+            {formatKinds.reduce((sum, [, count]) => sum + count, 0) >
+              format.cellCount && " Some cells have more than one of these."}
           </p>
           <ColumnLinks
             columns={columns}
@@ -136,7 +148,11 @@ export function Problems({ report }: { report: Report }) {
       {outliers.skippedColumns.length > 0 && (
         <p className="text-muted-foreground mt-4 text-sm">
           Not checked for unusual values, because at least half of the numbers
-          are the same: {outliers.skippedColumns.join(", ")}.
+          are the same:{" "}
+          {outliers.skippedColumns
+            .map((name) => name.trim() || "a column without a name")
+            .join(", ")}
+          .
         </p>
       )}
     </section>
@@ -152,7 +168,7 @@ function ColumnLinks({
 }) {
   const affected = columns
     .map((column, index) => ({
-      name: column.name,
+      name: columnName(column.name, index),
       index,
       count: count(column),
     }))

@@ -18,7 +18,8 @@
   --muted-foreground: oklch(0.45 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  /* Darker than the border, so people can see where to type. */
+  --input: oklch(0.6 0 0);
   --ring: oklch(0.556 0 0);
 
   /* One colour per kind of problem. Never use these for text. */
@@ -42,7 +43,7 @@
     --muted-foreground: oklch(0.75 0 0);
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
+    --input: oklch(1 0 0 / 40%);
     --ring: oklch(0.556 0 0);
 
     --issue-missing: #338ced;

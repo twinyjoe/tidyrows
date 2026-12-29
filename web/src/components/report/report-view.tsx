@@ -26,6 +26,13 @@ export function ReportView({
           {plural(report.columnCount, "column")}
           {note && `. ${note}`}
         </p>
+        {report.encoding === "windows-1252" && (
+          <p className="text-muted-foreground mt-1 max-w-prose text-sm">
+            This file uses an older kind of text, read as Windows-1252. If
+            letters such as é look wrong below, save the file as CSV with UTF-8
+            and upload it again.
+          </p>
+        )}
       </header>
       <Score score={report.score} />
       <Problems report={report} />

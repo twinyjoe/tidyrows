@@ -1,7 +1,6 @@
 import Link from "next/link";
 
-import { buttonVariants } from "@/components/ui/button";
-
+import { ButtonLink } from "@/components/button-link";
 export default function HomePage() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-4 px-6 py-16">
@@ -11,15 +10,24 @@ export default function HomePage() {
         clean copy.
       </p>
       <p className="text-muted-foreground">
-        This app is still being built. You can already see the report for a
-        sample file. Uploading your own comes next.
+        This app is still being built. You can already get a report for a file.
+        Fixing and downloading it come later.
       </p>
-      <Link
-        href="/demo"
-        className={buttonVariants({ size: "lg", className: "self-start" })}
-      >
-        Try the sample
-      </Link>
+      <div className="flex flex-wrap gap-3">
+        <ButtonLink href="/demo">Try the sample</ButtonLink>
+        <ButtonLink href="/signup" variant="outline">
+          Sign up
+        </ButtonLink>
+      </div>
+      <p className="text-muted-foreground text-sm">
+        Already have an account?{" "}
+        <Link
+          href="/login"
+          className="text-foreground underline underline-offset-4"
+        >
+          Log in
+        </Link>
+      </p>
     </main>
   );
 }

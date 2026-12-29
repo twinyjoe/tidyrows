@@ -22,16 +22,34 @@ const ed25519PrivateKey = z.string("is missing").transform((value, context) => {
   return z.NEVER;
 });
 
-const envSchema = z.object({
-  DATABASE_URL: z.url({
-    protocol: /^postgres(ql)?$/,
-    error: "must be a postgresql:// address",
-  }),
-  BETTER_AUTH_SECRET: z.string("is missing").min(32, "is too short"),
-  BETTER_AUTH_URL: webAddress,
-  ENGINE_URL: webAddress,
-  ENGINE_TOKEN_PRIVATE_KEY: ed25519PrivateKey,
-});
+const envSchema = z
+  .object({
+    DATABASE_URL: z.url({
+      protocol: /^postgres(ql)?$/,
+      error: "must be a postgresql:// address",
+    }),
+    BETTER_AUTH_SECRET: z.string("is missing").min(32, "is too short"),
+    BETTER_AUTH_URL: webAddress,
+    ENGINE_URL: webAddress,
+    ENGINE_TOKEN_PRIVATE_KEY: ed25519PrivateKey,
+    // Missing or empty: that provider's button does not show.
+    GOOGLE_CLIENT_ID: z.string().optional(),
+    GOOGLE_CLIENT_SECRET: z.string().optional(),
+    GITHUB_CLIENT_ID: z.string().optional(),
+    GITHUB_CLIENT_SECRET: z.string().optional(),
+  })
+  .superRefine((settings, context) => {
+    for (const provider of ["GOOGLE", "GITHUB"] as const) {
+      const id = `${provider}_CLIENT_ID` as const;
+      const secret = `${provider}_CLIENT_SECRET` as const;
+      if (Boolean(settings[id]) === Boolean(settings[secret])) continue;
+      context.addIssue({
+        code: "custom",
+        path: [settings[id] ? secret : id],
+        message: "is missing",
+      });
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

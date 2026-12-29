@@ -1,0 +1,67 @@
+import {
+  getDataset,
+  getReport,
+  markAnalyzing,
+  markFailed,
+  saveReport,
+} from "@/server/data/datasets";
+import {
+  getEngineAnalysis,
+  startEngineAnalysis,
+} from "@/server/engine/analysis";
+
+/** Asks the engine to check a file, for the first time or after a failure. */
+export async function startAnalysis(userId: string, datasetId: string) {
+  const dataset = await getDataset(userId, datasetId);
+  if (dataset?.status !== "uploaded" && dataset?.status !== "failed") return;
+
+  // In this order, "analyzing" always means that the engine knows the job.
+  await startEngineAnalysis(datasetId);
+  await markAnalyzing(userId, datasetId);
+}
+
+/**
+ * Loads a file's record and report. If the analysis was still running, it first
+ * asks the engine how it went and saves the result. Gives null for a record
+ * that is missing or belongs to someone else.
+ */
+export async function loadReport(userId: string, datasetId: string) {
+  let dataset = await getDataset(userId, datasetId);
+  if (!dataset) return null;
+
+  let engineAnswers = true;
+  if (dataset.status === "analyzing") {
+    engineAnswers = await saveResult(userId, datasetId);
+    dataset = (await getDataset(userId, datasetId)) ?? dataset;
+  }
+  return {
+    dataset,
+    engineAnswers,
+    report:
+      dataset.status === "ready" ? await getReport(userId, datasetId) : null,
+  };
+}
+
+/** Gives false if the engine did not answer. The job may still be running. */
+async function saveResult(userId: string, datasetId: string) {
+  const analysis = await getEngineAnalysis(datasetId).catch(
+    (error: unknown) => {
+      console.error("The engine did not say how an analysis went:", error);
+      return null;
+    },
+  );
+
+  switch (analysis?.status) {
+    case "done":
+      await saveReport(userId, datasetId, analysis.report);
+      break;
+    case "failed":
+      await markFailed(userId, datasetId, analysis.error);
+      break;
+    case "none":
+      // The engine restarted while it was working on this file.
+      await markFailed(userId, datasetId, { code: "INTERRUPTED" });
+      break;
+  }
+  return analysis !== null;
+}

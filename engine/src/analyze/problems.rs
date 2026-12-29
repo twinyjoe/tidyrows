@@ -55,7 +55,7 @@ pub struct Outliers {
     pub skipped_columns: Vec<String>,
 }
 
-/// One cell can have two of these problems, so they can add up to more than
+/// One cell can have several of these problems, so they can add up to more than
 /// `cell_count`.
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -64,6 +64,22 @@ pub struct Format {
     pub spaces: usize,
     pub wrong_type: usize,
     pub mixed_dates: usize,
+    pub mixed_numbers: usize,
+    pub footnotes: usize,
+}
+
+impl Format {
+    pub fn add(&mut self, kind: ProblemKind) {
+        match kind {
+            ProblemKind::Spaces => self.spaces += 1,
+            ProblemKind::WrongType => self.wrong_type += 1,
+            ProblemKind::MixedDates => self.mixed_dates += 1,
+            ProblemKind::MixedNumbers => self.mixed_numbers += 1,
+            ProblemKind::Footnote => self.footnotes += 1,
+            // These have their own counts.
+            ProblemKind::Missing | ProblemKind::Outlier => {}
+        }
+    }
 }
 
 #[derive(Default, Serialize)]
@@ -131,6 +147,8 @@ pub enum ProblemKind {
     Spaces,
     WrongType,
     MixedDates,
+    MixedNumbers,
+    Footnote,
 }
 
 #[derive(Clone, Serialize)]
@@ -142,7 +160,7 @@ pub struct Example {
 
 /// The first few cells with each kind of problem.
 #[derive(Default)]
-pub struct Examples([Vec<Example>; 5]);
+pub struct Examples([Vec<Example>; 7]);
 
 impl Examples {
     pub fn add(&mut self, problem: ProblemKind, index: usize, value: &str) {
@@ -175,8 +193,13 @@ mod tests {
 
     fn duplicates(file: &str) -> Duplicates {
         let table = read_csv(file.as_bytes()).unwrap();
-        let columns: Vec<_> = table.columns().iter().map(|c| c.str().unwrap()).collect();
-        Duplicates::find(&columns, table.height())
+        let columns: Vec<_> = table
+            .cells
+            .columns()
+            .iter()
+            .map(|c| c.str().unwrap())
+            .collect();
+        Duplicates::find(&columns, table.cells.height())
     }
 
     #[test]

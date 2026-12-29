@@ -31,9 +31,11 @@ pub enum Scope {
 }
 
 #[derive(Deserialize)]
-struct Claims {
+pub struct Claims {
     scope: Scope,
     dataset_id: String,
+    /// Only in upload tokens: the size of the file that may be sent.
+    pub max_bytes: Option<u64>,
 }
 
 /// Checks tokens from the web app. It holds only the public key, so the engine
@@ -65,7 +67,12 @@ impl TokenChecker {
     }
 
     /// Accepts a token only for this action on this dataset.
-    pub fn check(&self, token: &str, scope: Scope, dataset_id: &str) -> Result<(), EngineError> {
+    pub fn check(
+        &self,
+        token: &str,
+        scope: Scope,
+        dataset_id: &str,
+    ) -> Result<Claims, EngineError> {
         let claims = decode::<Claims>(token, &self.key, &self.validation)
             .map_err(|_| EngineError::InvalidToken)?
             .claims;
@@ -75,7 +82,7 @@ impl TokenChecker {
         if claims.scope != scope || claims.dataset_id != dataset_id || changes_sample {
             return Err(EngineError::TokenNotAllowed);
         }
-        Ok(())
+        Ok(claims)
     }
 }
 
@@ -94,8 +101,15 @@ pub(crate) mod tests {
     /// The agreed claims with a fresh expiry time and the given changes.
     /// `null` removes a claim.
     pub fn claims(changes: Value) -> Value {
-        let mut claims: Value =
-            serde_json::from_str(include_str!("../../contracts/token.json")).unwrap();
+        change(include_str!("../../contracts/token.json"), changes)
+    }
+
+    pub fn upload_claims(changes: Value) -> Value {
+        change(include_str!("../../contracts/upload-token.json"), changes)
+    }
+
+    fn change(contract: &str, changes: Value) -> Value {
+        let mut claims: Value = serde_json::from_str(contract).unwrap();
         let fields = claims.as_object_mut().unwrap();
         fields.insert("exp".into(), (get_current_timestamp() + 60).into());
         for (name, value) in changes.as_object().unwrap() {
@@ -115,7 +129,7 @@ pub(crate) mod tests {
         encode(&Header::new(Algorithm::EdDSA), claims, &key).unwrap()
     }
 
-    fn check(token: &str, scope: Scope, dataset_id: &str) -> Result<(), EngineError> {
+    fn check(token: &str, scope: Scope, dataset_id: &str) -> Result<Claims, EngineError> {
         let checker = TokenChecker::new(PUBLIC_KEY).unwrap();
         checker.check(token, scope, dataset_id)
     }
