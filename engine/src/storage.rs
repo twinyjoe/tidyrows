@@ -1,4 +1,6 @@
 use std::{
+    collections::HashSet,
+    io::ErrorKind,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -7,12 +9,16 @@ use std::{
 };
 
 use bytes::Bytes;
-use futures_util::{Stream, StreamExt};
+use futures_util::{Stream, StreamExt, TryStreamExt};
 use object_store::{
     Error as StoreError, ObjectStore, ObjectStoreExt, WriteMultipart, local::LocalFileSystem,
     path::Path,
 };
-use tokio::time::timeout;
+use tokio::{
+    sync::{RwLock, RwLockReadGuard},
+    task::spawn_blocking,
+    time::timeout,
+};
 
 use crate::error::EngineError;
 
@@ -26,7 +32,12 @@ const WAITING_PARTS: usize = 2;
 /// the user's file name.
 pub struct Storage {
     store: Arc<dyn ObjectStore>,
+    /// The same store again when files are on this computer. See `delete`.
+    local: Option<Arc<LocalFileSystem>>,
     uploads: AtomicU64,
+    /// Datasets deleted since the engine started. Whatever is still working on
+    /// one of them must not write its files again. Ids are never reused.
+    deleted: RwLock<HashSet<String>>,
 }
 
 impl Storage {
@@ -36,13 +47,19 @@ impl Storage {
             .map_err(|error| format!("cannot create {}: {error}", folder.display()))?;
         let store = LocalFileSystem::new_with_prefix(folder)
             .map_err(|error| format!("cannot use {}: {error}", folder.display()))?;
-        Ok(Self::new(Arc::new(store)))
+        let store = Arc::new(store);
+        Ok(Self {
+            local: Some(Arc::clone(&store)),
+            ..Self::new(store)
+        })
     }
 
     fn new(store: Arc<dyn ObjectStore>) -> Self {
         Self {
             store,
+            local: None,
             uploads: AtomicU64::new(0),
+            deleted: RwLock::default(),
         }
     }
 
@@ -61,8 +78,11 @@ impl Storage {
 
     /// Reads the whole file into memory.
     pub async fn read_original(&self, dataset_id: &str) -> Result<Bytes, EngineError> {
-        let file = self.store.get(&key(dataset_id, "original.csv")).await?;
-        Ok(file.bytes().await?)
+        match self.store.get(&key(dataset_id, "original.csv")).await {
+            Ok(file) => Ok(file.bytes().await?),
+            Err(StoreError::NotFound { .. }) => Err(EngineError::FileNotFound),
+            Err(error) => Err(error.into()),
+        }
     }
 
     /// The stored result of an analysis, if it has ended.
@@ -76,6 +96,7 @@ impl Storage {
 
     pub async fn write_analysis(&self, dataset_id: &str, json: Vec<u8>) -> Result<(), EngineError> {
         let key = key(dataset_id, "analysis.json");
+        let _kept = self.unless_deleted(dataset_id).await?;
         self.store.put(&key, json.into()).await?;
         Ok(())
     }
@@ -89,6 +110,7 @@ impl Storage {
         max_bytes: u64,
     ) -> Result<(), EngineError> {
         let original = key(dataset_id, "original.csv");
+        let kept = self.unless_deleted(dataset_id).await?;
         if self.has_original(dataset_id).await? {
             return Err(EngineError::AlreadyUploaded);
         }
@@ -98,7 +120,17 @@ impl Storage {
         let incoming = key(dataset_id, &format!("incoming-{number}"));
 
         let mut upload = WriteMultipart::new(self.store.put_multipart(&incoming).await?);
-        if let Err(error) = receive(&mut upload, body, max_bytes).await {
+        // An upload can take long, and a deletion must not wait for it.
+        drop(kept);
+        let received = self.receive(dataset_id, &mut upload, body, max_bytes).await;
+
+        // Held until the end. A deletion waits for the final file, then takes it.
+        let Ok(_kept) = self.unless_deleted(dataset_id).await else {
+            // Fails if the deletion already took the half-written file.
+            let _ = upload.abort().await;
+            return Err(EngineError::FileNotFound);
+        };
+        if let Err(error) = received {
             upload.abort().await?;
             return Err(error);
         }
@@ -114,36 +146,97 @@ impl Storage {
         }
         Ok(())
     }
+
+    /// Deletes everything stored for a dataset, for good. It is safe to repeat,
+    /// also while the file is still being uploaded or analysed.
+    pub async fn delete(&self, dataset_id: &str) -> Result<(), EngineError> {
+        let folder = Path::from_iter(["datasets", dataset_id]);
+        // An empty id would mean the folder with everyone's files.
+        if folder.parts().count() != 2 {
+            return Err(EngineError::Internal);
+        }
+        // From here on nothing new is written for this dataset.
+        self.deleted.write().await.insert(dataset_id.to_owned());
+
+        match &self.local {
+            Some(local) => {
+                // The store does not list half-written files, which stay behind
+                // when the engine is killed. So the whole folder has to go.
+                let folder = local.path_to_filesystem(&folder)?;
+                let removed = spawn_blocking(move || std::fs::remove_dir_all(folder))
+                    .await
+                    .map_err(|_| EngineError::Internal)?;
+                match removed {
+                    Err(error) if error.kind() != ErrorKind::NotFound => {
+                        Err(EngineError::Storage(StoreError::Generic {
+                            store: "LocalFileSystem",
+                            source: error.into(),
+                        }))
+                    }
+                    _ => Ok(()),
+                }
+            }
+            None => {
+                let files = self.store.list(Some(&folder));
+                let keys = files.map_ok(|file| file.location).boxed();
+                let mut results = self.store.delete_stream(keys);
+                while let Some(result) = results.next().await {
+                    match result {
+                        Ok(_) | Err(StoreError::NotFound { .. }) => {}
+                        Err(error) => return Err(error.into()),
+                    }
+                }
+                Ok(())
+            }
+        }
+    }
+
+    /// Gives an error for a deleted dataset. Otherwise a deletion waits until
+    /// the result is dropped, so hold it while writing.
+    async fn unless_deleted(
+        &self,
+        dataset_id: &str,
+    ) -> Result<RwLockReadGuard<'_, HashSet<String>>, EngineError> {
+        let deleted = self.deleted.read().await;
+        if deleted.contains(dataset_id) {
+            return Err(EngineError::FileNotFound);
+        }
+        Ok(deleted)
+    }
+
+    async fn receive<E>(
+        &self,
+        dataset_id: &str,
+        upload: &mut WriteMultipart,
+        mut body: impl Stream<Item = Result<Bytes, E>> + Unpin,
+        max_bytes: u64,
+    ) -> Result<(), EngineError> {
+        let mut received = 0;
+        while let Some(piece) = timeout(STALLED_AFTER, body.next())
+            .await
+            .map_err(|_| EngineError::UploadInterrupted)?
+        {
+            let piece = piece.map_err(|_| EngineError::UploadInterrupted)?;
+            received += piece.len() as u64;
+            if received > max_bytes {
+                return Err(EngineError::FileTooLarge);
+            }
+            // Stops at once instead of receiving the rest for nothing.
+            drop(self.unless_deleted(dataset_id).await?);
+            upload.wait_for_capacity(WAITING_PARTS).await?;
+            upload.put(piece);
+        }
+
+        if received == 0 {
+            return Err(EngineError::EmptyFile);
+        }
+        Ok(())
+    }
 }
 
 /// Ids with characters such as `/` are escaped, so a key cannot leave its folder.
 fn key(dataset_id: &str, file: &str) -> Path {
     Path::from_iter(["datasets", dataset_id, file])
-}
-
-async fn receive<E>(
-    upload: &mut WriteMultipart,
-    mut body: impl Stream<Item = Result<Bytes, E>> + Unpin,
-    max_bytes: u64,
-) -> Result<(), EngineError> {
-    let mut received = 0;
-    while let Some(piece) = timeout(STALLED_AFTER, body.next())
-        .await
-        .map_err(|_| EngineError::UploadInterrupted)?
-    {
-        let piece = piece.map_err(|_| EngineError::UploadInterrupted)?;
-        received += piece.len() as u64;
-        if received > max_bytes {
-            return Err(EngineError::FileTooLarge);
-        }
-        upload.wait_for_capacity(WAITING_PARTS).await?;
-        upload.put(piece);
-    }
-
-    if received == 0 {
-        return Err(EngineError::EmptyFile);
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -270,5 +363,89 @@ mod tests {
             // One folder for the id, directly below `datasets`.
             assert_eq!(file.parent().unwrap().parent().unwrap(), datasets);
         }
+    }
+
+    #[tokio::test]
+    async fn deletes_everything_of_one_dataset() {
+        let (folder, storage) = storage();
+        for id in ["id", "other"] {
+            storage.store_original(id, pieces(&["x"]), 5).await.unwrap();
+            storage.write_analysis(id, b"{}".to_vec()).await.unwrap();
+        }
+        // What an engine that is killed during an upload leaves behind.
+        let datasets = folder.path().join("datasets");
+        fs::write(datasets.join("id/incoming-0#1"), "half").unwrap();
+
+        storage.delete("id").await.unwrap();
+        assert!(!datasets.join("id").exists());
+        assert_eq!(files(&datasets.join("other")).len(), 2);
+
+        // Nothing is left, and asking again is fine.
+        storage.delete("id").await.unwrap();
+        storage.delete("never-uploaded").await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn deletes_from_a_store_without_folders() {
+        let storage = Storage::in_memory();
+        for id in ["id", "id-2"] {
+            storage.store_original(id, pieces(&["x"]), 5).await.unwrap();
+        }
+        storage.delete("id").await.unwrap();
+        storage.delete("id").await.unwrap();
+        assert!(!storage.has_original("id").await.unwrap());
+        assert!(storage.has_original("id-2").await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_deleted_dataset_stays_deleted() {
+        let (folder, storage) = storage();
+        storage.delete("id").await.unwrap();
+
+        let upload = storage.store_original("id", pieces(&["x"]), 5).await;
+        assert!(matches!(upload, Err(EngineError::FileNotFound)));
+        let analysis = storage.write_analysis("id", b"{}".to_vec()).await;
+        assert!(matches!(analysis, Err(EngineError::FileNotFound)));
+        assert_eq!(files(folder.path()), Vec::<PathBuf>::new());
+    }
+
+    #[tokio::test]
+    async fn deleting_stops_an_upload_that_is_still_arriving() {
+        // Deleted before another piece arrives, and deleted before the end.
+        for later in [vec!["more"], vec![]] {
+            let (folder, storage) = storage();
+            let barrier = &tokio::sync::Barrier::new(2);
+            let rest = stream::once(async move {
+                barrier.wait().await; // The first piece has arrived.
+                barrier.wait().await; // The dataset is deleted.
+                stream::iter(later.into_iter().map(|t| Ok::<_, Infallible>(t.into())))
+            })
+            .flatten();
+            let body = pieces(&["first"]).chain(rest);
+
+            let (upload, ()) =
+                tokio::join!(storage.store_original("id", Box::pin(body), 100), async {
+                    barrier.wait().await;
+                    assert_eq!(files(folder.path()).len(), 1);
+                    storage.delete("id").await.unwrap();
+                    barrier.wait().await;
+                });
+            assert!(matches!(upload, Err(EngineError::FileNotFound)));
+            assert_eq!(files(folder.path()), Vec::<PathBuf>::new());
+        }
+    }
+
+    #[tokio::test]
+    async fn deleting_a_strange_id_touches_nothing_else() {
+        let (folder, storage) = storage();
+        storage
+            .store_original("id", pieces(&["x"]), 5)
+            .await
+            .unwrap();
+        assert!(storage.delete("").await.is_err());
+        for id in ["..", ".", "../datasets", "/", "id/original.csv", "*"] {
+            let _ = storage.delete(id).await;
+        }
+        assert_eq!(files(folder.path()).len(), 1);
     }
 }

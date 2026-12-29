@@ -39,7 +39,7 @@ pub enum EngineError {
     FileTooLarge,
     #[error("this dataset already has a file")]
     AlreadyUploaded,
-    #[error("this dataset has no file yet")]
+    #[error("this dataset has no file, or it was deleted")]
     FileNotFound,
     #[error("the upload stopped before the end")]
     UploadInterrupted,

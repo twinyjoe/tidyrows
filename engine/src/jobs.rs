@@ -58,9 +58,11 @@ impl Jobs {
         }
 
         tokio::spawn(async move {
-            if let Err(error) = running.jobs.run(&running.dataset_id).await {
+            match running.jobs.run(&running.dataset_id).await {
+                // Deleted in the meantime, so nobody needs the result.
+                Ok(()) | Err(EngineError::FileNotFound) => {}
                 // Nothing was stored, so the web app sees the job as lost.
-                tracing::error!("a result could not be stored: {error}");
+                Err(error) => tracing::error!("a result could not be stored: {error}"),
             }
         });
         Ok(())
@@ -222,6 +224,19 @@ mod tests {
 
         jobs.start("id").await.unwrap();
         assert_eq!(finished(&jobs).await, contract()["failed"]);
+    }
+
+    #[tokio::test]
+    async fn deleting_a_file_during_its_analysis_leaves_no_result() {
+        let jobs = jobs_with(SMALL_FILE).await;
+        let busy = jobs.slots.acquire_many(2).await.unwrap();
+        jobs.start("id").await.unwrap();
+        jobs.storage.delete("id").await.unwrap();
+        drop(busy);
+
+        assert_eq!(finished(&jobs).await, contract()["none"]);
+        let again = jobs.start("id").await;
+        assert!(matches!(again, Err(EngineError::FileNotFound)));
     }
 
     #[tokio::test]

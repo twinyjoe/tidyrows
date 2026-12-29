@@ -90,6 +90,9 @@ datasets/{datasetId}/runs/{runId}.json   job state and result
 ```
 
 - An upload goes to `datasets/{datasetId}/incoming-{number}` first. The engine moves it to `original.csv` only when it is complete and no original exists, and deletes it otherwise.
+- Deleting a dataset removes its whole folder. The store does not list the half-written files that stay when the engine is killed, so listing and deleting them one by one would miss some.
+- The engine remembers in memory which datasets it deleted. An upload that is still arriving stops, a running analysis stores nothing, and an unused upload token no longer works. A restart also ends uploads and analyses, but an unused upload token then works again until its 5 minutes are over.
+- With R2, half-written uploads need a rule in the bucket that removes them (milestone 5).
 - Keys use generated ids. The user's file name is stored in the database for display and never used in a path.
 - With R2, the engine copies a file to temporary local disk before Polars reads it, and removes the copy afterwards.
 - Container disks are usually wiped on redeploy. The public deployment needs R2, or a mounted volume.

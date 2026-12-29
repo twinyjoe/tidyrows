@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is in progress on the `history` branch.
 **Last updated:** 29 December 2026
-**Now:** milestone 3, step 2.
-**Next:** milestone 3, step 3.
+**Now:** milestone 3, step 3.
+**Next:** milestone 3, step 4.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -54,7 +54,7 @@ Done when a user can upload their own file and nobody else can reach it.
 ### 3. History (about half a week)
 
 - [x] 1. List your own reports at `/reports` and reopen them. Let the browser tests run on other ports.
-- [ ] 2. Engine deletes everything stored for one file, with a short-lived `delete` token
+- [x] 2. Engine deletes everything stored for one file, with a short-lived `delete` token
 - [ ] 3. Delete a report, its record and its stored files, after a confirmation
 - [ ] 4. Clean up what cancelled, failed and interrupted uploads leave behind. Cancelled and failed ones go at once, the rest after 24 hours, when their owner opens the list.
 - [ ] 5. Engine adds grouped chart data to the report. Reports saved earlier still open, with a note instead of charts.

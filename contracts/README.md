@@ -21,6 +21,8 @@ A browser uploads with `PUT /datasets/{id}/original`. The file is the whole body
 
 The web app starts an analysis with `POST /datasets/{id}/analysis`, which answers `202` without a body, and follows it with `GET` on the same address.
 
+The web app deletes everything stored for a dataset with `DELETE /datasets/{id}`, which answers `204` without a body, also when nothing was there. After that, an upload or analysis for this dataset gets `404` with the code `FILE_NOT_FOUND`.
+
 In a report:
 
 - `currency` is the symbol most numbers in a column have, or `null` for plain numbers. Numbers with another symbol count as `mixedNumbers` and are left out of the statistics.
