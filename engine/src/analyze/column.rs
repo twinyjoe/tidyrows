@@ -7,8 +7,8 @@ use super::{
     problems::{Example, Examples, ProblemKind, Problems},
     statistics::{DateStatistics, NumberStatistics, Statistics, TextStatistics},
     types::{
-        CURRENCIES, ColumnType, DateFormat, DateOrder, ParsedDate, ParsedNumber, detect_type,
-        is_missing, missing_marker, parse_date, parse_number, without_footnotes,
+        CURRENCIES, ColumnType, DateFormat, DateOrder, ParsedDate, ParsedNumber, currencies_in,
+        detect_type, is_missing, missing_marker, parse_date, parse_number, without_footnotes,
     },
 };
 
@@ -48,8 +48,9 @@ pub fn analyze_column(name: &str, cells: &StringChunked, problems: &mut Problems
             currency = most_common_currency(&numbers);
             // Dollars and euros cannot be compared, so only the main format counts.
             let comparable = numbers.iter().filter(|number| number.currency == currency);
-            let numbers =
+            let mut numbers =
                 NumberStatistics::new(comparable.map(|number| number.value).collect(), currency);
+            numbers.currencies = currencies_in(filled());
             limits = numbers.outlier_limits;
             if limits.is_none() {
                 problems.outliers.skipped_columns.push(name.to_owned());
@@ -286,6 +287,7 @@ mod tests {
             (&statistics["max"], &statistics["currency"]),
             (&4.0.into(), &"$".into())
         );
+        assert_eq!(statistics["currencies"], serde_json::json!(["$", "€"]));
     }
 
     #[test]

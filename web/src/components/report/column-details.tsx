@@ -1,4 +1,4 @@
-import { CellValue } from "@/components/report/cell-value";
+import { CellValue, ExtraSpacesNote } from "@/components/report/cell-value";
 import { ColumnChart } from "@/components/report/column-chart";
 import {
   Table,
@@ -182,27 +182,32 @@ function Examples({ examples }: { examples: Column["examples"] }) {
   }
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead className="text-right">Row</TableHead>
-          <TableHead>Problem</TableHead>
-          <TableHead>Value</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {examples.map(({ problem, row, value }) => (
-          <TableRow key={`${problem}-${row}`}>
-            <TableCell className="text-right tabular-nums">
-              {formatCount(row)}
-            </TableCell>
-            <TableCell>{problemNames[problem]}</TableCell>
-            <TableCell className="whitespace-normal">
-              <CellValue value={value} />
-            </TableCell>
+    <>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="text-right">Row</TableHead>
+            <TableHead>Problem</TableHead>
+            <TableHead>Value</TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {examples.map(({ problem, row, value }) => (
+            <TableRow key={`${problem}-${row}`}>
+              <TableCell className="text-right tabular-nums">
+                {formatCount(row)}
+              </TableCell>
+              <TableCell>{problemNames[problem]}</TableCell>
+              <TableCell className="whitespace-normal">
+                <CellValue value={value} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <p className="text-muted-foreground mt-2 text-sm empty:hidden">
+        <ExtraSpacesNote values={examples.map(({ value }) => value)} />
+      </p>
+    </>
   );
 }

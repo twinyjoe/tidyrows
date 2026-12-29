@@ -19,9 +19,9 @@ pub enum DateFormat {
     Iso,
     /// 01/09/2026, day-first or month-first
     Slashes,
-    /// Sep 1, 2026
+    /// Sep 1, 2026 or September 1, 2026
     MonthDayYear,
-    /// 1 Sep 2026
+    /// 1 Sep 2026 or 1 September 2026
     DayMonthYear,
 }
 
@@ -115,6 +115,12 @@ fn parse_plain(value: &str) -> Option<f64> {
 /// a negative amount. Three digits after a dot, as in `€1.200`, can be read two
 /// ways, so that is not a number.
 fn parse_money(value: &str) -> Option<(f64, char)> {
+    let (amount, currency) = split_money(value)?;
+    Some((amount.parse().ok()?, currency))
+}
+
+/// Gives the amount as a plain number, still with the decimals as written.
+fn split_money(value: &str) -> Option<(String, char)> {
     let in_brackets = value.strip_prefix('(').and_then(|v| v.strip_suffix(')'));
     let value = in_brackets.unwrap_or(value);
     let (value, minus_before) = strip_minus(value);
@@ -147,8 +153,30 @@ fn parse_money(value: &str) -> Option<(f64, char)> {
         return None;
     }
 
-    let amount: f64 = value.replace(',', "").parse().ok()?;
-    Some((if minus_count == 1 { -amount } else { amount }, currency))
+    let mut amount = value.replace(',', "");
+    if minus_count == 1 {
+        amount.insert(0, '-');
+    }
+    Some((amount, currency))
+}
+
+/// Writes `$1,200.50` as `1200.50` and `($5)` as `-5`. Gives nothing for a value
+/// that is not clearly money.
+pub fn money_as_plain(value: &str) -> Option<String> {
+    split_money(value).map(|(amount, _)| amount)
+}
+
+/// Every currency in a column, in the order of the list above.
+pub fn currencies_in<'a>(values: impl IntoIterator<Item = &'a str>) -> Vec<char> {
+    let mut found = [false; CURRENCIES.len()];
+    for value in values {
+        let currency = parse_number(value).and_then(|number| number.currency);
+        if let Some(index) = CURRENCIES.iter().position(|c| Some(*c) == currency) {
+            found[index] = true;
+        }
+    }
+    let found = CURRENCIES.into_iter().zip(found);
+    found.filter(|(_, found)| *found).map(|(c, _)| c).collect()
 }
 
 fn strip_minus(value: &str) -> (&str, bool) {
@@ -196,13 +224,22 @@ pub fn parse_date(value: &str) -> Option<ParsedDate> {
         .map(|date| certain(DateFormat::Iso, date))
         .or_else(|| parse_slashes(value))
         .or_else(|| {
-            let date = NaiveDate::parse_from_str(value, "%b %d, %Y").ok()?;
+            let date = parse_with_month_name(value, "%B %d, %Y")?;
             Some(certain(DateFormat::MonthDayYear, date))
         })
         .or_else(|| {
-            let date = NaiveDate::parse_from_str(value, "%d %b %Y").ok()?;
+            let date = parse_with_month_name(value, "%d %B %Y")?;
             Some(certain(DateFormat::DayMonthYear, date))
         })
+}
+
+/// Needs a year with four digits, because `Sep 1, 26` would be the year 26.
+fn parse_with_month_name(value: &str, format: &str) -> Option<NaiveDate> {
+    let year = value.rsplit([' ', ',']).next()?;
+    if year.len() != 4 || !is_digits(year) {
+        return None;
+    }
+    NaiveDate::parse_from_str(value, format).ok()
 }
 
 fn parse_iso(value: &str) -> Option<NaiveDate> {
@@ -214,19 +251,7 @@ fn parse_iso(value: &str) -> Option<NaiveDate> {
 }
 
 fn parse_slashes(value: &str) -> Option<ParsedDate> {
-    let [first, second, year] = split_digits(value, '/')?;
-    if first.len() > 2 || second.len() > 2 || year.len() != 4 {
-        return None;
-    }
-    let (first, second, year) = (
-        first.parse().ok()?,
-        second.parse().ok()?,
-        year.parse().ok()?,
-    );
-
-    let day_first = NaiveDate::from_ymd_opt(year, second, first);
-    let month_first = NaiveDate::from_ymd_opt(year, first, second);
-    let (date, order) = match (day_first, month_first) {
+    let (date, order) = match slash_readings(value)? {
         (None, None) => return None,
         (Some(date), None) => (Some(date), Some(DateOrder::DayFirst)),
         (None, Some(date)) => (Some(date), Some(DateOrder::MonthFirst)),
@@ -238,6 +263,33 @@ fn parse_slashes(value: &str) -> Option<ParsedDate> {
         date,
         order,
     })
+}
+
+/// Reads a slash date in the order that the user chose for it.
+pub fn slash_date_in_order(value: &str, order: DateOrder) -> Option<NaiveDate> {
+    let (day_first, month_first) = slash_readings(value)?;
+    match order {
+        DateOrder::DayFirst => day_first,
+        DateOrder::MonthFirst => month_first,
+    }
+}
+
+/// The day that a slash date means with the day first, and with the month first.
+fn slash_readings(value: &str) -> Option<(Option<NaiveDate>, Option<NaiveDate>)> {
+    let [first, second, year] = split_digits(value, '/')?;
+    if first.len() > 2 || second.len() > 2 || year.len() != 4 {
+        return None;
+    }
+    let (first, second, year) = (
+        first.parse().ok()?,
+        second.parse().ok()?,
+        year.parse().ok()?,
+    );
+
+    Some((
+        NaiveDate::from_ymd_opt(year, second, first),
+        NaiveDate::from_ymd_opt(year, first, second),
+    ))
 }
 
 fn split_digits(value: &str, separator: char) -> Option<[&str; 3]> {
@@ -383,6 +435,8 @@ mod tests {
             ("2026-09-01", DateFormat::Iso),
             ("Sep 1, 2026", DateFormat::MonthDayYear),
             ("1 Sep 2026", DateFormat::DayMonthYear),
+            ("September 1, 2026", DateFormat::MonthDayYear),
+            ("1 september 2026", DateFormat::DayMonthYear),
         ] {
             let parsed = parse_date(value).unwrap();
             assert_eq!((parsed.format, parsed.date), (format, day(2026, 9, 1)));
@@ -416,6 +470,11 @@ mod tests {
             "Feb 30, 2026",
             "2026-9-1",
             "hello",
+            "Sep 1, 26",
+            "Septembre 1, 2026",
+            "September 31, 2026",
+            "1 Sep 226",
+            "25/09/26",
         ] {
             assert_eq!(parse_date(value), None, "{value:?}");
         }

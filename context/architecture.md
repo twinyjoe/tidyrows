@@ -133,7 +133,7 @@ Use the Polars lazy API with its streaming engine. Polars quietly falls back to 
 ## Order of cleaning steps
 
 1. Mark missing values
-2. Fix spaces, names and dates
+2. Fix spaces, then per column: footnote marks, dates, money and names
 3. Remove duplicate rows
 4. Handle outliers
 5. Fill or drop missing values

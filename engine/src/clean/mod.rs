@@ -1,10 +1,19 @@
+mod cell;
+mod dates;
 mod duplicates;
+mod footnotes;
+mod money;
+mod names;
 mod spaces;
 
-use std::io::{self, Write};
+use std::{
+    collections::BTreeMap,
+    io::{self, Write},
+};
 
 use polars::prelude::*;
 
+pub use self::dates::UnclearDates;
 use crate::{
     csv::{Table, write_csv},
     error::EngineError,
@@ -16,6 +25,22 @@ pub struct Options {
     pub spaces: bool,
     /// Remove rows that are the same as an earlier one.
     pub duplicates: bool,
+    /// The other fixes, by the position of the column. Names can repeat.
+    pub columns: BTreeMap<usize, ColumnFixes>,
+}
+
+/// The fixes for one column. The default is none.
+#[derive(Default)]
+pub struct ColumnFixes {
+    /// Write dates as `YYYY-MM-DD`. Says what to do with the ones that have two
+    /// readings, so dates cannot be fixed without that choice.
+    pub dates: Option<UnclearDates>,
+    /// Write people's names in title case.
+    pub names: bool,
+    /// Remove marks such as `[2]` at the end.
+    pub footnotes: bool,
+    /// Write money as plain numbers.
+    pub money: bool,
 }
 
 impl Default for Options {
@@ -23,6 +48,7 @@ impl Default for Options {
         Self {
             spaces: true,
             duplicates: true,
+            columns: BTreeMap::new(),
         }
     }
 }
@@ -32,8 +58,18 @@ impl Default for Options {
 pub struct Changes {
     /// Cells in the clean file that differ from the original.
     pub changed_cells: usize,
-    /// Cells with extra spaces, also in rows that were removed afterwards.
+    // The counts of each fix include rows that were removed afterwards.
     pub spaces: usize,
+    pub footnotes: usize,
+    pub dates: usize,
+    /// Dates with two readings that the user wanted to leave.
+    pub unclear_dates_kept: usize,
+    /// Filled cells in a date column that are not a date.
+    pub not_dates: usize,
+    pub money: usize,
+    /// Filled cells in a money column that are not a number.
+    pub not_numbers: usize,
+    pub names: usize,
     /// Rows removed as duplicates.
     pub duplicates: usize,
 }
@@ -66,6 +102,9 @@ pub fn clean<'a>(table: &'a Table, options: &Options) -> Result<Cleaned<'a>, Eng
     if options.spaces {
         cleaned.changes.spaces = spaces::fix(&mut cleaned.columns);
     }
+    for (&position, fixes) in &options.columns {
+        cleaned.fix_column(position, fixes)?;
+    }
     if options.duplicates {
         let keep = duplicates::rows_to_keep(&cleaned.columns, cleaned.rows.len());
         cleaned.changes.duplicates = cleaned.keep_rows(&keep)?;
@@ -85,6 +124,35 @@ impl Cleaned<'_> {
             self.original.separator,
             self.original.needs_mark,
         )
+    }
+
+    fn fix_column(&mut self, position: usize, fixes: &ColumnFixes) -> Result<(), EngineError> {
+        let column = self.columns.get_mut(position);
+        let column = column.ok_or(EngineError::InvalidOptions)?;
+        let changes = &mut self.changes;
+
+        if fixes.footnotes {
+            changes.footnotes += footnotes::fix(column);
+        }
+        if let Some(unclear) = fixes.dates {
+            let result = dates::fix(column, unclear);
+            changes.dates += result.changed;
+            changes.unclear_dates_kept += result.unclear;
+            changes.not_dates += result.not_dates;
+        }
+        if fixes.money {
+            if money::has_several_currencies(column) {
+                let column = position + 1;
+                return Err(EngineError::MixedCurrencies { column });
+            }
+            let result = money::fix(column);
+            changes.money += result.changed;
+            changes.not_numbers += result.not_numbers;
+        }
+        if fixes.names {
+            changes.names += names::fix(column);
+        }
+        Ok(())
     }
 
     /// Removes the rows marked `false`, and says how many that were.
@@ -121,6 +189,7 @@ mod tests {
     const NOTHING: Options = Options {
         spaces: false,
         duplicates: false,
+        columns: BTreeMap::new(),
     };
 
     /// Cleans a file and gives the new one with what changed.
@@ -149,6 +218,7 @@ mod tests {
             changed_cells: 2,
             spaces: 2,
             duplicates: 1,
+            ..Changes::default()
         };
         assert_eq!(changes, expected);
     }
@@ -180,6 +250,7 @@ mod tests {
             changed_cells: 0,
             spaces: 1,
             duplicates: 1,
+            ..Changes::default()
         };
         assert_eq!(changes, expected);
     }
@@ -204,14 +275,103 @@ mod tests {
         let file = SAMPLE.to_vec();
         let table = read_csv(&file).unwrap();
         let before = table.cells.clone();
-        clean(&table, &Options::default()).unwrap();
+        clean(&table, &every_fix()).unwrap();
         assert!(table.cells.equals(&before));
         assert_eq!(file, SAMPLE);
     }
 
+    /// Suggestions plus each text fix, for the columns of the sample.
+    fn every_fix() -> Options {
+        let dates = ColumnFixes {
+            dates: Some(UnclearDates::DayFirst),
+            ..ColumnFixes::default()
+        };
+        let names = ColumnFixes {
+            names: true,
+            ..ColumnFixes::default()
+        };
+        let money = ColumnFixes {
+            footnotes: true,
+            money: true,
+            ..ColumnFixes::default()
+        };
+        Options {
+            columns: BTreeMap::from([(1, dates), (2, names), (6, money)]),
+            ..Options::default()
+        }
+    }
+
     #[test]
     fn a_file_with_only_a_header_stays_the_same() {
-        let (text, changes) = cleaned(b"a,b\n", &Options::default());
-        assert_eq!((text.as_str(), changes), ("a,b\n", Changes::default()));
+        let header = "a,b,c,d,e,f,g\n";
+        let (text, changes) = cleaned(header.as_bytes(), &every_fix());
+        assert_eq!((text.as_str(), changes), (header, Changes::default()));
+    }
+
+    #[test]
+    fn text_fixes_leave_only_what_cannot_be_fixed() {
+        let (text, changes) = cleaned(SAMPLE, &every_fix());
+        // The sample has a 31 September, which no choice can fix.
+        assert_eq!((changes.not_dates, changes.unclear_dates_kept), (1, 0));
+
+        let report = analyze(&read_csv(text.as_bytes()).unwrap()).unwrap();
+        let report = serde_json::to_value(report).unwrap();
+        for (column, count) in [(1, 1), (2, 0), (6, 0)] {
+            assert_eq!(report["columns"][column]["formatCount"], count, "{column}");
+        }
+        assert_eq!(report["columns"][1]["statistics"]["ambiguousCount"], 0);
+        assert!(text.contains("\n00101,2026-09-01,Sofia Park,"));
+
+        // Cleaning again changes nothing.
+        assert_eq!(cleaned(text.as_bytes(), &every_fix()).0, text);
+    }
+
+    #[test]
+    fn a_column_fix_touches_only_that_column() {
+        let fixes = ColumnFixes {
+            names: true,
+            footnotes: true,
+            ..ColumnFixes::default()
+        };
+        let options = Options {
+            columns: BTreeMap::from([(1, fixes)]),
+            ..NOTHING
+        };
+        let (text, _) = cleaned(b"a,a\nANN[1],ANN[1]\n", &options);
+        assert_eq!(text, "a,a\nANN[1],Ann\n");
+    }
+
+    #[test]
+    fn finds_duplicates_after_fixing_columns() {
+        let file = b"day\n2026-09-25\n25/09/2026\n";
+        let fixes = ColumnFixes {
+            dates: Some(UnclearDates::Keep),
+            ..ColumnFixes::default()
+        };
+        let options = Options {
+            columns: BTreeMap::from([(0, fixes)]),
+            ..Options::default()
+        };
+        assert_eq!(cleaned(file, &options).0, "day\n2026-09-25\n");
+    }
+
+    #[test]
+    fn refuses_options_that_do_not_fit_the_file() {
+        let table = read_csv(b"a,b\n1,$5\n2,5 \xe2\x82\xac\n").unwrap();
+        let with = |position| {
+            let fixes = ColumnFixes {
+                money: true,
+                ..ColumnFixes::default()
+            };
+            let options = Options {
+                columns: BTreeMap::from([(position, fixes)]),
+                ..NOTHING
+            };
+            clean(&table, &options).err()
+        };
+        assert!(with(0).is_none());
+        let mixed = with(1).unwrap();
+        assert_eq!(mixed.to_string(), "Column 2 has more than one currency.");
+        assert!(matches!(with(2), Some(EngineError::InvalidOptions)));
     }
 }

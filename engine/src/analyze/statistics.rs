@@ -22,6 +22,8 @@ pub enum Statistics {
 pub struct NumberStatistics {
     /// Empty for plain numbers.
     currency: Option<char>,
+    /// Every symbol in the column, also of numbers that are not in these statistics.
+    pub currencies: Vec<char>,
     min: f64,
     max: f64,
     mean: f64,
@@ -63,6 +65,7 @@ impl NumberStatistics {
 
         Self {
             currency,
+            currencies: Vec::new(),
             min: quantile(&numbers, 0.0),
             max: quantile(&numbers, 1.0),
             mean,

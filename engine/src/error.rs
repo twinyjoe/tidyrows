@@ -31,6 +31,10 @@ pub enum EngineError {
     },
     #[error("Row {row} has a quotation mark in the wrong place.")]
     BadQuotes { row: usize },
+    #[error("a chosen fix does not fit this file")]
+    InvalidOptions,
+    #[error("Column {column} has more than one currency.")]
+    MixedCurrencies { column: usize },
     #[error("the token is missing, wrong or expired")]
     InvalidToken,
     #[error("the token does not allow this action")]
@@ -61,6 +65,8 @@ impl EngineError {
             Self::TooManyColumns { .. } => (BAD_FILE, "TOO_MANY_COLUMNS"),
             Self::RowLengthMismatch { .. } => (BAD_FILE, "ROW_LENGTH_MISMATCH"),
             Self::BadQuotes { .. } => (BAD_FILE, "BAD_QUOTES"),
+            Self::InvalidOptions => (BAD_FILE, "INVALID_OPTIONS"),
+            Self::MixedCurrencies { .. } => (BAD_FILE, "MIXED_CURRENCIES"),
             Self::InvalidToken => (StatusCode::UNAUTHORIZED, "INVALID_TOKEN"),
             Self::TokenNotAllowed => (StatusCode::FORBIDDEN, "TOKEN_NOT_ALLOWED"),
             Self::FileTooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE"),
@@ -84,6 +90,7 @@ impl EngineError {
                 expected,
             } => Some(json!({ "row": row, "found": found, "expected": expected })),
             Self::BadQuotes { row } => Some(json!({ "row": row })),
+            Self::MixedCurrencies { column } => Some(json!({ "column": column })),
             _ => None,
         }
     }

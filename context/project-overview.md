@@ -51,6 +51,8 @@ A column is a number or a date when at least 80% of its filled cells fit. Otherw
 - `1,200` without a currency and `€1.200` can each be read two ways, so they are not numbers.
 - A column has one main number format: plain, or one currency. Only cells in that format count in its statistics and outliers.
 - A footnote mark at the end, such as `7[2]` or `12*`, does not change the type.
+- Month names can be short or full: `Sep 1, 2026`, `1 September 2026`. Both count as the same format, because `May` is both.
+- A date needs a year with four digits, because `Sep 1, 26` could be guessed wrongly.
 - A slash date such as `03/04/2026` counts as a date, but it can be read two ways. The report counts these and leaves them out of the earliest and latest date.
 
 ## How problems are defined (Proposed)
@@ -75,7 +77,7 @@ Score = the sum of weight × ratio, rounded to a whole number. If a part has not
 
 Example: 95% complete, 98% unique, 90% consistent and 99% free of outliers gives 38 + 24.5 + 22.5 + 9.9 = 94.9, shown as **95**.
 
-Store a `scoreVersion` with each report, so old scores still make sense if the formula or a definition changes. Version 2 (29 December 2026) reads money as numbers and reports footnote marks. Version 3 (29 December 2026) reports mixed day and month orders, and counts `ERROR` and `UNKNOWN` as missing.
+Store a `scoreVersion` with each report, so old scores still make sense if the formula or a definition changes. Version 2 (29 December 2026) reads money as numbers and reports footnote marks. Version 3 (29 December 2026) reports mixed day and month orders, counts `ERROR` and `UNKNOWN` as missing, and no longer reads dates with a two-digit year.
 
 ## Cleaning options
 
@@ -95,7 +97,8 @@ Spaces and duplicates apply to the whole file. All other fixes are chosen per co
 
 - Never guess an ambiguous date. The user chooses day first, month first or unchanged, once per column. Nothing is preselected, and there is no preview before the choice. Clear dates convert without a question.
 - When cleaning, the user can untick a missing-value marker, because a value such as `NA` can be real data.
-- Mixed-case names such as `McDonald` stay as they are.
+- Mixed-case names such as `McDonald` stay as they are. `MCDONALD` becomes `Mcdonald`, because the app cannot know better. Missing-value markers such as `NULL` are never treated as names.
+- Each fix changes only its own part of a cell. Fixing the date in `25/09/2026 [1]` keeps the footnote mark, unless that fix is on too.
 - Cells that cannot be converted keep their value and are counted in the preview.
 
 ## Success for a portfolio piece (Proposed)

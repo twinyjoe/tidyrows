@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { CellValue } from "@/components/report/cell-value";
+import { CellValue, ExtraSpacesNote } from "@/components/report/cell-value";
 import { LazyChart } from "@/components/report/lazy-chart";
 import {
   Table,
@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/table";
 import {
   histogramRows,
-  showExtraSpaces,
   timelineRows,
   timelineUnit,
   topValueRows,
@@ -139,14 +138,11 @@ function TextChart({ column }: { column: ColumnOf<"text"> }) {
   }
 
   const hasMore = column.distinctCount > topValues.length;
-  const hasDots = topValues.some(
-    ({ value }) => showExtraSpaces(value) !== value,
-  );
   return chart(
     <>
       {hasMore &&
         `The ${topValues.length} most common of ${formatCount(column.distinctCount)} different values. `}
-      {hasDots && "A dot (·) stands for an extra space."}
+      <ExtraSpacesNote values={topValues.map(({ value }) => value)} />
     </>,
     <LazyChart rows={topValueRows(column.statistics)} horizontal />,
   );

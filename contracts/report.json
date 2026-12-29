@@ -243,6 +243,7 @@
       "formatCount": 1,
       "statistics": {
         "currency": null,
+        "currencies": ["$"],
         "min": 10.0,
         "max": 900.0,
         "mean": 138.571429,
@@ -304,6 +305,7 @@
       "formatCount": 0,
       "statistics": {
         "currency": null,
+        "currencies": [],
         "min": 20.0,
         "max": 20.0,
         "mean": 20.0,

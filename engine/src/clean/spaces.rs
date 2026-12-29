@@ -2,19 +2,13 @@ use std::borrow::Cow;
 
 use polars::prelude::*;
 
+use super::cell::change_cells;
+
 /// Trims every cell and makes repeated spaces one. Gives the number of cells
-/// that changed. A column without extra spaces is not copied.
+/// that changed.
 pub fn fix(columns: &mut [StringChunked]) -> usize {
-    let mut total = 0;
-    for column in columns {
-        let changes = |value: &str| matches!(without_extra_spaces(value), Cow::Owned(_));
-        let count = column.iter().flatten().filter(|v| changes(v)).count();
-        if count > 0 {
-            *column = column.apply_values(without_extra_spaces);
-            total += count;
-        }
-    }
-    total
+    let columns = columns.iter_mut();
+    columns.map(|c| change_cells(c, without_extra_spaces)).sum()
 }
 
 /// Gives a new value only if there is something to fix. Line breaks and tabs

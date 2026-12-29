@@ -122,6 +122,22 @@ test("names only the kinds of format problem that were found", () => {
   expect(text).toContain("Another number format");
 });
 
+test("shows extra spaces in examples as dots, and says so", () => {
+  // Only this column, because the chart of another one can have dots too.
+  const taxRate = report.columns[3]!;
+  const withExample = (value: string) =>
+    render({
+      columns: [
+        { ...taxRate, examples: [{ problem: "spaces", row: 2, value }] },
+      ],
+    }).text;
+  const note = "A dot (·) stands for an extra space.";
+  expect(withExample(" john  doe ")).toContain("·john··doe·");
+  expect(withExample(" john  doe ")).toContain(note);
+  expect(withExample("john doe")).toContain("john doe");
+  expect(withExample("john doe")).not.toContain(note);
+});
+
 test("shows the currency of a column", () => {
   const columns = report.columns.map((column) =>
     column.type === "number"
@@ -146,6 +162,7 @@ test("a report saved by an older version still opens", () => {
       statistics: column.statistics && {
         ...column.statistics,
         currency: undefined,
+        currencies: undefined,
         histogram: undefined,
         timeline: undefined,
         dayFirstCount: undefined,
@@ -160,7 +177,10 @@ test("a report saved by an older version still opens", () => {
     dayFirstCount: null,
     monthFirstCount: null,
   });
-  expect(old.columns[2]?.statistics).toMatchObject({ histogram: null });
+  expect(old.columns[2]?.statistics).toMatchObject({
+    histogram: null,
+    currencies: null,
+  });
   const { text } = render(old);
   expect(text).toContain("85 out of 100");
   expect(text.match(/Upload the file again to see them/g)).toHaveLength(3);

@@ -55,6 +55,8 @@ const columnSchema = z.discriminatedUnion("type", [
     statistics: z.object({
       // Reports with score version 1 read money as text.
       currency: z.string().nullable().default(null),
+      // Reports before score version 3 did not list these.
+      currencies: z.array(z.string()).nullable().default(null),
       min: decimal,
       max: decimal,
       mean: decimal,

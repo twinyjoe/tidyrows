@@ -26,6 +26,7 @@ The web app deletes everything stored for a dataset with `DELETE /datasets/{id}`
 In a report:
 
 - `currency` is the symbol most numbers in a column have, or `null` for plain numbers. Numbers with another symbol count as `mixedNumbers` and are left out of the statistics.
+- `currencies` lists every symbol found in a column. With more than one, money cannot be written as plain numbers.
 - `encoding` is `utf-8`, `utf-16` or `windows-1252`. The last one is a guess.
 - Column names are as written in the file, so they can repeat or be blank.
 - Row numbers match a spreadsheet: the header is row 1, so the first data row is 2.
