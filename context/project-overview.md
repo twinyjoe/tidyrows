@@ -55,10 +55,10 @@ A column is a number or a date when at least 80% of its filled cells fit. Otherw
 
 ## How problems are defined (Proposed)
 
-- **Missing:** an empty cell, a cell with only spaces, or one of `NA`, `N/A`, `NULL`, `NaN`, `None` in any letter case. The report lists which markers it matched, because a value such as `NA` can be real data.
+- **Missing:** an empty cell, a cell with only spaces, or one of `NA`, `N/A`, `NULL`, `NaN`, `None`, `ERROR`, `UNKNOWN` in any letter case. The report lists which markers it matched, because a value such as `NA` or `ERROR` can be real data.
 - **Duplicate:** a row identical to an earlier row in every column. The first one is kept. The report uses the raw values. Cleaning removes duplicates after format fixes, so it can find more than the report did, and the preview says so.
 - **Outlier:** a numeric value below Q1 − 1.5 × IQR or above Q3 + 1.5 × IQR. Quartiles use linear interpolation, like Excel's `QUARTILE.INC`. If the IQR is 0 the check is skipped and the report says so. An outlier is a value to look at, not proof of an error.
-- **Format problem:** leading, trailing or repeated spaces, a value that does not match its column's detected type, a date or number in a different format from most of its column, or a footnote mark at the end: `[2]`, `[b]`, `†`, `‡` or `*`. A cell that is only a mark, such as `[2]`, is not a problem. A cell with several of these counts once.
+- **Format problem:** leading, trailing or repeated spaces, a value that does not match its column's detected type, a date or number in a different format from most of its column, a slash date in the less common order when a column has both `25/09/2026` and `09/25/2026` (a tie reports the month-first ones), or a footnote mark at the end: `[2]`, `[b]`, `†`, `‡` or `*`. A cell that is only a mark, such as `[2]`, is not a problem. A cell with several of these counts once.
 
 ### Quality score
 
@@ -75,21 +75,26 @@ Score = the sum of weight × ratio, rounded to a whole number. If a part has not
 
 Example: 95% complete, 98% unique, 90% consistent and 99% free of outliers gives 38 + 24.5 + 22.5 + 9.9 = 94.9, shown as **95**.
 
-Store a `scoreVersion` with each report, so old scores still make sense if the formula or a definition changes. Version 2 (29 December 2026) reads money as numbers and reports footnote marks.
+Store a `scoreVersion` with each report, so old scores still make sense if the formula or a definition changes. Version 2 (29 December 2026) reads money as numbers and reports footnote marks. Version 3 (29 December 2026) reports mixed day and month orders, and counts `ERROR` and `UNKNOWN` as missing.
 
-## Cleaning options (Proposed)
+## Cleaning options
+
+Spaces and duplicates apply to the whole file. All other fixes are chosen per column.
 
 | Fix | Choices | Default |
 |---|---|---|
 | Spaces | trim the ends, collapse repeated spaces | on |
-| Dates | convert to `YYYY-MM-DD` | off, chosen per column |
-| Names | title-case values that are all upper or all lower case | off, chosen per column |
+| Dates | convert to `YYYY-MM-DD` | off |
+| Names | title-case people's names that are all upper or all lower case | off |
+| Footnote marks | remove marks such as `[2]` or `*` at the end | off |
+| Money | write as plain numbers, not offered when a column mixes currencies | off |
 | Duplicates | remove exact repeats | on |
 | Missing values | leave, drop the row, fill with median, mean, most common value or custom text | leave |
 | Outliers | leave, cap to the limits, blank out, remove the row | leave |
 | Scaling | none, min-max to 0–1, z-score | none |
 
-- Never guess an ambiguous date. If a column could be day-first or month-first, the user must choose.
+- Never guess an ambiguous date. The user chooses day first, month first or unchanged, once per column. Nothing is preselected, and there is no preview before the choice. Clear dates convert without a question.
+- When cleaning, the user can untick a missing-value marker, because a value such as `NA` can be real data.
 - Mixed-case names such as `McDonald` stay as they are.
 - Cells that cannot be converted keep their value and are counted in the preview.
 

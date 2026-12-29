@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use super::{
     groups::{Histogram, Timeline},
-    types::ParsedDate,
+    types::{DateOrder, ParsedDate},
 };
 
 const TOP_VALUES: usize = 10;
@@ -91,16 +91,22 @@ pub struct DateStatistics {
     earliest: Option<String>,
     latest: Option<String>,
     ambiguous_count: usize,
+    /// Slash dates that can only be read this way.
+    pub day_first_count: usize,
+    pub month_first_count: usize,
     timeline: Timeline,
 }
 
 impl DateStatistics {
     pub fn new(dates: &[ParsedDate]) -> Self {
         let certain = || dates.iter().filter_map(|parsed| parsed.date);
+        let written = |order| dates.iter().filter(|d| d.order == Some(order)).count();
         Self {
             earliest: certain().min().map(|date| date.to_string()),
             latest: certain().max().map(|date| date.to_string()),
             ambiguous_count: dates.len() - certain().count(),
+            day_first_count: written(DateOrder::DayFirst),
+            month_first_count: written(DateOrder::MonthFirst),
             timeline: Timeline::new(&certain().collect::<Vec<_>>()),
         }
     }

@@ -2,7 +2,7 @@ use chrono::NaiveDate;
 use serde::Serialize;
 
 pub const CURRENCIES: [char; 5] = ['$', '€', '£', '¥', '₹'];
-const MISSING_MARKERS: [&str; 5] = ["NA", "N/A", "NULL", "NaN", "None"];
+const MISSING_MARKERS: [&str; 7] = ["NA", "N/A", "NULL", "NaN", "None", "ERROR", "UNKNOWN"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,11 +25,22 @@ pub enum DateFormat {
     DayMonthYear,
 }
 
+/// How a slash date is written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DateOrder {
+    /// 25/09/2026
+    DayFirst,
+    /// 09/25/2026
+    MonthFirst,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ParsedDate {
     pub format: DateFormat,
     /// Empty when the value can be read as two different days.
     pub date: Option<NaiveDate>,
+    /// Only for slash dates that make sense in one order alone.
+    pub order: Option<DateOrder>,
 }
 
 /// Finds the type that at least 80% of the filled cells fit.
@@ -178,6 +189,7 @@ pub fn parse_date(value: &str) -> Option<ParsedDate> {
     let certain = |format, date| ParsedDate {
         format,
         date: Some(date),
+        order: None,
     };
 
     parse_iso(value)
@@ -214,14 +226,17 @@ fn parse_slashes(value: &str) -> Option<ParsedDate> {
 
     let day_first = NaiveDate::from_ymd_opt(year, second, first);
     let month_first = NaiveDate::from_ymd_opt(year, first, second);
-    let date = match (day_first, month_first) {
+    let (date, order) = match (day_first, month_first) {
         (None, None) => return None,
-        (Some(a), Some(b)) if a != b => None,
-        (a, b) => a.or(b),
+        (Some(date), None) => (Some(date), Some(DateOrder::DayFirst)),
+        (None, Some(date)) => (Some(date), Some(DateOrder::MonthFirst)),
+        // 04/04/2026 is the same day both ways, but does not show the order.
+        (Some(a), Some(b)) => ((a == b).then_some(a), None),
     };
     Some(ParsedDate {
         format: DateFormat::Slashes,
         date,
+        order,
     })
 }
 
@@ -251,10 +266,12 @@ mod tests {
 
     #[test]
     fn recognises_missing_values_in_any_letter_case() {
-        for value in ["", "   ", "NA", "n/a", "null", "NaN", "none", " N/A "] {
+        for value in [
+            "", "   ", "NA", "n/a", "null", "NaN", "none", " N/A ", "ERROR", "Error", "unknown",
+        ] {
             assert!(is_missing(value), "{value:?}");
         }
-        for value in ["0", "-", "Nadia", "nil"] {
+        for value in ["0", "-", "Nadia", "nil", "Error 404", "Unknown City"] {
             assert!(!is_missing(value), "{value:?}");
         }
         assert_eq!(missing_marker(" n/a "), Some("N/A"));
@@ -382,6 +399,16 @@ mod tests {
     }
 
     #[test]
+    fn knows_the_order_only_when_one_reading_is_possible() {
+        let order = |value| parse_date(value).unwrap().order;
+        assert_eq!(order("25/09/2026"), Some(DateOrder::DayFirst));
+        assert_eq!(order("09/25/2026"), Some(DateOrder::MonthFirst));
+        for value in ["03/04/2026", "04/04/2026", "2026-09-25", "25 Sep 2026"] {
+            assert_eq!(order(value), None, "{value:?}");
+        }
+    }
+
+    #[test]
     fn rejects_days_that_do_not_exist() {
         for value in [
             "2026-09-31",
@@ -399,6 +426,7 @@ mod tests {
         assert_eq!(detect_type(["1", "2", "3", "4", "x"]), ColumnType::Number);
         assert_eq!(detect_type(["1", "2", "3", "x"]), ColumnType::Text);
         assert_eq!(detect_type(["1", "", "NA", " "]), ColumnType::Number);
+        assert_eq!(detect_type(["1", "ERROR", "UNKNOWN"]), ColumnType::Number);
     }
 
     #[test]

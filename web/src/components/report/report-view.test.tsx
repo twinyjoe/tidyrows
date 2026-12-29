@@ -148,16 +148,45 @@ test("a report saved by an older version still opens", () => {
         currency: undefined,
         histogram: undefined,
         timeline: undefined,
+        dayFirstCount: undefined,
+        monthFirstCount: undefined,
       },
     })),
   });
   expect(old.encoding).toBe("utf-8");
   expect(old.problems.format).toMatchObject({ mixedNumbers: 0, footnotes: 0 });
-  expect(old.columns[1]?.statistics).toMatchObject({ timeline: null });
+  expect(old.columns[1]?.statistics).toMatchObject({
+    timeline: null,
+    dayFirstCount: null,
+    monthFirstCount: null,
+  });
   expect(old.columns[2]?.statistics).toMatchObject({ histogram: null });
   const { text } = render(old);
   expect(text).toContain("85 out of 100");
   expect(text.match(/Upload the file again to see them/g)).toHaveLength(3);
+});
+
+test("says when a column mixes two ways to write a date", () => {
+  const withOrders = (dayFirstCount: number, monthFirstCount: number) =>
+    render({
+      columns: report.columns.map((column) =>
+        column.type === "date"
+          ? {
+              ...column,
+              statistics: {
+                ...column.statistics,
+                dayFirstCount,
+                monthFirstCount,
+              },
+            }
+          : column,
+      ),
+    }).text;
+
+  expect(withOrders(3, 1)).toContain("3 dates with the day first");
+  expect(withOrders(3, 1)).toContain("and 1 with the month first");
+  expect(withOrders(3, 0)).not.toContain("mixes two ways");
+  expect(withOrders(0, 1)).not.toContain("mixes two ways");
 });
 
 test("every chart has a table with the same numbers", () => {

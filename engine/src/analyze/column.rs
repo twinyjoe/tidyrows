@@ -7,8 +7,8 @@ use super::{
     problems::{Example, Examples, ProblemKind, Problems},
     statistics::{DateStatistics, NumberStatistics, Statistics, TextStatistics},
     types::{
-        CURRENCIES, ColumnType, DateFormat, ParsedDate, ParsedNumber, detect_type, is_missing,
-        missing_marker, parse_date, parse_number, without_footnotes,
+        CURRENCIES, ColumnType, DateFormat, DateOrder, ParsedDate, ParsedNumber, detect_type,
+        is_missing, missing_marker, parse_date, parse_number, without_footnotes,
     },
 };
 
@@ -39,6 +39,7 @@ pub fn analyze_column(name: &str, cells: &StringChunked, problems: &mut Problems
 
     let mut limits = None;
     let mut date_format = None;
+    let mut rare_order = None;
     let mut currency = None;
     let statistics = match column_type {
         ColumnType::Empty => None,
@@ -58,7 +59,9 @@ pub fn analyze_column(name: &str, cells: &StringChunked, problems: &mut Problems
         ColumnType::Date => {
             let dates: Vec<ParsedDate> = filled().filter_map(parse_date).collect();
             date_format = most_common_format(&dates);
-            Some(Statistics::Date(DateStatistics::new(&dates)))
+            let dates = DateStatistics::new(&dates);
+            rare_order = less_common_order(&dates);
+            Some(Statistics::Date(dates))
         }
         ColumnType::Text => Some(Statistics::Text(TextStatistics::new(&counts))),
     };
@@ -91,8 +94,11 @@ pub fn analyze_column(name: &str, cells: &StringChunked, problems: &mut Problems
                 None => Some(ProblemKind::WrongType),
             },
             ColumnType::Date => match parse_date(value) {
-                Some(date) if Some(date.format) == date_format => None,
-                Some(_) => Some(ProblemKind::MixedDates),
+                Some(date) if Some(date.format) != date_format => Some(ProblemKind::MixedDates),
+                Some(date) if date.order.is_some() && date.order == rare_order => {
+                    Some(ProblemKind::MixedDates)
+                }
+                Some(_) => None,
                 None => Some(ProblemKind::WrongType),
             },
             ColumnType::Text | ColumnType::Empty => None,
@@ -155,6 +161,19 @@ fn most_common_format(dates: &[ParsedDate]) -> Option<DateFormat> {
     .max_by_key(|format| dates.iter().filter(|date| date.format == *format).count())
 }
 
+/// The order to report when a column has both `25/09/2026` and `09/25/2026`. A
+/// tie reports the month-first dates.
+fn less_common_order(dates: &DateStatistics) -> Option<DateOrder> {
+    let (day_first, month_first) = (dates.day_first_count, dates.month_first_count);
+    if day_first == 0 || month_first == 0 {
+        None
+    } else if day_first < month_first {
+        Some(DateOrder::DayFirst)
+    } else {
+        Some(DateOrder::MonthFirst)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -187,6 +206,70 @@ mod tests {
         assert_eq!(problems.format.mixed_dates, 1);
         let examples = serde_json::to_value(report.examples).unwrap();
         assert_eq!(examples[0]["value"], "Sep 1, 2026");
+    }
+
+    /// The dates that are reported as written differently from the rest.
+    fn mixed_dates(values: &[&str]) -> Vec<String> {
+        let (report, problems) = analyze(values);
+        let examples = serde_json::to_value(report.examples).unwrap();
+        let examples = examples.as_array().unwrap().iter();
+        let found: Vec<_> = examples
+            .filter(|example| example["problem"] == "mixedDates")
+            .map(|example| example["value"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(problems.format.mixed_dates, found.len());
+        found
+    }
+
+    #[test]
+    fn reports_the_less_common_order_of_slash_dates() {
+        let day_first = ["25/09/2026", "26/09/2026", "09/27/2026"];
+        assert_eq!(mixed_dates(&day_first), ["09/27/2026"]);
+        let month_first = ["25/09/2026", "09/26/2026", "09/27/2026"];
+        assert_eq!(mixed_dates(&month_first), ["25/09/2026"]);
+        let tie = ["09/25/2026", "25/09/2026"];
+        assert_eq!(mixed_dates(&tie), ["09/25/2026"]);
+    }
+
+    #[test]
+    fn slash_dates_in_one_order_are_not_mixed() {
+        // The second has two readings and the third is the same day both ways.
+        for clear in ["25/09/2026", "09/25/2026"] {
+            assert!(mixed_dates(&[clear, "03/04/2026", "04/04/2026"]).is_empty());
+        }
+        let mixed = ["25/09/2026", "26/09/2026", "09/27/2026", "03/04/2026"];
+        assert_eq!(mixed_dates(&mixed), ["09/27/2026"]);
+    }
+
+    #[test]
+    fn a_slash_date_among_other_dates_is_one_problem() {
+        let dates = [
+            "2026-09-01",
+            "2026-09-02",
+            "2026-09-03",
+            "25/09/2026",
+            "09/25/2026",
+        ];
+        assert_eq!(mixed_dates(&dates), ["25/09/2026", "09/25/2026"]);
+        assert_eq!(analyze(&dates).0.format_count, 2);
+    }
+
+    #[test]
+    fn counts_both_orders_for_the_cleaning_page() {
+        let (report, _) = analyze(&["25/09/2026", "26/09/2026", "09/27/2026", "03/04/2026"]);
+        let statistics = serde_json::to_value(report.statistics).unwrap();
+        assert_eq!(statistics["dayFirstCount"], 2);
+        assert_eq!(statistics["monthFirstCount"], 1);
+        assert_eq!(statistics["ambiguousCount"], 1);
+    }
+
+    #[test]
+    fn error_and_unknown_are_missing_values() {
+        let (report, problems) = analyze(&["Rome", "ERROR", "unknown", "Paris"]);
+        assert_eq!((report.missing_count, report.distinct_count), (2, 2));
+        let missing = serde_json::to_value(problems.missing).unwrap();
+        assert_eq!(missing["markers"][0]["marker"], "ERROR");
+        assert_eq!(missing["markers"][1]["marker"], "UNKNOWN");
     }
 
     #[test]

@@ -1,9 +1,9 @@
 # Progress tracker
 
-**Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is in progress on the `history` branch.
+**Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is in progress on the `cleaning` branch.
 **Last updated:** 29 December 2026
-**Now:** Joe reviews and merges the pull request for milestone 3.
-**Next:** milestone 4, cleaning, on a new branch.
+**Now:** milestone 4, step 2.
+**Next:** milestone 4, step 3.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -67,12 +67,19 @@ Done when a user can leave, come back and find their report.
 
 ### 4. Cleaning (about 1 week)
 
-- [ ] Spaces, dates and names
-- [ ] Duplicates, missing values and outliers
-- [ ] Min-max and z-score scaling
-- [ ] Preview and download
-- [ ] Cleaning in the demo
-- [ ] Test that the original never changes
+- [x] 1. Report columns that mix day-first and month-first dates, and count `ERROR` and `UNKNOWN` as missing. Scores become version 3. Reports saved earlier still open.
+- [ ] 2. Engine cleans a table and writes it as a new CSV: spaces and duplicate rows, with counts of what changed
+- [ ] 3. Fix dates, names, footnote marks and money, per column. Dates with two readings follow the user's choice.
+- [ ] 4. Handle missing values and outliers, per column. Only the markers the user left ticked count as missing.
+- [ ] 5. Min-max and z-score scaling, per column
+- [ ] 6. Engine runs cleaning as a job, with preview and download. Both read the same stored file, and only the newest clean file is kept.
+- [ ] 7. Cleaning runs in the database, with permission checks. Deleting a report also removes its clean files.
+- [ ] 8. Clean page: choose the fixes and answer the question about unclear dates
+- [ ] 9. Clean page: preview with the changed cells marked, totals and download
+- [ ] 10. Clean the built-in sample in the demo, without an upload
+- [ ] 11. Browser tests, CI and pull request
+
+Steps 2 to 6 include tests that the original file stays the same, byte for byte. Step 6 tests deleting a file while its cleaning is still running. Steps 6 and 7 test that nobody can preview, clean or download someone else's file.
 
 Done when the downloaded file matches the preview and the original is untouched.
 
@@ -80,7 +87,8 @@ Done when the downloaded file matches the preview and the original is untouched.
 
 - [ ] Create and revoke share links
 - [ ] Move files to Cloudflare R2
-- [ ] Test memory and speed with a large file, then set the upload limit
+- [ ] Test memory and speed with a large file, for checking and for cleaning, then set the upload limit
+- [ ] Limit how often one visitor can log in or clean the sample
 - [ ] Add a Dockerfile for the engine
 - [ ] Create the Neon database on PostgreSQL 16
 - [ ] Deploy the web app, engine and database
@@ -92,12 +100,10 @@ Done when a stranger can use the live demo and open a shared report.
 
 | # | Question | Suggestion | Needed by |
 |---|---|---|---|
-| 1 | Does "names" mean people's names in cells, column names, or both? | People's names in cells, as written in the overview | Milestone 4 |
 | 2 | Railway or Fly.io for the engine? | Test both with a 100 MB file | Milestone 5 |
 | 5 | Is password reset in the first version? It needs an email service. | Add it before the public launch | Milestone 5 |
 | 6 | How long are files kept? | Delete files after 30 days and keep the report | Milestone 5 |
 | 7 | What may a shared report show? | Score, problem counts, charts of those counts and column names, but no cell values | Milestone 5 |
-| 9 | Should words such as `ERROR` and `UNKNOWN` count as missing values? Now they do not, so a text column full of them looks clean. | Yes, and list them in the report like the other markers. Scores become version 3. | Milestone 4 |
 
 ## Decision log
 
@@ -120,6 +126,13 @@ Done when a stranger can use the live demo and open a shared report.
 | 29 Dec 2026 | "Healthy" starts at a score of 95 instead of 90. The score itself does not change. | Joe |
 | 29 Dec 2026 | Uploads that never finished are removed after 24 hours, when their owner opens the list | Joe |
 | 29 Dec 2026 | Reports saved before charts exist stay as they are. They say to upload the file again to see charts. | Joe |
+| 29 Dec 2026 | The "names" fix changes people's names in cells, not column names | Joe |
+| 29 Dec 2026 | `ERROR` and `UNKNOWN` count as missing values. When cleaning, any marker can be unticked. Scores become version 3. | Joe |
+| 29 Dec 2026 | Dates with two readings: the user chooses day first, month first or unchanged, once per column. Nothing is preselected. | Joe |
+| 29 Dec 2026 | Two more fixes, off by default: remove footnote marks, and write money as plain numbers unless a column mixes currencies | Joe |
+| 29 Dec 2026 | Spaces and duplicates are on by default and apply to the whole file. All other fixes are off and chosen per column. | Joe |
+| 29 Dec 2026 | Only the newest clean file is kept for each upload. A new preview replaces it once it is finished. | Joe |
+| 29 Dec 2026 | The limit on demo cleaning per visitor waits for milestone 5, with the login limits | Joe |
 
 ## Known risks
 
@@ -134,7 +147,7 @@ Done when a stranger can use the live demo and open a shared report.
 - **Quotation marks inside values:** a file with a value such as `5" pipe` without quotes around it is refused, although Excel accepts it.
 - **Star ratings:** `5*` looks like a number with a footnote mark, so a column of these is reported as format problems.
 - **Polars changes:** its Rust API changes between minor versions. Keep it pinned.
-- **Mixed date orders:** a column with both `25/09/2026` and `09/25/2026` is not reported as mixed. Fix this before dates are cleaned (milestone 4).
+- **`ERROR` and `UNKNOWN` as real data:** in a log file, `ERROR` can be a real value, but the report and the score count it as missing. It can be unticked when cleaning.
 - **Ambiguous dates:** `03/04/2026` has two readings. Ask the user, never guess.
 
 ## Ideas for later

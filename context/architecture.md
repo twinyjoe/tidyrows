@@ -63,7 +63,7 @@ Cleaning works the same way: Next.js checks ownership, then starts a job on the 
 
 ## Demo
 
-Next.js issues tokens for a reserved `dataset_id` of `sample`, whose file ships with the engine. The engine refuses the `upload` and `delete` scopes for it. The sample never changes, so the engine analyses it once and keeps the report in memory, with no job and no database record. Next.js reads it from `GET /datasets/sample/report` with an `analyze` token. **Proposed:** limit how often one visitor can start a demo cleaning job.
+Next.js issues tokens for a reserved `dataset_id` of `sample`, whose file ships with the engine. The engine refuses the `upload` and `delete` scopes for it. The sample never changes, so the engine analyses it once and keeps the report in memory, with no job and no database record. Next.js reads it from `GET /datasets/sample/report` with an `analyze` token. Before launch, limit how often one visitor can clean it (milestone 5).
 
 ## Data model (Proposed)
 
@@ -85,7 +85,7 @@ Use the Rust `object_store` crate. It has one interface for local disk and S3-co
 ```
 datasets/{datasetId}/original.csv        written once, never changed
 datasets/{datasetId}/analysis.json       result of the analysis, once it has ended
-datasets/{datasetId}/runs/{runId}.csv    clean file
+datasets/{datasetId}/runs/{runId}.csv    clean file, only the newest is kept
 datasets/{datasetId}/runs/{runId}.json   job state and result
 ```
 

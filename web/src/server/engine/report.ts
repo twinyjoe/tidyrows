@@ -73,6 +73,9 @@ const columnSchema = z.discriminatedUnion("type", [
       earliest: z.iso.date().nullable(),
       latest: z.iso.date().nullable(),
       ambiguousCount: count,
+      // Reports before score version 3 did not count these.
+      dayFirstCount: count.nullable().default(null),
+      monthFirstCount: count.nullable().default(null),
       timeline: timelineSchema,
     }),
   }),

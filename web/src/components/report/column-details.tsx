@@ -8,7 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatCount, formatNumber } from "@/lib/format";
+import { formatCount, formatNumber, plural } from "@/lib/format";
 import type { Report } from "@/server/engine/report";
 
 type Column = Report["columns"][number];
@@ -122,6 +122,8 @@ function Statistics({ column }: { column: Exclude<Column, { type: "text" }> }) {
     }
     case "date": {
       const { earliest, latest, ambiguousCount } = column.statistics;
+      const dayFirst = column.statistics.dayFirstCount ?? 0;
+      const monthFirst = column.statistics.monthFirstCount ?? 0;
       return (
         <>
           <Facts
@@ -135,6 +137,14 @@ function Statistics({ column }: { column: Exclude<Column, { type: "text" }> }) {
             <p className="text-muted-foreground mt-2 text-sm">
               A date such as 03/04/2026 can mean 3 April or March 4. These are
               left out of the earliest and latest date.
+            </p>
+          )}
+          {dayFirst > 0 && monthFirst > 0 && (
+            <p className="text-muted-foreground mt-2 text-sm">
+              This column mixes two ways to write a date:{" "}
+              {plural(dayFirst, "date")} with the day first, such as 25/09/2026,
+              and {formatCount(monthFirst)} with the month first, such as
+              09/25/2026.
             </p>
           )}
         </>
