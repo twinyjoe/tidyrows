@@ -2,7 +2,7 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is in progress on the `history` branch.
 **Last updated:** 29 December 2026
-**Now:** milestone 3, step 7.
+**Now:** Joe reviews and merges the pull request for milestone 3.
 **Next:** milestone 4, cleaning, on a new branch.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
@@ -59,7 +59,7 @@ Done when a user can upload their own file and nobody else can reach it.
 - [x] 4. Clean up what cancelled, failed and interrupted uploads leave behind. Cancelled and failed ones go at once, the rest after 24 hours, when their owner opens the list.
 - [x] 5. Engine adds grouped chart data to the report. Reports saved earlier still open, with a note instead of charts.
 - [x] 6. Finish the column details: charts with a tooltip and a table, and a small chart in the column table
-- [ ] 7. Browser tests, CI and pull request
+- [x] 7. Browser tests, CI and pull request
 
 Steps 1, 3 and 4 each include tests that nobody can reach someone else's reports.
 

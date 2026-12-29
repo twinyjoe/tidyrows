@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { chmod, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
 
@@ -17,6 +17,13 @@ export function hasStoredFiles(datasetId: string) {
   return existsSync(join(storedFiles, datasetId));
 }
 
+/** Makes deleting a file fail until the given function is called. */
+export async function lockStoredFiles(datasetId: string) {
+  const folder = join(storedFiles, datasetId);
+  await chmod(folder, 0o500);
+  return () => chmod(folder, 0o700);
+}
+
 function connect() {
   return new PrismaClient({
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -29,6 +36,16 @@ export async function hasRecord(datasetId: string) {
   const count = await prisma.dataset.count({ where: { id: datasetId } });
   await prisma.$disconnect();
   return count > 0;
+}
+
+/** Makes an upload look as if it started some hours earlier. */
+export async function makeOlder(datasetId: string, hours: number) {
+  const prisma = connect();
+  await prisma.dataset.update({
+    where: { id: datasetId },
+    data: { createdAt: new Date(Date.now() - hours * 3_600_000) },
+  });
+  await prisma.$disconnect();
 }
 
 /** Removes a test account and its files, so nothing stays on this computer. */

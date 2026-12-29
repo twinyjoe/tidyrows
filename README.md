@@ -4,7 +4,7 @@
 
 A CSV data health checker. Upload a messy file, see what is wrong with it, fix it, and download a clean copy.
 
-**Status:** early development. You can open the report for a built-in sample file at `/demo`, create an account or log in with Google or GitHub, upload a file and see its report. Cleaning and downloading come later.
+**Status:** early development. You can open the report for a built-in sample file at `/demo`, create an account or log in with Google or GitHub, upload a file and see its report with charts. Your reports are listed, and you can reopen or delete them. Cleaning and downloading come later.
 
 ## How it is built
 
