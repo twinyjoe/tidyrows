@@ -71,7 +71,7 @@ Better Auth generates `User`, `Session`, `Account` and `Verification`. The app a
 
 | Model | Main fields |
 |---|---|
-| `Dataset` | `id`, `userId`, `originalName`, `sizeBytes`, `status`, `errorCode`, `createdAt` |
+| `Dataset` | `id`, `userId`, `originalName`, `sizeBytes`, `status`, `errorCode`, `errorDetails` (JSON), `createdAt` |
 | `Report` | `id`, `datasetId`, `score`, `scoreVersion`, `rowCount`, `columnCount`, `summary` (JSON), `createdAt` |
 | `CleanRun` | `id`, `datasetId`, `options` (JSON), `status`, `changes` (JSON), `errorCode`, `createdAt` |
 | `ShareLink` | `id`, `reportId`, `token` (unique), `revokedAt`, `createdAt` |
@@ -108,10 +108,13 @@ datasets/{datasetId}/runs/{runId}.json   job state and result
 
 ## Reading CSV files
 
-1. Check the size, then detect encoding and delimiter from the first part of the file. **Proposed:** support UTF-8, UTF-16 with a byte order mark, and Windows-1252, separated by commas, semicolons or tabs.
-2. If needed, write a temporary UTF-8 working copy. The original stays as uploaded.
-3. Read every column as text first, then detect types. Otherwise values such as `00123` lose their zeros.
-4. Reject an empty file, a file with no header, or rows with the wrong number of fields. Name the first bad row.
+1. Turn the file into UTF-8 text. The engine reads UTF-8, UTF-16 with a byte order mark, and Windows-1252. The original stays as uploaded. For now the text is converted in memory, not in a temporary file.
+2. Windows-1252 is a guess, because almost any bytes fit it. The report says so, and the engine refuses files that look like damaged UTF-8 or are not text.
+3. Find the separator (comma, semicolon or tab) and the line ends (Windows, Unix or old Mac) from the header.
+4. Check every row before Polars reads the file, because Polars quietly fills short rows with blanks. Reject an empty file, a blank first row, a misplaced quotation mark, a row with the wrong number of values, or more than 1,000 columns (**Proposed**). Name the first bad row.
+5. Read every column as text, then detect types. Otherwise values such as `00123` lose their zeros. If Polars finds another size than the check did, stop instead of reporting something wrong.
+
+A blank line between two rows counts as a blank row, as in a spreadsheet. Blank lines at the end are ignored.
 
 **What can be chunked**
 
@@ -122,7 +125,7 @@ datasets/{datasetId}/runs/{runId}.json   job state and result
 | Duplicate detection | Grows with the number of distinct rows |
 | Exact quartiles, medians and distinct counts | Can grow with the column size |
 
-Use the Polars lazy API with its streaming engine. Polars quietly falls back to in-memory work for operations that cannot stream, so measure peak memory on a large file. Set the public upload limit from that measurement. The limit starts at 100 MB.
+Use the Polars lazy API with its streaming engine. Polars quietly falls back to in-memory work for operations that cannot stream, so measure peak memory on a large file. Set the public upload limit from that measurement. The limit starts at 100 MB. One file of 104 MB with 2.2 million rows needed 480 MB at its peak on 29 December 2026, and two files can be checked at once.
 
 ## Order of cleaning steps
 

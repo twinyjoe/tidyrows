@@ -90,6 +90,8 @@ model Dataset {
   sizeBytes    Int
   status       DatasetStatus @default(awaiting_upload)
   errorCode    String?
+  /// Where the problem is, such as a row number. Never cell values.
+  errorDetails Json?
   createdAt    DateTime      @default(now())
   report       Report?
 

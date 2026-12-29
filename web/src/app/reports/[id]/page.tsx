@@ -10,7 +10,7 @@ import { RefreshWhileWaiting } from "@/components/report/refresh-while-waiting";
 import { ReportView } from "@/components/report/report-view";
 import { RetryButton } from "@/components/report/retry-button";
 import { SiteHeader } from "@/components/site-header";
-import { analysisProblem } from "@/lib/analysis";
+import { analysisProblem, errorDetailsSchema } from "@/lib/analysis";
 import { loadReport } from "@/server/analysis";
 import { requireUser } from "@/server/session";
 
@@ -71,7 +71,10 @@ function Content({
   }
 
   // "uploaded" means that the check could not even start.
-  const { text, canRetry } = analysisProblem(dataset.errorCode);
+  const { text, canRetry } = analysisProblem(
+    dataset.errorCode,
+    errorDetailsSchema.safeParse(dataset.errorDetails).data,
+  );
   return (
     <Message title={fileName}>
       <p>{text}</p>

@@ -26,7 +26,10 @@ test("reads every state agreed in contracts/analysis.json", async () => {
   fetch.mockResolvedValueOnce(Response.json(contract.failed));
   expect(await getEngineAnalysis("a")).toMatchObject({
     status: "failed",
-    error: { code: "UNREADABLE_CSV" },
+    error: {
+      code: "ROW_LENGTH_MISMATCH",
+      details: { row: 3, found: 1, expected: 2 },
+    },
   });
 });
 

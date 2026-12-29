@@ -13,7 +13,7 @@ Tests on both sides read the same file. If one side changes a message and the ot
 | `health.json` | The engine's answer to `GET /health` |
 | `report.json` | The full report for `fixtures/small-orders.csv`. `GET /datasets/sample/report` answers in this shape. |
 | `analysis.json` | How an analysis is going. When it is done, the answer is `{"status":"done","report":…}` with the shape of `report.json`. |
-| `error.json` | The shape of every error. `details` is left out when there is nothing to add. |
+| `error.json` | The shape of every error. `details` holds numbers that say where the problem is, never cell values. It is left out when there is nothing to add. |
 | `token.json` | The claims inside a token from the web app |
 | `upload-token.json` | The claims that let a browser upload one file |
 
@@ -23,6 +23,8 @@ The web app starts an analysis with `POST /datasets/{id}/analysis`, which answer
 
 In a report:
 
+- `encoding` is `utf-8`, `utf-16` or `windows-1252`. The last one is a guess.
+- Column names are as written in the file, so they can repeat or be blank.
 - Row numbers match a spreadsheet: the header is row 1, so the first data row is 2.
 - `examples` and duplicate `rows` list at most 5 entries. The counts next to them are always complete.
 - When a column has more than 5 examples, each kind of problem keeps some, so many missing cells cannot hide an outlier.

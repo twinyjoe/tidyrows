@@ -1,3 +1,5 @@
+import { Prisma } from "@/generated/prisma/client";
+import type { ErrorDetails } from "@/lib/analysis";
 import { prisma } from "@/server/data/client";
 import { reportSchema, type Report } from "@/server/engine/report";
 
@@ -42,18 +44,26 @@ export async function markAnalyzing(userId: string, datasetId: string) {
       userId,
       status: { in: ["uploaded", "failed"] },
     },
-    data: { status: "analyzing", errorCode: null },
+    data: {
+      status: "analyzing",
+      errorCode: null,
+      errorDetails: Prisma.DbNull,
+    },
   });
 }
 
 export async function markFailed(
   userId: string,
   datasetId: string,
-  errorCode: string,
+  error: { code: string; details?: ErrorDetails },
 ) {
   await prisma.dataset.updateMany({
     where: { id: datasetId, userId, status: "analyzing" },
-    data: { status: "failed", errorCode },
+    data: {
+      status: "failed",
+      errorCode: error.code,
+      errorDetails: error.details ?? Prisma.DbNull,
+    },
   });
 }
 

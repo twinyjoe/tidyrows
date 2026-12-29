@@ -92,3 +92,21 @@ test("shows cell values as text, never as HTML", () => {
   });
   expect(html).not.toContain("<script>");
 });
+
+test("gives a column without a name something to show", () => {
+  const columns = report.columns.map((column) => ({ ...column, name: "" }));
+  const { html, text } = render({ columns });
+  expect(text).toContain("Column 1 (no name)");
+  expect(html).not.toMatch(/<a [^>]*><\/a>/);
+});
+
+test("warns only about the encoding that is a guess", () => {
+  expect(render().text).not.toContain("Windows-1252");
+  expect(render({ encoding: "utf-16" }).text).not.toContain("Windows-1252");
+  expect(render({ encoding: "windows-1252" }).text).toContain("Windows-1252");
+});
+
+test("a report saved before encodings were noted still opens", () => {
+  const old = { ...contract, encoding: undefined };
+  expect(reportSchema.parse(old).encoding).toBe("utf-8");
+});

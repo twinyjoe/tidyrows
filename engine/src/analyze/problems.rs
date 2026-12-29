@@ -175,8 +175,13 @@ mod tests {
 
     fn duplicates(file: &str) -> Duplicates {
         let table = read_csv(file.as_bytes()).unwrap();
-        let columns: Vec<_> = table.columns().iter().map(|c| c.str().unwrap()).collect();
-        Duplicates::find(&columns, table.height())
+        let columns: Vec<_> = table
+            .cells
+            .columns()
+            .iter()
+            .map(|c| c.str().unwrap())
+            .collect();
+        Duplicates::find(&columns, table.cells.height())
     }
 
     #[test]

@@ -216,7 +216,7 @@ mod tests {
     #[tokio::test]
     async fn an_unreadable_file_fails_in_the_agreed_shape() {
         let storage = Arc::new(Storage::in_memory());
-        let body = stream::iter([Ok::<_, Infallible>(Bytes::from_static(b"a,b\n1,\xff\n"))]);
+        let body = stream::iter([Ok::<_, Infallible>(Bytes::from_static(b"a,b\n1,2\n3\n"))]);
         storage.store_original("id", body, 100).await.unwrap();
         let jobs = Arc::new(Jobs::new(storage));
 

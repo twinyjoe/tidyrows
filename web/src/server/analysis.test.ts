@@ -79,7 +79,11 @@ test("notes a failure, and a job that the engine lost", async () => {
   const failed = await runningAnalysis();
   engineAnswers(states.failed);
   expect(await loadReport(ana, failed)).toMatchObject({
-    dataset: { status: "failed", errorCode: "UNREADABLE_CSV" },
+    dataset: {
+      status: "failed",
+      errorCode: "ROW_LENGTH_MISMATCH",
+      errorDetails: { row: 3, found: 1, expected: 2 },
+    },
   });
 
   const lost = await runningAnalysis();

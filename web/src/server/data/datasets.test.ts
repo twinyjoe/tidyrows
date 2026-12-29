@@ -90,7 +90,7 @@ test("another user cannot start, fail, save or read an analysis", async () => {
   expect(await status()).toBe("uploaded");
 
   await markAnalyzing(ana, id);
-  await markFailed(ben, id, "INTERNAL");
+  await markFailed(ben, id, { code: "INTERNAL" });
   await saveReport(ben, id, report);
   expect(await status()).toBe("analyzing");
   expect(await getReport(ana, id)).toBeNull();
@@ -114,7 +114,7 @@ test("saving a report twice at the same time keeps one", async () => {
   expect(await prisma.report.count({ where: { datasetId: id } })).toBe(1);
 
   // A late failure cannot undo it.
-  await markFailed(ana, id, "INTERNAL");
+  await markFailed(ana, id, { code: "INTERNAL" });
   expect((await getDataset(ana, id))?.status).toBe("ready");
 });
 
@@ -122,13 +122,18 @@ test("a failed analysis can start again", async () => {
   const { id } = await createDataset(ana, file);
   await markUploaded(ana, id);
   await markAnalyzing(ana, id);
-  await markFailed(ana, id, "INTERRUPTED");
-  expect((await getDataset(ana, id))?.errorCode).toBe("INTERRUPTED");
+  const error = { code: "BAD_QUOTES", details: { row: 12 } };
+  await markFailed(ana, id, error);
+  expect(await getDataset(ana, id)).toMatchObject({
+    errorCode: "BAD_QUOTES",
+    errorDetails: { row: 12 },
+  });
 
   await markAnalyzing(ana, id);
   expect(await getDataset(ana, id)).toMatchObject({
     status: "analyzing",
     errorCode: null,
+    errorDetails: null,
   });
 });
 

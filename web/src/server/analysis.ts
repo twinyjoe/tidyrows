@@ -56,11 +56,11 @@ async function saveResult(userId: string, datasetId: string) {
       await saveReport(userId, datasetId, analysis.report);
       break;
     case "failed":
-      await markFailed(userId, datasetId, analysis.error.code);
+      await markFailed(userId, datasetId, analysis.error);
       break;
     case "none":
       // The engine restarted while it was working on this file.
-      await markFailed(userId, datasetId, "INTERRUPTED");
+      await markFailed(userId, datasetId, { code: "INTERRUPTED" });
       break;
   }
   return analysis !== null;

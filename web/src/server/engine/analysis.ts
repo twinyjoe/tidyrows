@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { errorDetailsSchema } from "@/lib/analysis";
 import { reportSchema } from "@/server/engine/report";
 import { askEngine } from "@/server/engine/request";
 
@@ -8,7 +9,10 @@ const analysisSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("running") }),
   z.object({
     status: z.literal("failed"),
-    error: z.object({ code: z.string() }),
+    error: z.object({
+      code: z.string(),
+      details: errorDetailsSchema.optional(),
+    }),
   }),
   z.object({ status: z.literal("done"), report: reportSchema }),
 ]);

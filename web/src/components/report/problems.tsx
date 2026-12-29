@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { columnId } from "@/components/report/column-details";
+import { columnId, columnName } from "@/components/report/column-details";
 import { formatCount, plural } from "@/lib/format";
 import type { Report } from "@/server/engine/report";
 
@@ -136,7 +136,11 @@ export function Problems({ report }: { report: Report }) {
       {outliers.skippedColumns.length > 0 && (
         <p className="text-muted-foreground mt-4 text-sm">
           Not checked for unusual values, because at least half of the numbers
-          are the same: {outliers.skippedColumns.join(", ")}.
+          are the same:{" "}
+          {outliers.skippedColumns
+            .map((name) => name.trim() || "a column without a name")
+            .join(", ")}
+          .
         </p>
       )}
     </section>
@@ -152,7 +156,7 @@ function ColumnLinks({
 }) {
   const affected = columns
     .map((column, index) => ({
-      name: column.name,
+      name: columnName(column.name, index),
       index,
       count: count(column),
     }))

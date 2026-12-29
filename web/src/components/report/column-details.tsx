@@ -31,6 +31,11 @@ export function columnId(index: number) {
   return `column-${index + 1}`;
 }
 
+/** A link without words cannot be seen or read out. */
+export function columnName(name: string, index: number) {
+  return name.trim() === "" ? `Column ${index + 1} (no name)` : name;
+}
+
 export function ColumnDetails({ columns }: { columns: Report["columns"] }) {
   return (
     <section aria-labelledby="column-details">
@@ -41,7 +46,7 @@ export function ColumnDetails({ columns }: { columns: Report["columns"] }) {
         {columns.map((column, index) => (
           <details key={index}>
             <summary className="hover:bg-muted/50 cursor-pointer px-4 py-3 font-medium break-all">
-              {column.name}{" "}
+              {columnName(column.name, index)}{" "}
               <span className="text-muted-foreground font-normal">
                 {typeNames[column.type]}
               </span>

@@ -66,6 +66,8 @@ const columnSchema = z.discriminatedUnion("type", [
 ]);
 
 export const reportSchema = z.object({
+  // Reports saved before other encodings were read do not have this.
+  encoding: z.enum(["utf-8", "utf-16", "windows-1252"]).default("utf-8"),
   rowCount: count,
   columnCount: count,
   score: z.object({

@@ -4,8 +4,9 @@
   "failed": {
     "status": "failed",
     "error": {
-      "code": "UNREADABLE_CSV",
-      "message": "the file cannot be read as CSV"
+      "code": "ROW_LENGTH_MISMATCH",
+      "message": "Row 3 has 1 values, expected 2.",
+      "details": { "row": 3, "found": 1, "expected": 2 }
     }
   }
 }
