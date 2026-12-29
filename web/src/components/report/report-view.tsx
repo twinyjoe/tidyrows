@@ -4,6 +4,7 @@ import { ColumnDetails } from "@/components/report/column-details";
 import { ColumnTable } from "@/components/report/column-table";
 import { Problems } from "@/components/report/problems";
 import { Score } from "@/components/report/score";
+import { UploadedAt } from "@/components/report/uploaded-at";
 import { plural } from "@/lib/format";
 import type { Report } from "@/server/engine/report";
 
@@ -11,11 +12,13 @@ import type { Report } from "@/server/engine/report";
 export function ReportView({
   fileName,
   note,
+  uploadedAt,
   report,
   actions,
 }: {
   fileName: string;
   note?: string;
+  uploadedAt?: Date;
   report: Report;
   /** What the owner can do with this report. */
   actions?: ReactNode;
@@ -30,6 +33,11 @@ export function ReportView({
           {plural(report.rowCount, "row")},{" "}
           {plural(report.columnCount, "column")}
           {note && `. ${note}`}
+          {uploadedAt && (
+            <>
+              . Uploaded <UploadedAt date={uploadedAt} />
+            </>
+          )}
         </p>
         {report.encoding === "windows-1252" && (
           <p className="text-muted-foreground mt-1 max-w-prose text-sm">

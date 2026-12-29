@@ -52,7 +52,12 @@ function Content({
   );
   if (report) {
     return (
-      <ReportView fileName={fileName} report={report} actions={deleteButton} />
+      <ReportView
+        fileName={fileName}
+        uploadedAt={dataset.createdAt}
+        report={report}
+        actions={deleteButton}
+      />
     );
   }
 

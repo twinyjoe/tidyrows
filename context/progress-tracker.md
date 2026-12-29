@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is in progress on the `history` branch.
 **Last updated:** 29 December 2026
-**Now:** milestone 3, step 6.
-**Next:** milestone 3, step 7.
+**Now:** milestone 3, step 7.
+**Next:** milestone 4, cleaning, on a new branch.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -58,7 +58,7 @@ Done when a user can upload their own file and nobody else can reach it.
 - [x] 3. Delete a report, its record and its stored files, after a confirmation
 - [x] 4. Clean up what cancelled, failed and interrupted uploads leave behind. Cancelled and failed ones go at once, the rest after 24 hours, when their owner opens the list.
 - [x] 5. Engine adds grouped chart data to the report. Reports saved earlier still open, with a note instead of charts.
-- [ ] 6. Finish the column details: charts with a tooltip and a table, and a small chart in the column table
+- [x] 6. Finish the column details: charts with a tooltip and a table, and a small chart in the column table
 - [ ] 7. Browser tests, CI and pull request
 
 Steps 1, 3 and 4 each include tests that nobody can reach someone else's reports.
@@ -140,3 +140,4 @@ Done when a stranger can use the live demo and open a shared report.
 ## Ideas for later
 
 - Splitting a file into related tables (from the brief)
+- A better look for the charts: one accent colour such as violet for all bars, a light card with a title and description, and a short opening animation that respects reduced motion. Joe wants this when the whole look and feel is improved.

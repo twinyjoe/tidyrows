@@ -92,6 +92,11 @@ Always show the number, label and icon together. Never rely on colour alone.
 - A single-series chart has no legend. Its title says what it shows.
 - Every chart has a tooltip and a table with the same values.
 - Send grouped data to the browser, never the raw column.
+- All bars use one grey, `--chart`, because each colour stands for a kind of problem.
+- A chart is drawn only when its column is open and in view, because a file can have hundreds of columns.
+- When there would be only one bar, or every text value appears once, a sentence says so instead.
+- Extra spaces in a label show as dots, so ` Rome` and `Rome` differ.
+- The small chart in the column table shows only the shape. Its numbers, tooltip and table are in the column's details.
 
 ## States every screen needs
 

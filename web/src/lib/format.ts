@@ -19,8 +19,15 @@ export function formatCount(count: number) {
 export function formatNumber(value: number | null, currency?: string | null) {
   if (value === null) return "Not available";
   const text = (Math.abs(value) < 1 ? small : decimals).format(value);
+  return withCurrency(text, currency);
+}
+
+/** `withCurrency("-5", "$")` gives "-$5". */
+export function withCurrency(text: string, currency?: string | null) {
   if (!currency) return text;
-  return value < 0 ? text.replace("-", `-${currency}`) : currency + text;
+  return text.startsWith("-")
+    ? `-${currency}${text.slice(1)}`
+    : currency + text;
 }
 
 export function formatPercent(ratio: number) {

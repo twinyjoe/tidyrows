@@ -27,6 +27,9 @@
   --issue-duplicate: #f47230;
   --issue-outlier: #00b894;
   --issue-format: #f2a600;
+
+  /* Bars of every chart. Grey, because each colour above means a problem. */
+  --chart: oklch(0.45 0 0);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -50,6 +53,8 @@
     --issue-duplicate: #e76624;
     --issue-outlier: #00a888;
     --issue-format: #d28e05;
+
+    --chart: oklch(0.75 0 0);
   }
 }
 
@@ -80,6 +85,8 @@
   --color-issue-duplicate: var(--issue-duplicate);
   --color-issue-outlier: var(--issue-outlier);
   --color-issue-format: var(--issue-format);
+
+  --color-chart: var(--chart);
 }
 
 @layer base {
