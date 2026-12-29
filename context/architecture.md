@@ -67,7 +67,7 @@ Next.js issues tokens for a reserved `dataset_id` of `sample`, whose file ships 
 
 ## Data model (Proposed)
 
-Better Auth generates `User`, `Session`, `Account` and `Verification`. The app adds:
+Better Auth generates `User`, `Session`, `Account` and `Verification`. The tokens that Google and GitHub send at login are not kept, because nothing needs them later. The app adds:
 
 | Model | Main fields |
 |---|---|
@@ -225,6 +225,7 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Web |
 | `ENGINE_URL`, which browsers must reach too, because they upload there | Web |
 | `ENGINE_TOKEN_PRIVATE_KEY` (one line of base64) | Web |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, optional | Web |
 | `PORT` (default 8080) | Engine |
 | `ENGINE_TOKEN_PUBLIC_KEY` (one line of base64) | Engine |
 | `WEB_ORIGIN` (default `http://localhost:3000`) | Engine |

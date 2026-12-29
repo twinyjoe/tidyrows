@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { finishUpload, startUpload } from "@/app/reports/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import {
   UploadError,
   uploadErrorText,
 } from "@/lib/upload";
+import { useIsReady } from "@/lib/use-is-ready";
 import { cn } from "@/lib/utils";
 
 type State =
@@ -137,8 +138,6 @@ function Problem({ text }: { text?: string }) {
   );
 }
 
-const noChanges = () => () => {};
-
 function FilePicker({
   label,
   onFile,
@@ -146,13 +145,7 @@ function FilePicker({
   label: string;
   onFile: (file: File) => void;
 }) {
-  // False until the page's code has loaded. A file chosen before that would be
-  // ignored without a word.
-  const isReady = useSyncExternalStore(
-    noChanges,
-    () => true,
-    () => false,
-  );
+  const isReady = useIsReady();
   return (
     // The real input is hidden but still takes the keyboard focus.
     <label

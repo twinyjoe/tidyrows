@@ -4,7 +4,7 @@
 
 A CSV data health checker. Upload a messy file, see what is wrong with it, fix it, and download a clean copy.
 
-**Status:** early development. You can open the report for a built-in sample file at `/demo`, create an account, upload a file and see its report. Cleaning and downloading come later.
+**Status:** early development. You can open the report for a built-in sample file at `/demo`, create an account or log in with Google or GitHub, upload a file and see its report. Cleaning and downloading come later.
 
 ## How it is built
 
@@ -92,6 +92,17 @@ Open <http://localhost:3000> and choose **Try the sample** to see a report. To c
 ```json
 { "status": "ok", "database": "up", "engine": "up" }
 ```
+
+### 6. Optional: log in with Google and GitHub
+
+Each button appears once its two keys are in `web/.env`. Without them, people log in with an email and password.
+
+| | Where to create the keys | Callback address |
+|---|---|---|
+| Google | Google Cloud Console, **Google Auth Platform**, **Clients**, type **Web application** | `http://localhost:3000/api/auth/callback/google` |
+| GitHub | **Settings**, **Developer settings**, **OAuth Apps** | `http://localhost:3000/api/auth/callback/github` |
+
+Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, then restart the web app. While the Google app is in testing, add your own address under **Audience**, **Test users**.
 
 ## Run the checks
 

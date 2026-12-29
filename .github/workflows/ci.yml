@@ -102,6 +102,11 @@ jobs:
       # The example key pair printed in RFC 8410, so it protects nothing.
       ENGINE_TOKEN_PRIVATE_KEY: MC4CAQAwBQYDK2VwBCIEINTuctv5E1hK1bbY8fdp+K06/nwoy/HU++CXqI9EdVhC
       ENGINE_TOKEN_PUBLIC_KEY: MCowBQYDK2VwAyEAGb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE=
+      # They only make the buttons appear. The tests never reach Google or GitHub.
+      GOOGLE_CLIENT_ID: ci-only
+      GOOGLE_CLIENT_SECRET: ci-only
+      GITHUB_CLIENT_ID: ci-only
+      GITHUB_CLIENT_SECRET: ci-only
       NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v7.0.1

@@ -1,5 +1,8 @@
 export const MIN_PASSWORD_LENGTH = 8;
 
+export const PROVIDER_NAMES = { google: "Google", github: "GitHub" } as const;
+export type LoginProvider = keyof typeof PROVIDER_NAMES;
+
 /** Turns Better Auth's error into words that say what to do next. */
 export function accountErrorText(error: { code?: string; status?: number }) {
   if (error.status === 429) {
@@ -20,5 +23,21 @@ export function accountErrorText(error: { code?: string; status?: number }) {
       return "Use at most 128 characters for the password.";
     default:
       return "That did not work. Wait a moment, then try again.";
+  }
+}
+
+/** The same for a Google or GitHub login that came back with "?error=". */
+export function providerErrorText(code: string) {
+  switch (code) {
+    case "access_denied":
+      return "The login was cancelled.";
+    case "account_not_linked":
+      // Never joined by itself: whoever made the first account may not own the
+      // address, because emails are not confirmed.
+      return "This email already has an account. Log in the way you did when you created it.";
+    case "email_not_found":
+      return "No email address was shared, so an account cannot be created. Sign up with an email and password instead.";
+    default:
+      return "That login did not work. Try again.";
   }
 }

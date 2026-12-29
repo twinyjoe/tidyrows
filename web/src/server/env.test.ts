@@ -51,3 +51,15 @@ test("does not repeat wrong values in the error", () => {
   expect(parse).toThrow(/DATABASE_URL.*BETTER_AUTH_SECRET/);
   expect(parse).not.toThrow(/hunter2|short-secret|broken-key/);
 });
+
+test("needs both keys of a login provider, or neither", () => {
+  const onlyId = { ...valid, GITHUB_CLIENT_ID: "some-id" };
+  expect(() => parseEnv(onlyId)).toThrow("GITHUB_CLIENT_SECRET is missing");
+
+  const onlySecret = { ...valid, GOOGLE_CLIENT_SECRET: "some-secret" };
+  expect(() => parseEnv(onlySecret)).toThrow("GOOGLE_CLIENT_ID is missing");
+  expect(() => parseEnv(onlySecret)).not.toThrow("some-secret");
+
+  const both = { ...onlyId, GITHUB_CLIENT_SECRET: "some-secret" };
+  expect(parseEnv(both).GITHUB_CLIENT_ID).toBe("some-id");
+});
