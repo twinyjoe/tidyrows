@@ -59,7 +59,7 @@ test("links every column to details that exist", () => {
 test("explains format counts that add up to more than the total", () => {
   const { problems } = report;
   const format = { ...problems.format, spaces: problems.format.spaces + 1 };
-  const note = "Some cells have two of these.";
+  const note = "Some cells have more than one of these.";
 
   expect(render().text).not.toContain(note);
   expect(render({ problems: { ...problems, format } }).text).toContain(note);
@@ -71,7 +71,14 @@ test("says so when there are no problems", () => {
       missing: { cellCount: 0, markers: [] },
       duplicates: { rowCount: 0, rows: [] },
       outliers: { cellCount: 0, skippedColumns: [] },
-      format: { cellCount: 0, spaces: 0, wrongType: 0, mixedDates: 0 },
+      format: {
+        cellCount: 0,
+        spaces: 0,
+        wrongType: 0,
+        mixedDates: 0,
+        mixedNumbers: 0,
+        footnotes: 0,
+      },
     },
   });
   expect(text).toContain("No problems found.");
@@ -106,7 +113,42 @@ test("warns only about the encoding that is a guess", () => {
   expect(render({ encoding: "windows-1252" }).text).toContain("Windows-1252");
 });
 
-test("a report saved before encodings were noted still opens", () => {
-  const old = { ...contract, encoding: undefined };
-  expect(reportSchema.parse(old).encoding).toBe("utf-8");
+test("names only the kinds of format problem that were found", () => {
+  const { text } = render();
+  expect(text).toContain(
+    "Found extra spaces (2), dates in another format (2), numbers in another format (1).",
+  );
+  expect(text).not.toContain("footnote");
+  expect(text).toContain("Another number format");
+});
+
+test("shows the currency of a column", () => {
+  const columns = report.columns.map((column) =>
+    column.type === "number"
+      ? { ...column, statistics: { ...column.statistics, currency: "$" } }
+      : column,
+  );
+  expect(render().text).toContain("Highest 900");
+  expect(render({ columns }).text).toContain("Highest $900");
+});
+
+test("a report saved by an older version still opens", () => {
+  const { spaces, wrongType, mixedDates, cellCount } = contract.problems.format;
+  const old = reportSchema.parse({
+    ...contract,
+    encoding: undefined,
+    problems: {
+      ...contract.problems,
+      format: { spaces, wrongType, mixedDates, cellCount },
+    },
+    columns: contract.columns.map((column) => ({
+      ...column,
+      statistics: column.statistics && {
+        ...column.statistics,
+        currency: undefined,
+      },
+    })),
+  });
+  expect(old.encoding).toBe("utf-8");
+  expect(old.problems.format).toMatchObject({ mixedNumbers: 0, footnotes: 0 });
 });

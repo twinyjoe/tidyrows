@@ -1,6 +1,7 @@
 use chrono::NaiveDate;
 use serde::Serialize;
 
+pub const CURRENCIES: [char; 5] = ['$', '€', '£', '¥', '₹'];
 const MISSING_MARKERS: [&str; 5] = ["NA", "N/A", "NULL", "NaN", "None"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -70,24 +71,110 @@ pub fn missing_marker(value: &str) -> Option<&'static str> {
         .find(|marker| marker.eq_ignore_ascii_case(value))
 }
 
-/// Accepts plain numbers such as `-4.50`. Currency, units and `1e5` are not.
-pub fn parse_number(value: &str) -> Option<f64> {
-    let value = value.trim();
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ParsedNumber {
+    pub value: f64,
+    /// Empty for a plain number such as `4.50`.
+    pub currency: Option<char>,
+}
+
+/// Accepts plain numbers such as `-4.50` and money such as `$1,200`. Units,
+/// `1e5` and `1,200` are not numbers. The last one is 1.2 in some countries.
+pub fn parse_number(value: &str) -> Option<ParsedNumber> {
+    let value = without_footnotes(value.trim());
+    let (value, currency) = match parse_money(value) {
+        Some((amount, currency)) => (amount, Some(currency)),
+        None => (parse_plain(value)?, None),
+    };
+    value
+        .is_finite()
+        .then_some(ParsedNumber { value, currency })
+}
+
+fn parse_plain(value: &str) -> Option<f64> {
     let digits = value.strip_prefix(['+', '-']).unwrap_or(value);
     let is_plain = match digits.split_once('.') {
         Some((whole, fraction)) => (whole.is_empty() || is_digits(whole)) && is_digits(fraction),
         None => is_digits(digits),
     };
+    is_plain.then(|| value.parse().ok())?
+}
 
-    if is_plain {
-        value.parse().ok().filter(|number: &f64| number.is_finite())
-    } else {
-        None
+/// Reads `$1,200.50`, `-$5`, `5 €` and `($5)`, which is how accountants write
+/// a negative amount. Three digits after a dot, as in `€1.200`, can be read two
+/// ways, so that is not a number.
+fn parse_money(value: &str) -> Option<(f64, char)> {
+    let in_brackets = value.strip_prefix('(').and_then(|v| v.strip_suffix(')'));
+    let value = in_brackets.unwrap_or(value);
+    let (value, minus_before) = strip_minus(value);
+
+    let currency = value
+        .chars()
+        .next()
+        .filter(|c| CURRENCIES.contains(c))
+        .or_else(|| value.chars().last().filter(|c| CURRENCIES.contains(c)))?;
+    let value = value
+        .strip_prefix(currency)
+        .or_else(|| value.strip_suffix(currency))?;
+    let (value, minus_after) = strip_minus(value.trim());
+
+    let (whole, fraction) = value.split_once('.').unwrap_or((value, "0"));
+    let mut groups = whole.split(',');
+    let first = groups.next()?;
+    let has_groups = whole.contains(',');
+    let is_amount = is_digits(first)
+        && (!has_groups || first.len() <= 3)
+        && groups.all(|group| group.len() == 3 && is_digits(group))
+        && is_digits(fraction)
+        && fraction.len() <= 2;
+    // More than one minus is a mistake.
+    let minus_count = [in_brackets.is_some(), minus_before, minus_after]
+        .into_iter()
+        .filter(|minus| *minus)
+        .count();
+    if !is_amount || minus_count > 1 {
+        return None;
+    }
+
+    let amount: f64 = value.replace(',', "").parse().ok()?;
+    Some((if minus_count == 1 { -amount } else { amount }, currency))
+}
+
+fn strip_minus(value: &str) -> (&str, bool) {
+    match value.strip_prefix('-') {
+        Some(rest) => (rest.trim_start(), true),
+        None => (value, false),
     }
 }
 
+/// Tables copied from web pages keep marks such as `7[2]` or `Tour †`. Gives
+/// the value without them, or the same value if it has none.
+pub fn without_footnotes(value: &str) -> &str {
+    let mut rest = value;
+    while let Some(shorter) = strip_footnote(rest.trim_end()) {
+        rest = shorter;
+    }
+    // A cell that is nothing but a mark, such as `[3]`, holds that on purpose.
+    if rest.len() == value.len() || rest.trim().is_empty() {
+        value
+    } else {
+        rest.trim_end()
+    }
+}
+
+fn strip_footnote(value: &str) -> Option<&str> {
+    if let Some(rest) = value.strip_suffix(['†', '‡', '*']) {
+        return Some(rest);
+    }
+    let (rest, mark) = value.strip_suffix(']')?.rsplit_once('[')?;
+    // Notes count from 1, so `items[0]` is not one.
+    let is_number = is_digits(mark) && mark.len() <= 3 && !mark.starts_with('0');
+    let is_letter = mark.len() == 1 && mark.bytes().all(|byte| byte.is_ascii_lowercase());
+    (is_number || is_letter).then_some(rest)
+}
+
 pub fn parse_date(value: &str) -> Option<ParsedDate> {
-    let value = value.trim();
+    let value = without_footnotes(value.trim());
     let certain = |format, date| ParsedDate {
         format,
         date: Some(date),
@@ -146,7 +233,7 @@ fn split_digits(value: &str, separator: char) -> Option<[&str; 3]> {
 
 /// Codes such as `00123` look like numbers but would lose their zeros.
 fn is_code(value: &str) -> bool {
-    let value = value.trim();
+    let value = without_footnotes(value.trim());
     value.len() > 1 && value.starts_with('0') && is_digits(value)
 }
 
@@ -174,17 +261,103 @@ mod tests {
         assert_eq!(missing_marker("  "), Some("empty"));
     }
 
+    fn number(value: &str) -> Option<(f64, Option<char>)> {
+        parse_number(value).map(|number| (number.value, number.currency))
+    }
+
     #[test]
-    fn reads_plain_numbers_only() {
+    fn reads_plain_numbers() {
         for (value, expected) in [("3", 3.0), (" -4.50 ", -4.5), ("+1", 1.0), (".5", 0.5)] {
-            assert_eq!(parse_number(value), Some(expected), "{value:?}");
+            assert_eq!(number(value), Some((expected, None)), "{value:?}");
         }
         for value in [
-            "$4.50", "two", "1 cup", "1,200", "1e5", "inf", "5.", ".", "-", "1.2.3",
+            "two", "1 cup", "1,200", "1e5", "inf", "5.", ".", "-", "1.2.3",
         ] {
-            assert_eq!(parse_number(value), None, "{value:?}");
+            assert_eq!(number(value), None, "{value:?}");
         }
-        assert_eq!(parse_number(&"9".repeat(400)), None, "too large to hold");
+        assert_eq!(number(&"9".repeat(400)), None, "too large to hold");
+        assert_eq!(number(&format!("${}", "9".repeat(400))), None);
+    }
+
+    #[test]
+    fn reads_money() {
+        for (value, amount, currency) in [
+            ("$4.50", 4.5, '$'),
+            ("$780,000,000", 780_000_000.0, '$'),
+            ("$1200", 1200.0, '$'),
+            (" € 5 ", 5.0, '€'),
+            ("1,200.5 €", 1200.5, '€'),
+            ("-£5", -5.0, '£'),
+            ("£-5", -5.0, '£'),
+            ("($1,200.50)", -1200.5, '$'),
+            ("$229,100,000[b]", 229_100_000.0, '$'),
+        ] {
+            assert_eq!(number(value), Some((amount, Some(currency))), "{value:?}");
+        }
+    }
+
+    #[test]
+    fn never_guesses_an_amount() {
+        for value in [
+            "€1.200",
+            "€4,50",
+            "€1.200,50",
+            "$1,20",
+            "$1234,567",
+            "$,500",
+            "$",
+            "$ ",
+            "$$5",
+            "$5$",
+            "-($5)",
+            "-$-5",
+            "(5)",
+            "$5 each",
+            "US$5",
+            "$.5",
+            "$5.",
+        ] {
+            assert_eq!(number(value), None, "{value:?}");
+        }
+    }
+
+    #[test]
+    fn finds_footnote_marks_at_the_end() {
+        for (value, rest) in [
+            ("7[2]", "7"),
+            ("Tour ‡[4][a]", "Tour"),
+            ("Tour †", "Tour"),
+            ("Tour *", "Tour"),
+            ("12* ", "12"),
+        ] {
+            assert_eq!(without_footnotes(value), rest, "{value:?}");
+        }
+        for value in [
+            "[3]",
+            "[15][16]",
+            "*",
+            "**",
+            "Tour",
+            "Tour ",
+            "items[0]",
+            "a[12",
+            "Anna [Lee]",
+            "[2] Tour",
+            "x[1234]",
+            "x[]",
+            "M*A*S*H",
+            "",
+        ] {
+            assert_eq!(without_footnotes(value), value, "{value:?}");
+        }
+    }
+
+    #[test]
+    fn footnote_marks_do_not_change_the_type() {
+        assert_eq!(detect_type(["1", "2[4]", "3[a]"]), ColumnType::Number);
+        assert_eq!(detect_type(["2026-09-01[1]"]), ColumnType::Date);
+        assert_eq!(detect_type(["[1]", "[2]"]), ColumnType::Text);
+        assert_eq!(detect_type(["007[1]", "8"]), ColumnType::Text);
     }
 
     #[test]

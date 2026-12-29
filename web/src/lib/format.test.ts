@@ -7,6 +7,9 @@ test("keeps small numbers readable", () => {
   expect(formatNumber(0.0012345)).toBe("0.00123");
   expect(formatNumber(0)).toBe("0");
   expect(formatNumber(null)).toBe("Not available");
+  expect(formatNumber(780_000_000, "$")).toBe("$780,000,000");
+  expect(formatNumber(-1234.5, "€")).toBe("-€1,234.5");
+  expect(formatNumber(null, "$")).toBe("Not available");
 });
 
 test("shows 100% only when nothing is wrong", () => {

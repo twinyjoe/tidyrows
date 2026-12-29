@@ -20,6 +20,8 @@ const columnFields = {
         "spaces",
         "wrongType",
         "mixedDates",
+        "mixedNumbers",
+        "footnote",
       ]),
       row: count,
       value: z.string(),
@@ -32,6 +34,8 @@ const columnSchema = z.discriminatedUnion("type", [
     ...columnFields,
     type: z.literal("number"),
     statistics: z.object({
+      // Reports with score version 1 read money as text.
+      currency: z.string().nullable().default(null),
       min: decimal,
       max: decimal,
       mean: decimal,
@@ -96,6 +100,9 @@ export const reportSchema = z.object({
       spaces: count,
       wrongType: count,
       mixedDates: count,
+      // Reports with score version 1 do not have these.
+      mixedNumbers: count.default(0),
+      footnotes: count.default(0),
     }),
   }),
   columns: z.array(columnSchema),

@@ -12,10 +12,15 @@ export function formatCount(count: number) {
   return whole.format(count);
 }
 
-/** Two decimals, or three digits for small values such as 0.00123. */
-export function formatNumber(value: number | null) {
+/**
+ * Two decimals, or three digits for small values such as 0.00123.
+ * `formatNumber(-5, "$")` gives "-$5".
+ */
+export function formatNumber(value: number | null, currency?: string | null) {
   if (value === null) return "Not available";
-  return (Math.abs(value) < 1 ? small : decimals).format(value);
+  const text = (Math.abs(value) < 1 ? small : decimals).format(value);
+  if (!currency) return text;
+  return value < 0 ? text.replace("-", `-${currency}`) : currency + text;
 }
 
 export function formatPercent(ratio: number) {

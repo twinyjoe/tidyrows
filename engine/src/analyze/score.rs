@@ -2,8 +2,9 @@ use serde::Serialize;
 
 use super::problems::Problems;
 
-/// Raise this when the formula changes, so old scores still make sense.
-const VERSION: u32 = 1;
+/// Raise this when the formula or a problem is defined differently, so old scores
+/// still make sense. Version 2 reads money and reports footnote marks.
+const VERSION: u32 = 2;
 
 #[derive(Debug, Serialize)]
 pub struct Score {

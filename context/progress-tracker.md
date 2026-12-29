@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is in progress on the `accounts-upload` branch.
 **Last updated:** 29 December 2026
-**Now:** Joe reviews milestone 2, step 6.
-**Next:** read money as numbers and report footnote marks, then milestone 2, step 7.
+**Now:** Joe reviews milestone 2, step 6 and the money and footnote rules.
+**Next:** milestone 2, step 7.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -45,6 +45,7 @@ Done when a visitor can open the demo and see a correct report.
 - [x] 4. Upload page with progress and cancel
 - [x] 5. Run analysis as a job, save the report and show it
 - [x] 6. Handle bad, empty and oversized files, and encodings other than UTF-8
+- [x] Extra: read money as numbers and report footnote marks. Joe asked for this after testing a real file.
 - [ ] 7. Browser test of an upload, in CI
 - [ ] 8. Log in with Google and GitHub, then open the pull request. Joe creates the keys.
 
@@ -107,6 +108,7 @@ Done when a stranger can use the live demo and open a shared report.
 | 28 Dec 2026 | Charts wait for milestone 3. The demo analysis runs once, without a job. | Joe |
 | 28 Dec 2026 | Uploads may be up to 100 MB at first. Measure memory use before launch, then adjust. | Joe |
 | 28 Dec 2026 | Log in with email and password, Google or GitHub | Joe |
+| 29 Dec 2026 | Money counts as a number, and footnote marks are a format problem. Scores are now version 2. | Joe |
 
 ## Known risks
 
@@ -118,6 +120,7 @@ Done when a stranger can use the live demo and open a shared report.
 - **Unfinished uploads:** a cancelled or failed upload leaves a record that still waits for its file. If the engine is killed during an upload, a partial file can stay on disk. If someone cancels just as the file is saved, the whole file stays. Remove all three when reports can be deleted (milestone 3).
 - **Large files:** the whole file is held in memory. One of 104 MB needed 480 MB, and two can run at once, so the host needs more than 1 GB or a lower limit.
 - **Quotation marks inside values:** a file with a value such as `5" pipe` without quotes around it is refused, although Excel accepts it.
+- **Star ratings:** `5*` looks like a number with a footnote mark, so a column of these is reported as format problems.
 - **Polars changes:** its Rust API changes between minor versions. Keep it pinned.
 - **Ambiguous dates:** `03/04/2026` has two readings. Ask the user, never guess.
 

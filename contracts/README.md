@@ -23,6 +23,7 @@ The web app starts an analysis with `POST /datasets/{id}/analysis`, which answer
 
 In a report:
 
+- `currency` is the symbol most numbers in a column have, or `null` for plain numbers. Numbers with another symbol count as `mixedNumbers` and are left out of the statistics.
 - `encoding` is `utf-8`, `utf-16` or `windows-1252`. The last one is a guess.
 - Column names are as written in the file, so they can repeat or be blank.
 - Row numbers match a spreadsheet: the header is row 1, so the first data row is 2.

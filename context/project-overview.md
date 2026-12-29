@@ -47,7 +47,10 @@ TidyRows is a CSV data health checker. You upload a messy file, see what is wron
 A column is a number or a date when at least 80% of its filled cells fit. Otherwise it is text. A column with no filled cells is empty.
 
 - A column with codes such as `00123` is text, even if every value looks like a number.
-- `$4.50`, `two` and `1 cup` are not numbers.
+- Money such as `$4.50`, `$1,200`, `5 €` or `($5)` is a number. The symbols are `$`, `€`, `£`, `¥` and `₹`. `two` and `1 cup` are not numbers.
+- `1,200` without a currency and `€1.200` can each be read two ways, so they are not numbers.
+- A column has one main number format: plain, or one currency. Only cells in that format count in its statistics and outliers.
+- A footnote mark at the end, such as `7[2]` or `12*`, does not change the type.
 - A slash date such as `03/04/2026` counts as a date, but it can be read two ways. The report counts these and leaves them out of the earliest and latest date.
 
 ## How problems are defined (Proposed)
@@ -55,7 +58,7 @@ A column is a number or a date when at least 80% of its filled cells fit. Otherw
 - **Missing:** an empty cell, a cell with only spaces, or one of `NA`, `N/A`, `NULL`, `NaN`, `None` in any letter case. The report lists which markers it matched, because a value such as `NA` can be real data.
 - **Duplicate:** a row identical to an earlier row in every column. The first one is kept. The report uses the raw values. Cleaning removes duplicates after format fixes, so it can find more than the report did, and the preview says so.
 - **Outlier:** a numeric value below Q1 − 1.5 × IQR or above Q3 + 1.5 × IQR. Quartiles use linear interpolation, like Excel's `QUARTILE.INC`. If the IQR is 0 the check is skipped and the report says so. An outlier is a value to look at, not proof of an error.
-- **Format problem:** leading, trailing or repeated spaces, a value that does not match its column's detected type, or a date in a different format from most of its column. A cell with two of these counts once.
+- **Format problem:** leading, trailing or repeated spaces, a value that does not match its column's detected type, a date or number in a different format from most of its column, or a footnote mark at the end: `[2]`, `[b]`, `†`, `‡` or `*`. A cell that is only a mark, such as `[2]`, is not a problem. A cell with several of these counts once.
 
 ### Quality score
 
@@ -72,7 +75,7 @@ Score = the sum of weight × ratio, rounded to a whole number. If a part has not
 
 Example: 95% complete, 98% unique, 90% consistent and 99% free of outliers gives 38 + 24.5 + 22.5 + 9.9 = 94.9, shown as **95**.
 
-Store a `scoreVersion` with each report, so old scores still make sense if the formula changes.
+Store a `scoreVersion` with each report, so old scores still make sense if the formula or a definition changes. Version 2 (29 December 2026) reads money as numbers and reports footnote marks.
 
 ## Cleaning options (Proposed)
 

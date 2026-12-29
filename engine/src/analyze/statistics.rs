@@ -17,6 +17,8 @@ pub enum Statistics {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NumberStatistics {
+    /// Empty for plain numbers.
+    currency: Option<char>,
     min: f64,
     max: f64,
     mean: f64,
@@ -41,7 +43,7 @@ impl OutlierLimits {
 }
 
 impl NumberStatistics {
-    pub fn new(mut numbers: Vec<f64>) -> Self {
+    pub fn new(mut numbers: Vec<f64>, currency: Option<char>) -> Self {
         numbers.sort_unstable_by(f64::total_cmp);
 
         let count = numbers.len() as f64;
@@ -52,6 +54,7 @@ impl NumberStatistics {
         let iqr = third_quartile - first_quartile;
 
         Self {
+            currency,
             min: quantile(&numbers, 0.0),
             max: quantile(&numbers, 1.0),
             mean,
@@ -133,7 +136,7 @@ mod tests {
     #[test]
     fn quartiles_match_excel() {
         // QUARTILE.INC of 1, 2, 3, 4 gives 1.75, 2.5 and 3.25.
-        let statistics = NumberStatistics::new(vec![4.0, 1.0, 3.0, 2.0]);
+        let statistics = NumberStatistics::new(vec![4.0, 1.0, 3.0, 2.0], None);
         assert_eq!(statistics.first_quartile, 1.75);
         assert_eq!(statistics.median, 2.5);
         assert_eq!(statistics.third_quartile, 3.25);
@@ -142,7 +145,7 @@ mod tests {
     #[test]
     fn a_value_on_the_limit_is_not_an_outlier() {
         // Quartiles 2 and 4, so the limits are -1 and 7.
-        let limits = NumberStatistics::new(vec![1.0, 2.0, 3.0, 4.0, 5.0])
+        let limits = NumberStatistics::new(vec![1.0, 2.0, 3.0, 4.0, 5.0], None)
             .outlier_limits
             .unwrap();
         for (number, expected) in [(-1.1, true), (-1.0, false), (7.0, false), (7.1, true)] {
@@ -152,17 +155,17 @@ mod tests {
 
     #[test]
     fn equal_quartiles_give_no_limits() {
-        let statistics = NumberStatistics::new(vec![5.0, 5.0, 5.0, 5.0, 900.0]);
+        let statistics = NumberStatistics::new(vec![5.0, 5.0, 5.0, 5.0, 900.0], None);
         assert!(statistics.outlier_limits.is_none());
     }
 
     #[test]
     fn one_number_and_no_numbers_are_safe() {
-        let one = NumberStatistics::new(vec![7.0]);
+        let one = NumberStatistics::new(vec![7.0], None);
         assert_eq!((one.min, one.median, one.max), (7.0, 7.0, 7.0));
         assert_eq!(one.standard_deviation, 0.0);
 
-        let none = serde_json::to_value(NumberStatistics::new(vec![])).unwrap();
+        let none = serde_json::to_value(NumberStatistics::new(vec![], None)).unwrap();
         assert!(none["mean"].is_null() && none["median"].is_null());
     }
 
