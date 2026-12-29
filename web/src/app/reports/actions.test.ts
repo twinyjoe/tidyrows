@@ -12,6 +12,7 @@ import {
 } from "vitest";
 
 import {
+  deleteReport,
   finishUpload,
   retryAnalysis,
   startUpload,
@@ -133,9 +134,24 @@ test("another user cannot start a check", async () => {
   expect(globalThis.fetch).not.toHaveBeenCalled();
 });
 
-test("visitors cannot start or finish an upload", async () => {
+test("only the owner can delete a report", async () => {
+  const { datasetId } = await startUpload(file);
+  // `redirect` works by throwing.
+  session.userId = ben;
+  await expect(deleteReport(datasetId)).rejects.toThrow("NEXT_REDIRECT");
+  expect(globalThis.fetch).not.toHaveBeenCalled();
+  expect(await getDataset(ana, datasetId)).not.toBeNull();
+
+  session.userId = ana;
+  await expect(deleteReport(datasetId)).rejects.toThrow("NEXT_REDIRECT");
+  const count = await prisma.dataset.count({ where: { id: datasetId } });
+  expect(count).toBe(0);
+});
+
+test("visitors cannot start or finish an upload, or delete a report", async () => {
   session.userId = null;
   await expect(startUpload(file)).rejects.toThrow("login");
   await expect(finishUpload(randomUUID())).rejects.toThrow("login");
   await expect(retryAnalysis(randomUUID())).rejects.toThrow("login");
+  await expect(deleteReport(randomUUID())).rejects.toThrow("login");
 });

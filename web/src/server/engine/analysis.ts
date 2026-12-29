@@ -21,10 +21,10 @@ export type Analysis = z.infer<typeof analysisSchema>;
 
 /** Starts the analysis. Doing it twice is harmless. */
 export async function startEngineAnalysis(datasetId: string) {
-  await askEngine("POST", datasetId, "analysis", "analyze");
+  await askEngine("POST", datasetId, "/analysis", "analyze");
 }
 
 export async function getEngineAnalysis(datasetId: string): Promise<Analysis> {
-  const response = await askEngine("GET", datasetId, "analysis", "status");
+  const response = await askEngine("GET", datasetId, "/analysis", "status");
   return analysisSchema.parse(await response.json());
 }

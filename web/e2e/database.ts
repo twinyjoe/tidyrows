@@ -12,6 +12,11 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 // touches the files of your own server.
 const storedFiles = "../engine/data/e2e/datasets";
 
+/** Says whether anything is still stored for a file. */
+export function hasStoredFiles(datasetId: string) {
+  return existsSync(join(storedFiles, datasetId));
+}
+
 /** Removes a test account and its files, so nothing stays on this computer. */
 export async function deleteUser(email: string) {
   const prisma = new PrismaClient({

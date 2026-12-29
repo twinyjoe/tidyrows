@@ -35,6 +35,7 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 - One row for each file, newest first: name, result, rows, size and upload time in the reader's own time zone. A phone shows the name, result and time.
 - The result is the score with its label and icon, or words such as "Checking the file".
 - An upload that never finished is left out.
+- Each row has a delete button, and so has the report page. A dialog asks first and says that it cannot be undone. While the stored files cannot be deleted, the row stays and says "Being deleted".
 
 ## Clean page
 

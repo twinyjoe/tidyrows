@@ -44,6 +44,14 @@ test("says so when a file has no score or no report", () => {
   expect(status("uploaded")).toContain("Not checked yet");
 });
 
+test("a file that is being deleted cannot be opened or deleted again", () => {
+  const { html, text } = render({ status: "deleting" });
+  expect(text).toContain("Being deleted");
+  expect(html).not.toContain("href=");
+  expect(html).not.toContain("Delete orders.csv");
+  expect(render().html).toContain("Delete orders.csv");
+});
+
 test("shows a file name as text, never as HTML", () => {
   const { html } = render({ originalName: "<script>alert(1)</script>.csv" });
   expect(html).not.toContain("<script>");

@@ -1,0 +1,93 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
+
+import { loadReport, loadReportList, startAnalysis } from "@/server/analysis";
+import { prisma } from "@/server/data/client";
+import { createDataset, markUploaded } from "@/server/data/datasets";
+import { deleteDataset } from "@/server/deletion";
+
+import report from "../../../contracts/report.json";
+
+const ana = `test-ana-${randomUUID()}`;
+const ben = `test-ben-${randomUUID()}`;
+
+beforeAll(() =>
+  prisma.user.createMany({
+    data: [ana, ben].map((id) => ({
+      id,
+      name: "Test",
+      email: `${id}@example.com`,
+    })),
+  }),
+);
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+afterAll(async () => {
+  const users = [ana, ben];
+  await prisma.dataset.deleteMany({ where: { userId: { in: users } } });
+  await prisma.user.deleteMany({ where: { id: { in: users } } });
+  await prisma.$disconnect();
+});
+
+function engineAnswers(status: number, body?: object) {
+  return vi
+    .spyOn(globalThis, "fetch")
+    .mockClear()
+    .mockImplementation(
+      async () => new Response(body ? JSON.stringify(body) : null, { status }),
+    );
+}
+
+async function finishedReport() {
+  const file = { originalName: "orders.csv", sizeBytes: 10 };
+  const { id } = await createDataset(ana, file);
+  await markUploaded(ana, id);
+  engineAnswers(202);
+  await startAnalysis(ana, id);
+  engineAnswers(200, { status: "done", report });
+  await loadReport(ana, id);
+  return id;
+}
+
+const inList = async (id: string) =>
+  (await loadReportList(ana)).find((item) => item.id === id);
+
+test("deletes the stored files, the report and the record", async () => {
+  const id = await finishedReport();
+  const engine = engineAnswers(204);
+  await deleteDataset(ana, id);
+
+  expect(engine).toHaveBeenCalledTimes(1);
+  expect(await prisma.dataset.count({ where: { id } })).toBe(0);
+  expect(await prisma.report.count({ where: { datasetId: id } })).toBe(0);
+});
+
+test("another user can delete neither the record nor the files", async () => {
+  const id = await finishedReport();
+  const engine = engineAnswers(204);
+  await deleteDataset(ben, id);
+  await deleteDataset(ben, randomUUID());
+
+  expect(engine).not.toHaveBeenCalled();
+  expect((await loadReport(ana, id))?.report).toEqual(report);
+});
+
+test("keeps the record until the stored files are really gone", async () => {
+  const id = await finishedReport();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+
+  engineAnswers(500);
+  await deleteDataset(ana, id);
+  expect(await loadReport(ana, id)).toBeNull();
+  // Opening the list tries again, and says so while it does not work.
+  expect(await inList(id)).toMatchObject({ status: "deleting" });
+
+  // Someone else's visit does not touch it.
+  const engine = engineAnswers(204);
+  await loadReportList(ben);
+  expect(engine).not.toHaveBeenCalled();
+
+  expect(await inList(id)).toBeUndefined();
+  expect(await prisma.dataset.count({ where: { id } })).toBe(0);
+});

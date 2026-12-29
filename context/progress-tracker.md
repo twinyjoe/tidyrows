@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is in progress on the `history` branch.
 **Last updated:** 29 December 2026
-**Now:** milestone 3, step 3.
-**Next:** milestone 3, step 4.
+**Now:** milestone 3, step 4.
+**Next:** milestone 3, step 5.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -55,7 +55,7 @@ Done when a user can upload their own file and nobody else can reach it.
 
 - [x] 1. List your own reports at `/reports` and reopen them. Let the browser tests run on other ports.
 - [x] 2. Engine deletes everything stored for one file, with a short-lived `delete` token
-- [ ] 3. Delete a report, its record and its stored files, after a confirmation
+- [x] 3. Delete a report, its record and its stored files, after a confirmation
 - [ ] 4. Clean up what cancelled, failed and interrupted uploads leave behind. Cancelled and failed ones go at once, the rest after 24 hours, when their owner opens the list.
 - [ ] 5. Engine adds grouped chart data to the report. Reports saved earlier still open, with a note instead of charts.
 - [ ] 6. Finish the column details: charts with a tooltip and a table, and a small chart in the column table
@@ -97,6 +97,7 @@ Done when a stranger can use the live demo and open a shared report.
 | 5 | Is password reset in the first version? It needs an email service. | Add it before the public launch | Milestone 5 |
 | 6 | How long are files kept? | Delete files after 30 days and keep the report | Milestone 5 |
 | 7 | What may a shared report show? | Score, problem counts, charts of those counts and column names, but no cell values | Milestone 5 |
+| 9 | Should words such as `ERROR` and `UNKNOWN` count as missing values? Now they do not, so a text column full of them looks clean. | Yes, and list them in the report like the other markers. Scores become version 3. | Milestone 4 |
 
 ## Decision log
 

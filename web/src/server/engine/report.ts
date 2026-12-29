@@ -112,7 +112,7 @@ export type Report = z.infer<typeof reportSchema>;
 
 /** Gets the report for the built-in demo file. Everyone may see it. */
 export async function getSampleReport(): Promise<Report> {
-  const response = await askEngine("GET", "sample", "report", "analyze");
+  const response = await askEngine("GET", "sample", "/report", "analyze");
   // Zod's own error names fields but not values, so it is safe to log.
   return reportSchema.parse(await response.json());
 }

@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { expect, test as base, type Page } from "@playwright/test";
 
-import { deleteUser } from "./database";
+import { deleteUser, hasStoredFiles } from "./database";
 
 const test = base.extend<{ newUser: () => Promise<Page> }>({
   /** Signs up a new person in a browser window of their own. */
@@ -88,6 +88,45 @@ test("only the owner can open the report of an upload", async ({
 
   await visitor.goto(owner.url());
   await expect(visitor).toHaveURL("/login");
+});
+
+test("a report can be deleted from its page and from the list", async ({
+  newUser,
+}) => {
+  const page = await newUser();
+  const dialog = page.getByRole("alertdialog");
+  const heading = page.getByRole("heading", { name: "Your reports" });
+  const upload = async () => {
+    await choose(page, smallOrders);
+    await expect(page.getByText("85 out of 100")).toBeVisible();
+    return page.url().split("/").at(-1)!;
+  };
+
+  const first = await upload();
+  await page.getByRole("button", { name: "Delete report" }).click();
+  await expect(dialog).toContainText("small-orders.csv");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  expect(hasStoredFiles(first)).toBe(true);
+
+  await page.getByRole("button", { name: "Delete report" }).click();
+  await dialog.getByRole("button", { name: "Delete report" }).click();
+  await expect(page).toHaveURL("/reports");
+  await expect(page.getByText("You have no reports yet.")).toBeVisible();
+  expect(hasStoredFiles(first)).toBe(false);
+  expect((await page.request.get(`/reports/${first}`)).status()).toBe(404);
+
+  // From the list, with only the keyboard.
+  const second = await upload();
+  await page.getByRole("link", { name: "Your reports" }).click();
+  await page.getByRole("button", { name: "Delete small-orders.csv" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("You have no reports yet.")).toBeVisible();
+  await expect(heading).toBeFocused();
+  expect(hasStoredFiles(second)).toBe(false);
 });
 
 test("an upload shows its progress and can be cancelled", async ({

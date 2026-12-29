@@ -8,8 +8,10 @@ import {
   getReport,
   listDatasets,
   markAnalyzing,
+  markDeleting,
   markFailed,
   markUploaded,
+  removeDataset,
   saveReport,
 } from "@/server/data/datasets";
 import { reportSchema } from "@/server/engine/report";
@@ -171,6 +173,45 @@ test("a failed analysis can start again", async () => {
     errorCode: null,
     errorDetails: null,
   });
+});
+
+test("only the owner can delete a file and its report", async () => {
+  const { id } = await createDataset(ana, file);
+  await markUploaded(ana, id);
+  await markAnalyzing(ana, id);
+  await saveReport(ana, id, report);
+
+  expect(await markDeleting(ben, id)).toBe(false);
+  await removeDataset(ben, id);
+  // Without the mark, the stored files could still be there.
+  await removeDataset(ana, id);
+  expect(await getReport(ana, id)).toEqual(report);
+
+  expect(await markDeleting(ana, id)).toBe(true);
+  await removeDataset(ben, id);
+  expect(await prisma.dataset.count({ where: { id } })).toBe(1);
+
+  await removeDataset(ana, id);
+  expect(await prisma.dataset.count({ where: { id } })).toBe(0);
+  expect(await prisma.report.count({ where: { datasetId: id } })).toBe(0);
+});
+
+test("a file marked for deletion looks missing and stays marked", async () => {
+  const { id } = await createDataset(ana, file);
+  await markUploaded(ana, id);
+  await markAnalyzing(ana, id);
+  await saveReport(ana, id, report);
+  await markDeleting(ana, id);
+
+  expect(await getDataset(ana, id)).toBeNull();
+  expect(await getReport(ana, id)).toBeNull();
+
+  expect(await markUploaded(ana, id)).toBe(false);
+  await markAnalyzing(ana, id);
+  await saveReport(ana, id, report);
+  await markFailed(ana, id, { code: "INTERNAL" });
+  const list = await listDatasets(ana);
+  expect(list.find((item) => item.id === id)?.status).toBe("deleting");
 });
 
 test("a user with files cannot be deleted, which would lose track of them", async () => {

@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 
 import { fileProblem } from "@/lib/upload";
 import { startAnalysis } from "@/server/analysis";
+import { deleteDataset } from "@/server/deletion";
 import { createDataset, markUploaded } from "@/server/data/datasets";
 import { createUploadToken } from "@/server/engine/token";
 import { env } from "@/server/env";
@@ -46,6 +48,15 @@ export async function finishUpload(datasetId: string) {
 export async function retryAnalysis(datasetId: string) {
   const user = await requireUser();
   return tryToStart(user.id, z.uuid().parse(datasetId));
+}
+
+/** Deletes a file and its report, then shows the list without it. */
+export async function deleteReport(datasetId: string) {
+  const user = await requireUser();
+  await deleteDataset(user.id, z.uuid().parse(datasetId));
+  revalidatePath("/reports");
+  // Replaces the page, so the back button does not lead to a missing report.
+  redirect("/reports", RedirectType.replace);
 }
 
 async function tryToStart(userId: string, datasetId: string) {

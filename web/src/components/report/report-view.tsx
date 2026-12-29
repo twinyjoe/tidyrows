@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { ColumnDetails } from "@/components/report/column-details";
 import { ColumnTable } from "@/components/report/column-table";
 import { Problems } from "@/components/report/problems";
@@ -10,10 +12,13 @@ export function ReportView({
   fileName,
   note,
   report,
+  actions,
 }: {
   fileName: string;
   note?: string;
   report: Report;
+  /** What the owner can do with this report. */
+  actions?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-12">
@@ -33,6 +38,7 @@ export function ReportView({
             and upload it again.
           </p>
         )}
+        {actions && <div className="mt-4 flex flex-wrap gap-3">{actions}</div>}
       </header>
       <Score score={report.score} />
       <Problems report={report} />

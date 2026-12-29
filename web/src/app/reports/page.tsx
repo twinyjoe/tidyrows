@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { ButtonLink } from "@/components/button-link";
 import { LogoutButton } from "@/components/account/logout-button";
+import { LIST_HEADING_ID } from "@/components/report/delete-button";
 import { RefreshWhileWaiting } from "@/components/report/refresh-while-waiting";
 import { ReportList } from "@/components/report/report-list";
 import { SiteHeader } from "@/components/site-header";
@@ -22,7 +23,13 @@ export default async function ReportsPage() {
         <LogoutButton />
       </SiteHeader>
       <main className="flex flex-col items-start gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">Your reports</h1>
+        <h1
+          id={LIST_HEADING_ID}
+          tabIndex={-1}
+          className="text-3xl font-semibold tracking-tight outline-none"
+        >
+          Your reports
+        </h1>
         {items.length === 0 && (
           <p>
             You have no reports yet. Upload a file to see what is wrong with it,

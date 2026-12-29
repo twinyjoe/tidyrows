@@ -6,6 +6,7 @@ import {
   markFailed,
   saveReport,
 } from "@/server/data/datasets";
+import { finishDeletion } from "@/server/deletion";
 import {
   getEngineAnalysis,
   startEngineAnalysis,
@@ -44,15 +45,19 @@ export async function loadReport(userId: string, datasetId: string) {
 }
 
 /**
- * Lists a user's files, newest first. Analyses that were still running are
- * asked about first, so the list is right without opening each report.
+ * Lists a user's files, newest first. Before that, it asks about analyses that
+ * were still running and tries again to finish deletions, so the list is right.
  */
 export async function loadReportList(userId: string) {
   const datasets = await listDatasets(userId);
   const running = datasets.filter(({ status }) => status === "analyzing");
-  if (running.length === 0) return datasets;
+  const deleting = datasets.filter(({ status }) => status === "deleting");
+  if (running.length + deleting.length === 0) return datasets;
 
-  await Promise.all(running.map(({ id }) => saveResult(userId, id)));
+  await Promise.all([
+    ...running.map(({ id }) => saveResult(userId, id)),
+    ...deleting.map(({ id }) => finishDeletion(userId, id)),
+  ]);
   return listDatasets(userId);
 }
 

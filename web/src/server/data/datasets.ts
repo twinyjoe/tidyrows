@@ -20,8 +20,11 @@ export function createDataset(
   });
 }
 
+/** A deleted file counts as missing, even while its stored files still exist. */
 export function getDataset(userId: string, datasetId: string) {
-  return prisma.dataset.findFirst({ where: { id: datasetId, userId } });
+  return prisma.dataset.findFirst({
+    where: { id: datasetId, userId, status: { not: "deleting" } },
+  });
 }
 
 /**
@@ -118,7 +121,29 @@ export async function saveReport(
 
 export async function getReport(userId: string, datasetId: string) {
   const report = await prisma.report.findFirst({
-    where: { datasetId, dataset: { userId } },
+    where: { datasetId, dataset: { userId, status: "ready" } },
   });
   return report && reportSchema.parse(report.summary);
+}
+
+/**
+ * Notes that a file has to go, whatever happens to it now. No other status can
+ * follow. Gives false if there is no such record.
+ */
+export async function markDeleting(userId: string, datasetId: string) {
+  const { count } = await prisma.dataset.updateMany({
+    where: { id: datasetId, userId },
+    data: { status: "deleting" },
+  });
+  return count === 1;
+}
+
+/**
+ * Removes a record and its report. Call it only when the stored files are gone,
+ * because nothing else knows about them.
+ */
+export async function removeDataset(userId: string, datasetId: string) {
+  await prisma.dataset.deleteMany({
+    where: { id: datasetId, userId, status: "deleting" },
+  });
 }
