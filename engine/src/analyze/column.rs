@@ -44,12 +44,9 @@ pub fn analyze_column(name: &str, cells: &StringChunked, problems: &mut Problems
     let statistics = match column_type {
         ColumnType::Empty => None,
         ColumnType::Number => {
-            let numbers: Vec<ParsedNumber> = filled().filter_map(parse_number).collect();
-            currency = most_common_currency(&numbers);
-            // Dollars and euros cannot be compared, so only the main format counts.
-            let comparable = numbers.iter().filter(|number| number.currency == currency);
-            let mut numbers =
-                NumberStatistics::new(comparable.map(|number| number.value).collect(), currency);
+            let comparable;
+            (comparable, currency) = comparable_numbers(filled());
+            let mut numbers = NumberStatistics::new(comparable, currency);
             numbers.currencies = currencies_in(filled());
             limits = numbers.outlier_limits;
             if limits.is_none() {
@@ -138,6 +135,15 @@ pub fn analyze_column(name: &str, cells: &StringChunked, problems: &mut Problems
 
 fn has_extra_spaces(value: &str) -> bool {
     value.trim() != value || value.contains("  ")
+}
+
+/// The numbers in the main format of a column, and its currency. Dollars and
+/// euros cannot be compared, so the others are left out.
+pub fn comparable_numbers<'a>(values: impl Iterator<Item = &'a str>) -> (Vec<f64>, Option<char>) {
+    let numbers: Vec<ParsedNumber> = values.filter_map(parse_number).collect();
+    let currency = most_common_currency(&numbers);
+    let comparable = numbers.iter().filter(|n| n.currency == currency);
+    (comparable.map(|number| number.value).collect(), currency)
 }
 
 /// A tie goes to plain numbers, then to the earlier currency in the list.

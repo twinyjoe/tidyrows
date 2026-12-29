@@ -2,8 +2,11 @@ use std::borrow::Cow;
 
 use polars::prelude::*;
 
-use super::cell::{Parts, change_cells};
-use crate::analyze::types::{DateOrder, is_missing, parse_date, slash_date_in_order};
+use super::{
+    cell::{Parts, change_cells},
+    missing::MissingMarkers,
+};
+use crate::analyze::types::{DateOrder, parse_date, slash_date_in_order};
 
 /// What the user wants for dates such as `03/04/2026`, which have two readings.
 #[derive(Clone, Copy)]
@@ -24,9 +27,13 @@ pub struct Result {
 
 /// Writes every date as `YYYY-MM-DD`. A date with one reading never depends on
 /// what the user chose for the others.
-pub fn fix(column: &mut StringChunked, unclear: UnclearDates) -> Result {
+pub fn fix(column: &mut StringChunked, unclear: UnclearDates, markers: &MissingMarkers) -> Result {
     let (mut unclear_count, mut not_dates) = (0, 0);
-    for cell in column.iter().flatten().filter(|cell| !is_missing(cell)) {
+    for cell in column
+        .iter()
+        .flatten()
+        .filter(|cell| !markers.match_cell(cell))
+    {
         match parse_date(cell) {
             None => not_dates += 1,
             Some(date) => unclear_count += usize::from(date.date.is_none()),
@@ -68,7 +75,7 @@ mod tests {
 
     fn fixed(cells: &[&str], unclear: UnclearDates) -> (Vec<String>, Result) {
         let mut column = StringChunked::from_slice("a".into(), cells);
-        let result = fix(&mut column, unclear);
+        let result = fix(&mut column, unclear, &MissingMarkers::default());
         let cells = column.iter().flatten().map(str::to_owned).collect();
         (cells, result)
     }

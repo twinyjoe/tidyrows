@@ -26,10 +26,10 @@ pub struct NumberStatistics {
     pub currencies: Vec<char>,
     min: f64,
     max: f64,
-    mean: f64,
+    pub mean: f64,
     standard_deviation: f64,
     first_quartile: f64,
-    median: f64,
+    pub median: f64,
     third_quartile: f64,
     /// Empty when the middle half of the values are equal, so the check is skipped.
     pub outlier_limits: Option<OutlierLimits>,
@@ -58,9 +58,21 @@ impl NumberStatistics {
         let first_quartile = quantile(&numbers, 0.25);
         let third_quartile = quantile(&numbers, 0.75);
         let iqr = third_quartile - first_quartile;
-        let outlier_limits = (iqr > 0.0).then_some(OutlierLimits {
-            lower: first_quartile - 1.5 * iqr,
-            upper: third_quartile + 1.5 * iqr,
+        // A quartile lies between two numbers, at a quarter, half or three
+        // quarters. So three more decimals than theirs hold the exact limit, and
+        // rounding only removes errors such as 8.600000000000001.
+        let decimals = [0.25, 0.75]
+            .into_iter()
+            .flat_map(|fraction| {
+                let (below, above, _) = neighbours(&numbers, fraction);
+                [below, above]
+            })
+            .map(decimals_of)
+            .max()
+            .unwrap_or(0);
+        let outlier_limits = (iqr > 0.0).then(|| OutlierLimits {
+            lower: rounded(first_quartile - 1.5 * iqr, decimals + 3),
+            upper: rounded(third_quartile + 1.5 * iqr, decimals + 3),
         });
 
         Self {
@@ -82,10 +94,27 @@ impl NumberStatistics {
 /// Linear interpolation, like Excel's `QUARTILE.INC`. NaN when there are no
 /// numbers, which JSON sends as `null`.
 fn quantile(sorted: &[f64], fraction: f64) -> f64 {
+    let (below, above, share) = neighbours(sorted, fraction);
+    below + (above - below) * share
+}
+
+/// The two numbers around a position, and how far it is from the first.
+fn neighbours(sorted: &[f64], fraction: f64) -> (f64, f64, f64) {
     let position = sorted.len().saturating_sub(1) as f64 * fraction;
     let at = |index: f64| sorted.get(index as usize).copied().unwrap_or(f64::NAN);
-    let (below, above) = (at(position.floor()), at(position.ceil()));
-    below + (above - below) * position.fract()
+    (at(position.floor()), at(position.ceil()), position.fract())
+}
+
+/// How many decimals it takes to write a number exactly.
+pub fn decimals_of(number: f64) -> usize {
+    let text = number.to_string();
+    text.split_once('.')
+        .map_or(0, |(_, decimals)| decimals.len())
+}
+
+pub fn rounded(number: f64, decimals: usize) -> f64 {
+    // Adding zero turns -0 into 0.
+    format!("{number:.decimals$}").parse().unwrap_or(number) + 0.0
 }
 
 #[derive(Serialize)]
@@ -168,6 +197,17 @@ mod tests {
         for (number, expected) in [(-1.1, true), (-1.0, false), (7.0, false), (7.1, true)] {
             assert_eq!(limits.exclude(number), expected, "{number}");
         }
+    }
+
+    #[test]
+    fn limits_have_no_rounding_errors() {
+        // Quartiles 0.2 and 0.4, but 0.4 + 1.5 * 0.2 is 0.7000000000000001.
+        let limits = NumberStatistics::new(vec![0.1, 0.2, 0.3, 0.4, 0.7], None)
+            .outlier_limits
+            .unwrap();
+        assert_eq!((limits.lower, limits.upper), (-0.1, 0.7));
+        assert_eq!((decimals_of(12.0), decimals_of(-0.125)), (0, 3));
+        assert_eq!(rounded(-0.0004, 3).to_string(), "0");
     }
 
     #[test]

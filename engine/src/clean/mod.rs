@@ -2,8 +2,11 @@ mod cell;
 mod dates;
 mod duplicates;
 mod footnotes;
+mod missing;
 mod money;
 mod names;
+mod numbers;
+mod outliers;
 mod spaces;
 
 use std::{
@@ -13,11 +16,19 @@ use std::{
 
 use polars::prelude::*;
 
-pub use self::dates::UnclearDates;
+pub use self::{
+    dates::UnclearDates,
+    missing::{MissingMarkers, MissingValues},
+    outliers::Outliers,
+};
 use crate::{
+    analyze::types::{ColumnType, detect_type},
     csv::{Table, write_csv},
     error::EngineError,
 };
+
+/// How much text filling may add to a file. Uploads have the same limit.
+const MAX_ADDED_BYTES: usize = 100 * 1024 * 1024;
 
 /// The fixes to apply. The default is what the page suggests.
 pub struct Options {
@@ -25,6 +36,8 @@ pub struct Options {
     pub spaces: bool,
     /// Remove rows that are the same as an earlier one.
     pub duplicates: bool,
+    /// The markers that stand for a missing value in this file.
+    pub markers: MissingMarkers,
     /// The other fixes, by the position of the column. Names can repeat.
     pub columns: BTreeMap<usize, ColumnFixes>,
 }
@@ -41,6 +54,10 @@ pub struct ColumnFixes {
     pub footnotes: bool,
     /// Write money as plain numbers.
     pub money: bool,
+    /// What to do with unusually high or low numbers.
+    pub outliers: Option<Outliers>,
+    /// What to do with missing values, also with the outliers that were blanked.
+    pub missing: Option<MissingValues>,
 }
 
 impl Default for Options {
@@ -48,6 +65,7 @@ impl Default for Options {
         Self {
             spaces: true,
             duplicates: true,
+            markers: MissingMarkers::default(),
             columns: BTreeMap::new(),
         }
     }
@@ -72,6 +90,19 @@ pub struct Changes {
     pub names: usize,
     /// Rows removed as duplicates.
     pub duplicates: usize,
+    /// Outliers that were capped or blanked.
+    pub outliers: usize,
+    /// Rows removed because of an outlier.
+    pub outlier_rows: usize,
+    /// Positions of columns where at least half of the numbers are the same, so
+    /// there are no limits.
+    pub outliers_not_checked: Vec<usize>,
+    /// Missing values that were filled.
+    pub missing: usize,
+    /// Rows removed because of a missing value.
+    pub missing_rows: usize,
+    /// Missing values in a column without any value to fill them with.
+    pub missing_kept: usize,
 }
 
 /// A clean copy of a table. It holds cell values, so never log it.
@@ -84,7 +115,8 @@ pub struct Cleaned<'a> {
 }
 
 /// Applies the chosen fixes to a copy. Each step sees the output of the one
-/// before it, so rows that differ only in extra spaces are duplicates here.
+/// before it, so rows that differ only in extra spaces are duplicates here, and
+/// an average leaves out the outliers that were removed.
 pub fn clean<'a>(table: &'a Table, options: &Options) -> Result<Cleaned<'a>, EngineError> {
     let columns = table
         .cells
@@ -103,12 +135,14 @@ pub fn clean<'a>(table: &'a Table, options: &Options) -> Result<Cleaned<'a>, Eng
         cleaned.changes.spaces = spaces::fix(&mut cleaned.columns);
     }
     for (&position, fixes) in &options.columns {
-        cleaned.fix_column(position, fixes)?;
+        cleaned.fix_column(position, fixes, &options.markers)?;
     }
     if options.duplicates {
         let keep = duplicates::rows_to_keep(&cleaned.columns, cleaned.rows.len());
         cleaned.changes.duplicates = cleaned.keep_rows(&keep)?;
     }
+    cleaned.handle_outliers(&options.columns)?;
+    cleaned.handle_missing(&options.columns, &options.markers)?;
 
     cleaned.changes.changed_cells = cleaned.count_changed_cells()?;
     Ok(cleaned)
@@ -126,16 +160,32 @@ impl Cleaned<'_> {
         )
     }
 
-    fn fix_column(&mut self, position: usize, fixes: &ColumnFixes) -> Result<(), EngineError> {
+    /// Fixes how the values of one column are written.
+    fn fix_column(
+        &mut self,
+        position: usize,
+        fixes: &ColumnFixes,
+        markers: &MissingMarkers,
+    ) -> Result<(), EngineError> {
         let column = self.columns.get_mut(position);
         let column = column.ok_or(EngineError::InvalidOptions)?;
         let changes = &mut self.changes;
+
+        // An average of codes such as 00123 would make no sense.
+        let needs_numbers = fixes.outliers.is_some()
+            || matches!(
+                fixes.missing,
+                Some(MissingValues::Mean | MissingValues::Median)
+            );
+        if needs_numbers && detect_type(column.iter().flatten()) != ColumnType::Number {
+            return Err(EngineError::InvalidOptions);
+        }
 
         if fixes.footnotes {
             changes.footnotes += footnotes::fix(column);
         }
         if let Some(unclear) = fixes.dates {
-            let result = dates::fix(column, unclear);
+            let result = dates::fix(column, unclear, markers);
             changes.dates += result.changed;
             changes.unclear_dates_kept += result.unclear;
             changes.not_dates += result.not_dates;
@@ -145,7 +195,7 @@ impl Cleaned<'_> {
                 let column = position + 1;
                 return Err(EngineError::MixedCurrencies { column });
             }
-            let result = money::fix(column);
+            let result = money::fix(column, markers);
             changes.money += result.changed;
             changes.not_numbers += result.not_numbers;
         }
@@ -155,8 +205,76 @@ impl Cleaned<'_> {
         Ok(())
     }
 
+    /// All limits come from the same rows, so the order of columns is no matter.
+    fn handle_outliers(&mut self, columns: &BTreeMap<usize, ColumnFixes>) -> PolarsResult<()> {
+        let mut keep = vec![true; self.rows.len()];
+        let mut found = Vec::new();
+        for (&position, fixes) in columns {
+            let Some(action) = fixes.outliers else {
+                continue;
+            };
+            let column = &self.columns[position];
+            let Some(limits) = outliers::Limits::of(column) else {
+                self.changes.outliers_not_checked.push(position);
+                continue;
+            };
+            if matches!(action, Outliers::DropRow) {
+                mark_rows(&mut keep, column, |cell| limits.exclude(cell));
+            }
+            found.push((position, action, limits));
+        }
+
+        self.changes.outlier_rows = self.keep_rows(&keep)?;
+        for (position, action, limits) in found {
+            self.changes.outliers += outliers::fix(&mut self.columns[position], action, &limits);
+        }
+        Ok(())
+    }
+
+    /// Like outliers: what fills a column does not depend on the other columns.
+    fn handle_missing(
+        &mut self,
+        columns: &BTreeMap<usize, ColumnFixes>,
+        markers: &MissingMarkers,
+    ) -> Result<(), EngineError> {
+        let mut keep = vec![true; self.rows.len()];
+        let mut fills = Vec::new();
+        for (&position, fixes) in columns {
+            let Some(action) = &fixes.missing else {
+                continue;
+            };
+            let column = &self.columns[position];
+            if matches!(action, MissingValues::DropRow) {
+                mark_rows(&mut keep, column, |cell| markers.match_cell(cell));
+            } else {
+                fills.push((position, missing::value_for(column, action, markers)));
+            }
+        }
+
+        self.changes.missing_rows = self.keep_rows(&keep)?;
+        let mut added_bytes = 0;
+        for (position, value) in fills {
+            let column = &mut self.columns[position];
+            let count = missing::count(column, markers);
+            let Some(value) = value else {
+                self.changes.missing_kept += count;
+                continue;
+            };
+            // One long value in millions of cells would fill the memory.
+            added_bytes += count * value.len();
+            if added_bytes > MAX_ADDED_BYTES {
+                return Err(EngineError::CleanFileTooLarge);
+            }
+            self.changes.missing += missing::fill(column, &value, markers);
+        }
+        Ok(())
+    }
+
     /// Removes the rows marked `false`, and says how many that were.
     fn keep_rows(&mut self, keep: &[bool]) -> PolarsResult<usize> {
+        if keep.iter().all(|keep| *keep) {
+            return Ok(0);
+        }
         let before = self.rows.len();
         let mask = BooleanChunked::from_slice("keep".into(), keep);
         for column in &mut self.columns {
@@ -180,6 +298,13 @@ impl Cleaned<'_> {
     }
 }
 
+/// Marks the rows where the cell of this column matches with `false`.
+fn mark_rows(keep: &mut [bool], column: &StringChunked, matches: impl Fn(&str) -> bool) {
+    for (keep, cell) in keep.iter_mut().zip(column.iter()) {
+        *keep &= !matches(cell.unwrap_or_default());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -189,6 +314,7 @@ mod tests {
     const NOTHING: Options = Options {
         spaces: false,
         duplicates: false,
+        markers: MissingMarkers(Vec::new()),
         columns: BTreeMap::new(),
     };
 
@@ -275,7 +401,11 @@ mod tests {
         let file = SAMPLE.to_vec();
         let table = read_csv(&file).unwrap();
         let before = table.cells.clone();
-        clean(&table, &every_fix()).unwrap();
+        let mut options = every_fix();
+        let price = options.columns.get_mut(&6).unwrap();
+        price.outliers = Some(Outliers::Cap);
+        price.missing = Some(MissingValues::Mean);
+        clean(&table, &options).unwrap();
         assert!(table.cells.equals(&before));
         assert_eq!(file, SAMPLE);
     }
@@ -373,5 +503,160 @@ mod tests {
         let mixed = with(1).unwrap();
         assert_eq!(mixed.to_string(), "Column 2 has more than one currency.");
         assert!(matches!(with(2), Some(EngineError::InvalidOptions)));
+    }
+
+    /// Cleans a file with fixes for some columns and nothing else.
+    fn with_columns<const N: usize>(
+        file: &str,
+        columns: [(usize, ColumnFixes); N],
+    ) -> (String, Changes) {
+        let options = Options {
+            markers: MissingMarkers::default(),
+            columns: BTreeMap::from(columns),
+            ..NOTHING
+        };
+        cleaned(file.as_bytes(), &options)
+    }
+
+    fn missing(action: MissingValues) -> ColumnFixes {
+        ColumnFixes {
+            missing: Some(action),
+            ..ColumnFixes::default()
+        }
+    }
+
+    fn outliers(action: Outliers) -> ColumnFixes {
+        ColumnFixes {
+            outliers: Some(action),
+            ..ColumnFixes::default()
+        }
+    }
+
+    #[test]
+    fn a_blanked_outlier_is_filled_without_counting_itself() {
+        let fixes = ColumnFixes {
+            missing: Some(MissingValues::Mean),
+            ..outliers(Outliers::Blank)
+        };
+        let (text, changes) = with_columns("n\n1\n2\n3\n4\n900\n", [(0, fixes)]);
+        assert_eq!(text, "n\n1\n2\n3\n4\n2.5\n");
+        assert_eq!((changes.outliers, changes.missing), (1, 1));
+        assert_eq!(changes.changed_cells, 1);
+    }
+
+    #[test]
+    fn drops_a_row_once_and_keeps_the_others_together() {
+        let file = "a,b,c\n,,1\nx,,2\ny,z,3\n,z,4\n";
+        let columns = [
+            (0, missing(MissingValues::DropRow)),
+            (1, missing(MissingValues::DropRow)),
+        ];
+        let (text, changes) = with_columns(file, columns);
+        assert_eq!(text, "a,b,c\ny,z,3\n");
+        assert_eq!((changes.missing_rows, changes.changed_cells), (3, 0));
+    }
+
+    #[test]
+    fn a_fill_does_not_depend_on_rows_that_another_column_drops() {
+        let file = "a,b\n,1\nx,3\ny,\n";
+        let columns = [
+            (0, missing(MissingValues::DropRow)),
+            (1, missing(MissingValues::Mean)),
+        ];
+        assert_eq!(with_columns(file, columns).0, "a,b\nx,3\ny,2\n");
+    }
+
+    #[test]
+    fn drops_rows_with_an_outlier_in_any_chosen_column() {
+        let file = "a,b\n1,900\n2,5\n3,6\n4,7\n800,8\n";
+        let columns = [
+            (0, outliers(Outliers::DropRow)),
+            (1, outliers(Outliers::DropRow)),
+        ];
+        let (text, changes) = with_columns(file, columns);
+        assert_eq!(text, "a,b\n2,5\n3,6\n4,7\n");
+        assert_eq!(changes.outlier_rows, 2);
+    }
+
+    #[test]
+    fn an_unticked_marker_stays() {
+        let options = Options {
+            markers: MissingMarkers(vec!["NULL".into()]),
+            columns: BTreeMap::from([(0, missing(MissingValues::Text("?".into())))]),
+            ..NOTHING
+        };
+        let (text, changes) = cleaned(b"a,b\nERROR,1\nnull,2\n,3\nNA,4\n", &options);
+        assert_eq!(text, "a,b\nERROR,1\n?,2\n?,3\nNA,4\n");
+        assert_eq!(changes.missing, 2);
+    }
+
+    #[test]
+    fn says_what_could_not_be_done() {
+        let same = "n\n5\n5\n5\n5\n900\n";
+        let (text, changes) = with_columns(same, [(0, outliers(Outliers::Cap))]);
+        assert_eq!(
+            (text.as_str(), changes.outliers_not_checked),
+            (same, vec![0])
+        );
+
+        let empty = "a,b\n,1\nNA,2\n";
+        let (text, changes) = with_columns(empty, [(0, missing(MissingValues::MostCommon))]);
+        assert_eq!((text.as_str(), changes.missing_kept), (empty, 2));
+    }
+
+    #[test]
+    fn numbers_are_needed_for_averages_and_outliers() {
+        let table = read_csv(b"code\n001\n002\n\n").unwrap();
+        for fixes in [
+            missing(MissingValues::Mean),
+            missing(MissingValues::Median),
+            outliers(Outliers::Cap),
+        ] {
+            let options = Options {
+                columns: BTreeMap::from([(0, fixes)]),
+                ..Options::default()
+            };
+            let result = clean(&table, &options);
+            assert!(matches!(result.err(), Some(EngineError::InvalidOptions)));
+        }
+    }
+
+    #[test]
+    fn refuses_a_fill_that_would_make_the_file_huge() {
+        let table = read_csv(format!("a,b\n{}", ",1\n".repeat(11)).as_bytes()).unwrap();
+        let long = "x".repeat(10 * 1024 * 1024);
+        let options = Options {
+            columns: BTreeMap::from([(0, missing(MissingValues::Text(long)))]),
+            ..NOTHING
+        };
+        let result = clean(&table, &options);
+        assert!(matches!(result.err(), Some(EngineError::CleanFileTooLarge)));
+    }
+
+    /// The report on the sample after cleaning its two number columns.
+    fn sample_report(fixes: fn() -> ColumnFixes) -> serde_json::Value {
+        let options = Options {
+            columns: BTreeMap::from([(5, fixes()), (6, fixes())]),
+            ..Options::default()
+        };
+        let (text, _) = cleaned(SAMPLE, &options);
+        let report = analyze(&read_csv(text.as_bytes()).unwrap()).unwrap();
+        serde_json::to_value(report).unwrap()
+    }
+
+    // Not in one test: filling with an average puts more numbers in the middle,
+    // which narrows the limits, so the report can then find new outliers.
+    #[test]
+    fn a_capped_sample_has_no_outliers_left() {
+        let report = sample_report(|| outliers(Outliers::Cap));
+        assert_eq!(report["problems"]["outliers"]["cellCount"], 0);
+    }
+
+    #[test]
+    fn a_filled_sample_has_no_missing_numbers_left() {
+        let report = sample_report(|| missing(MissingValues::Median));
+        for column in [5, 6] {
+            assert_eq!(report["columns"][column]["missingCount"], 0, "{column}");
+        }
     }
 }

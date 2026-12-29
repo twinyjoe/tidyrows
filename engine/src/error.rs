@@ -35,6 +35,8 @@ pub enum EngineError {
     InvalidOptions,
     #[error("Column {column} has more than one currency.")]
     MixedCurrencies { column: usize },
+    #[error("filling the missing values would make the file too large")]
+    CleanFileTooLarge,
     #[error("the token is missing, wrong or expired")]
     InvalidToken,
     #[error("the token does not allow this action")]
@@ -67,6 +69,7 @@ impl EngineError {
             Self::BadQuotes { .. } => (BAD_FILE, "BAD_QUOTES"),
             Self::InvalidOptions => (BAD_FILE, "INVALID_OPTIONS"),
             Self::MixedCurrencies { .. } => (BAD_FILE, "MIXED_CURRENCIES"),
+            Self::CleanFileTooLarge => (BAD_FILE, "CLEAN_FILE_TOO_LARGE"),
             Self::InvalidToken => (StatusCode::UNAUTHORIZED, "INVALID_TOKEN"),
             Self::TokenNotAllowed => (StatusCode::FORBIDDEN, "TOKEN_NOT_ALLOWED"),
             Self::FileTooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE"),

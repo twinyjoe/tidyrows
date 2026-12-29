@@ -2,7 +2,7 @@ use chrono::NaiveDate;
 use serde::Serialize;
 
 pub const CURRENCIES: [char; 5] = ['$', '€', '£', '¥', '₹'];
-const MISSING_MARKERS: [&str; 7] = ["NA", "N/A", "NULL", "NaN", "None", "ERROR", "UNKNOWN"];
+pub const MISSING_MARKERS: [&str; 7] = ["NA", "N/A", "NULL", "NaN", "None", "ERROR", "UNKNOWN"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

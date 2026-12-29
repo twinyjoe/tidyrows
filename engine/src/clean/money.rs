@@ -2,8 +2,11 @@ use std::borrow::Cow;
 
 use polars::prelude::*;
 
-use super::cell::{Parts, change_cells};
-use crate::analyze::types::{currencies_in, is_missing, money_as_plain, parse_number};
+use super::{
+    cell::{Parts, change_cells},
+    missing::MissingMarkers,
+};
+use crate::analyze::types::{currencies_in, money_as_plain, parse_number};
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Result {
@@ -18,8 +21,8 @@ pub fn has_several_currencies(column: &StringChunked) -> bool {
 }
 
 /// Writes money as plain numbers, such as `$1,200.50` as `1200.50`.
-pub fn fix(column: &mut StringChunked) -> Result {
-    let is_other = |cell: &&str| !is_missing(cell) && parse_number(cell).is_none();
+pub fn fix(column: &mut StringChunked, markers: &MissingMarkers) -> Result {
+    let is_other = |cell: &&str| !markers.match_cell(cell) && parse_number(cell).is_none();
     let not_numbers = column.iter().flatten().filter(is_other).count();
     let changed = change_cells(column, |cell| {
         let parts = Parts::of(cell);
@@ -45,7 +48,7 @@ mod tests {
     #[test]
     fn writes_money_as_plain_numbers() {
         let mut column = column(&["$1,200.50", "($5)", "-$5", "$ 4.50 ", "$5[2]", "7.10"]);
-        let result = fix(&mut column);
+        let result = fix(&mut column, &MissingMarkers::default());
         let fixed: Vec<_> = column.iter().flatten().collect();
         assert_eq!(fixed, ["1200.50", "-5", "-5", "4.50 ", "5[2]", "7.10"]);
         assert_eq!((result.changed, result.not_numbers), (5, 0));
@@ -55,7 +58,7 @@ mod tests {
     fn never_guesses_an_amount() {
         let cells = ["€1.200", "€4,50", "two", "", "NULL"];
         let mut column = column(&cells);
-        let result = fix(&mut column);
+        let result = fix(&mut column, &MissingMarkers::default());
         let fixed: Vec<_> = column.iter().flatten().collect();
         assert_eq!(fixed, cells);
         assert_eq!((result.changed, result.not_numbers), (0, 3));
