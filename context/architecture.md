@@ -141,6 +141,13 @@ Use the Polars lazy API with its streaming engine. Polars quietly falls back to 
 
 Statistics for each step come from the output of the step before it. Z-score uses the population standard deviation. A column where every value is equal scales to 0, with a warning. Blank cells stay blank.
 
+## The clean file
+
+- It keeps the separator and the column names of the original. Text is UTF-8 and every line ends with `\n`.
+- It starts with a byte order mark when the original had one or was not UTF-8. Without it, Excel shows `é` wrongly.
+- Only values that need quotation marks get them.
+- "Extra spaces" means the same as in the report: at the ends, or repeated inside. Line breaks and tabs inside a value stay. A cell with only spaces becomes empty.
+
 ## Sharing
 
 - A share link holds a random token of at least 128 bits, not the report id.

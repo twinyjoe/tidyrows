@@ -1,5 +1,6 @@
 pub mod analyze;
 pub mod auth;
+pub mod clean;
 pub mod config;
 pub mod csv;
 pub mod error;

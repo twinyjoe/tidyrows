@@ -8,6 +8,7 @@ pub mod types;
 use polars::prelude::*;
 use serde::Serialize;
 
+pub use self::problems::repeated_rows;
 use self::{
     column::{ColumnReport, analyze_column},
     problems::{Duplicates, Problems},
