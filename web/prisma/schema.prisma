@@ -77,6 +77,8 @@ enum DatasetStatus {
   analyzing
   ready
   failed
+  /// The user deleted it, but its stored files may still have to go.
+  deleting
 }
 
 /// One uploaded file. The file itself is stored by the engine, under the id.

@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { LogoutButton } from "@/components/account/logout-button";
 import { ButtonLink } from "@/components/button-link";
+import { DeleteButton } from "@/components/report/delete-button";
 import { RefreshWhileWaiting } from "@/components/report/refresh-while-waiting";
 import { ReportView } from "@/components/report/report-view";
 import { RetryButton } from "@/components/report/retry-button";
@@ -46,7 +47,19 @@ function Content({
   engineAnswers,
 }: NonNullable<Awaited<ReturnType<typeof loadReport>>>) {
   const fileName = dataset.originalName;
-  if (report) return <ReportView fileName={fileName} report={report} />;
+  const deleteButton = (
+    <DeleteButton datasetId={dataset.id} fileName={fileName} />
+  );
+  if (report) {
+    return (
+      <ReportView
+        fileName={fileName}
+        uploadedAt={dataset.createdAt}
+        report={report}
+        actions={deleteButton}
+      />
+    );
+  }
 
   if (dataset.status === "analyzing") {
     return (
@@ -65,7 +78,10 @@ function Content({
     return (
       <Message title={fileName}>
         <p>This file did not arrive completely. Upload it again.</p>
-        <ButtonLink href="/reports">Upload a file</ButtonLink>
+        <div className="flex flex-wrap gap-3">
+          <ButtonLink href="/reports">Upload a file</ButtonLink>
+          {deleteButton}
+        </div>
       </Message>
     );
   }
@@ -78,11 +94,14 @@ function Content({
   return (
     <Message title={fileName}>
       <p>{text}</p>
-      {canRetry ? (
-        <RetryButton datasetId={dataset.id} />
-      ) : (
-        <ButtonLink href="/reports">Upload another file</ButtonLink>
-      )}
+      <div className="flex flex-wrap gap-3">
+        {canRetry ? (
+          <RetryButton datasetId={dataset.id} />
+        ) : (
+          <ButtonLink href="/reports">Upload another file</ButtonLink>
+        )}
+        {deleteButton}
+      </div>
     </Message>
   );
 }

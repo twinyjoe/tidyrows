@@ -10,13 +10,13 @@ const errorSchema = z.object({ error: z.object({ code: z.string() }) });
  * It does not check who is asking, so check the owner first.
  */
 export async function askEngine(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "DELETE",
   datasetId: string,
-  path: "report" | "analysis",
+  path: "/report" | "/analysis" | "",
   scope: EngineScope,
 ) {
   const token = await createEngineToken(scope, datasetId);
-  const url = new URL(`/datasets/${datasetId}/${path}`, env.ENGINE_URL);
+  const url = new URL(`/datasets/${datasetId}${path}`, env.ENGINE_URL);
   const response = await fetch(url, {
     method,
     headers: { authorization: `Bearer ${token}` },

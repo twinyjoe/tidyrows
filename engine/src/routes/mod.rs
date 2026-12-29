@@ -1,4 +1,5 @@
 mod analysis;
+mod delete;
 mod health;
 mod sample;
 mod upload;
@@ -11,7 +12,7 @@ use axum::{
         HeaderMap, Method,
         header::{AUTHORIZATION, CONTENT_TYPE},
     },
-    routing::{get, put},
+    routing::{delete, get, put},
 };
 use tokio::sync::OnceCell;
 use tower_http::cors::CorsLayer;
@@ -46,6 +47,7 @@ pub fn router(config: Config) -> Router {
     Router::new()
         .route("/health", get(health::health))
         .route("/datasets/sample/report", get(sample::report))
+        .route("/datasets/{dataset_id}", delete(delete::delete))
         .route("/datasets/{dataset_id}/original", put(upload::upload))
         .route(
             "/datasets/{dataset_id}/analysis",

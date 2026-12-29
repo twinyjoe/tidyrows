@@ -4,7 +4,7 @@
 
 A CSV data health checker. Upload a messy file, see what is wrong with it, fix it, and download a clean copy.
 
-**Status:** early development. You can open the report for a built-in sample file at `/demo`, create an account or log in with Google or GitHub, upload a file and see its report. Cleaning and downloading come later.
+**Status:** early development. You can open the report for a built-in sample file at `/demo`, create an account or log in with Google or GitHub, upload a file and see its report with charts. Your reports are listed, and you can reopen or delete them. Cleaning and downloading come later.
 
 ## How it is built
 
@@ -114,7 +114,7 @@ Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or `GITHUB_CLIENT_ID` and `GI
 | | `npm test` |
 | | `npm run build` |
 
-The browser tests open the demo, sign up and upload files with both services running, and start them if needed. They remove the accounts and files they create. In `web/`:
+The browser tests open the demo, sign up and upload files. They start both services on ports 3100 and 8180, so your own can keep running. They use the same database and remove the accounts and files they create. In `web/`:
 
 ```bash
 npx playwright install chromium

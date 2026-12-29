@@ -1,10 +1,12 @@
 import {
   getDataset,
   getReport,
+  listDatasets,
   markAnalyzing,
   markFailed,
   saveReport,
 } from "@/server/data/datasets";
+import { finishDeletion, markOldUnfinishedUploads } from "@/server/deletion";
 import {
   getEngineAnalysis,
   startEngineAnalysis,
@@ -40,6 +42,24 @@ export async function loadReport(userId: string, datasetId: string) {
     report:
       dataset.status === "ready" ? await getReport(userId, datasetId) : null,
   };
+}
+
+/**
+ * Lists a user's files, newest first. Before that, it asks about analyses that
+ * were still running, and deletes what is marked for it or was never finished.
+ */
+export async function loadReportList(userId: string) {
+  await markOldUnfinishedUploads(userId);
+  const datasets = await listDatasets(userId);
+  const running = datasets.filter(({ status }) => status === "analyzing");
+  const deleting = datasets.filter(({ status }) => status === "deleting");
+  if (running.length + deleting.length === 0) return datasets;
+
+  await Promise.all([
+    ...running.map(({ id }) => saveResult(userId, id)),
+    ...deleting.map(({ id }) => finishDeletion(userId, id)),
+  ]);
+  return listDatasets(userId);
 }
 
 /** Gives false if the engine did not answer. The job may still be running. */

@@ -1,9 +1,12 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 
 import { fileProblem } from "@/lib/upload";
 import { startAnalysis } from "@/server/analysis";
+import { deleteDataset, discardUpload } from "@/server/deletion";
 import { createDataset, markUploaded } from "@/server/data/datasets";
 import { createUploadToken } from "@/server/engine/token";
 import { env } from "@/server/env";
@@ -41,10 +44,25 @@ export async function finishUpload(datasetId: string) {
   await tryToStart(user.id, id);
 }
 
+/** Cleans up after an upload that was cancelled or failed. */
+export async function cancelUpload(datasetId: string) {
+  const user = await requireUser();
+  await discardUpload(user.id, z.uuid().parse(datasetId));
+}
+
 /** Checks a file again after a failure. Gives false if it could not start. */
 export async function retryAnalysis(datasetId: string) {
   const user = await requireUser();
   return tryToStart(user.id, z.uuid().parse(datasetId));
+}
+
+/** Deletes a file and its report, then shows the list without it. */
+export async function deleteReport(datasetId: string) {
+  const user = await requireUser();
+  await deleteDataset(user.id, z.uuid().parse(datasetId));
+  revalidatePath("/reports");
+  // Replaces the page, so the back button does not lead to a missing report.
+  redirect("/reports", RedirectType.replace);
 }
 
 async function tryToStart(userId: string, datasetId: string) {
@@ -54,5 +72,8 @@ async function tryToStart(userId: string, datasetId: string) {
   } catch (error) {
     console.error("An analysis could not start:", error);
     return false;
+  } finally {
+    // Without this, the browser's back button shows the list as it was before.
+    revalidatePath("/reports");
   }
 }

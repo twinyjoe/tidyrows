@@ -30,6 +30,13 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 4. Column table: name, type, missing, distinct, and a small distribution.
 5. Column details, opened from the table: statistics, chart and examples.
 
+## Report list
+
+- One row for each file, newest first: name, result, rows, size and upload time in the reader's own time zone. A phone shows the name, result and time.
+- The result is the score with its label and icon, or words such as "Checking the file".
+- An upload that never finished is left out.
+- Each row has a delete button, and so has the report page. A dialog asks first and says that it cannot be undone. While the stored files cannot be deleted, the row stays and says "Being deleted".
+
 ## Clean page
 
 - Options on the left and preview on the right. They stack on small screens.
@@ -68,8 +75,8 @@ Keep this order when problems appear next to each other in a chart. The order ke
 
 | Score | Label | Icon |
 |---|---|---|
-| 90–100 | Healthy | check |
-| 70–89 | Needs some cleaning | alert |
+| 95–100 | Healthy | check |
+| 70–94 | Needs some cleaning | alert |
 | 0–69 | Needs a lot of cleaning | cross |
 
 Always show the number, label and icon together. Never rely on colour alone.
@@ -78,10 +85,18 @@ Always show the number, label and icon together. Never rely on colour alone.
 
 - Use Recharts through shadcn's chart component.
 - Numbers get a histogram. Text gets horizontal bars of the top values. Dates get a count over time.
+- The engine makes the groups: up to about 16 round ranges for numbers, and days, weeks, months or groups of years for dates. Text shows the 10 most common values.
+- Unusual values are not in the histogram, because one of them would squeeze the rest into one bar. The chart says how many are below and above it.
+- A report saved before there were charts says to upload the file again to see them.
 - One vertical axis per chart. No pie charts, 3D or dual axes.
 - A single-series chart has no legend. Its title says what it shows.
 - Every chart has a tooltip and a table with the same values.
 - Send grouped data to the browser, never the raw column.
+- All bars use one grey, `--chart`, because each colour stands for a kind of problem.
+- A chart is drawn only when its column is open and in view, because a file can have hundreds of columns.
+- When there would be only one bar, or every text value appears once, a sentence says so instead.
+- Extra spaces in a label show as dots, so ` Rome` and `Rome` differ.
+- The small chart in the column table shows only the shape. Its numbers, tooltip and table are in the column's details.
 
 ## States every screen needs
 

@@ -18,8 +18,9 @@ const partText = {
   outliers: ["Usual values", "Numbers that are not unusually high or low"],
 } as const;
 
-function band(value: number) {
-  if (value >= 90) return { label: "Healthy", Icon: CircleCheck };
+/** The words and icon for a score. Always show them together with the number. */
+export function scoreBand(value: number) {
+  if (value >= 95) return { label: "Healthy", Icon: CircleCheck };
   if (value >= 70) return { label: "Needs some cleaning", Icon: TriangleAlert };
   return { label: "Needs a lot of cleaning", Icon: CircleX };
 }
@@ -91,7 +92,7 @@ function ScoreValue({ value }: { value: number | null }) {
     );
   }
 
-  const { label, Icon } = band(value);
+  const { label, Icon } = scoreBand(value);
   return (
     <>
       <p className="mt-2 text-6xl font-semibold tracking-tight tabular-nums">

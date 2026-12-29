@@ -19,8 +19,15 @@ export function formatCount(count: number) {
 export function formatNumber(value: number | null, currency?: string | null) {
   if (value === null) return "Not available";
   const text = (Math.abs(value) < 1 ? small : decimals).format(value);
+  return withCurrency(text, currency);
+}
+
+/** `withCurrency("-5", "$")` gives "-$5". */
+export function withCurrency(text: string, currency?: string | null) {
   if (!currency) return text;
-  return value < 0 ? text.replace("-", `-${currency}`) : currency + text;
+  return text.startsWith("-")
+    ? `-${currency}${text.slice(1)}`
+    : currency + text;
 }
 
 export function formatPercent(ratio: number) {
@@ -44,4 +51,17 @@ export function formatBytes(bytes: number) {
   const kilobytes = bytes / 1024;
   if (kilobytes < 1024) return `${oneDecimal.format(kilobytes)} KB`;
   return `${oneDecimal.format(kilobytes / 1024)} MB`;
+}
+
+/**
+ * `formatDateTime(date, "UTC")` gives "Dec 29, 2026, 15:04". Without a time
+ * zone, it uses the one of the computer it runs on.
+ */
+export function formatDateTime(date: Date, timeZone?: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    hourCycle: "h23",
+    timeZone,
+  }).format(date);
 }

@@ -1,5 +1,6 @@
 import { createPublicKey, randomUUID } from "node:crypto";
 import { jwtVerify } from "jose";
+import { revalidatePath } from "next/cache";
 import {
   afterAll,
   afterEach,
@@ -11,6 +12,8 @@ import {
 } from "vitest";
 
 import {
+  cancelUpload,
+  deleteReport,
   finishUpload,
   retryAnalysis,
   startUpload,
@@ -28,6 +31,9 @@ vi.mock("@/server/session", () => ({
     return { id: session.userId };
   },
 }));
+
+// It works only inside a running Next.js server.
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const ana = `test-ana-${randomUUID()}`;
 const ben = `test-ben-${randomUUID()}`;
@@ -100,6 +106,7 @@ test("only the owner can finish an upload, and only once", async () => {
   session.userId = ana;
   await finishUpload(datasetId);
   expect((await getDataset(ana, datasetId))?.status).toBe("analyzing");
+  expect(revalidatePath).toHaveBeenCalledWith("/reports");
   await expect(finishUpload(datasetId)).rejects.toThrow("no upload");
 });
 
@@ -128,9 +135,42 @@ test("another user cannot start a check", async () => {
   expect(globalThis.fetch).not.toHaveBeenCalled();
 });
 
-test("visitors cannot start or finish an upload", async () => {
+test("only the owner can delete a report", async () => {
+  const { datasetId } = await startUpload(file);
+  // `redirect` works by throwing.
+  session.userId = ben;
+  await expect(deleteReport(datasetId)).rejects.toThrow("NEXT_REDIRECT");
+  expect(globalThis.fetch).not.toHaveBeenCalled();
+  expect(await getDataset(ana, datasetId)).not.toBeNull();
+
+  session.userId = ana;
+  await expect(deleteReport(datasetId)).rejects.toThrow("NEXT_REDIRECT");
+  const count = await prisma.dataset.count({ where: { id: datasetId } });
+  expect(count).toBe(0);
+});
+
+test("only the owner can cancel an upload, and only before it is finished", async () => {
+  const { datasetId } = await startUpload(file);
+  session.userId = ben;
+  await cancelUpload(datasetId);
+  expect(await getDataset(ana, datasetId)).not.toBeNull();
+
+  session.userId = ana;
+  await cancelUpload(datasetId);
+  expect(await getDataset(ana, datasetId)).toBeNull();
+  await expect(finishUpload(datasetId)).rejects.toThrow("no upload");
+
+  const finished = await startUpload(file);
+  await finishUpload(finished.datasetId);
+  await cancelUpload(finished.datasetId);
+  expect(await getDataset(ana, finished.datasetId)).not.toBeNull();
+});
+
+test("visitors cannot start or finish an upload, or delete a report", async () => {
   session.userId = null;
   await expect(startUpload(file)).rejects.toThrow("login");
   await expect(finishUpload(randomUUID())).rejects.toThrow("login");
   await expect(retryAnalysis(randomUUID())).rejects.toThrow("login");
+  await expect(deleteReport(randomUUID())).rejects.toThrow("login");
+  await expect(cancelUpload(randomUUID())).rejects.toThrow("login");
 });

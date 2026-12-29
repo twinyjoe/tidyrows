@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 
-import { loadReport, startAnalysis } from "@/server/analysis";
+import { loadReport, loadReportList, startAnalysis } from "@/server/analysis";
 import { prisma } from "@/server/data/client";
 import {
   createDataset,
@@ -109,6 +109,35 @@ test("an analysis that could not start can be started later", async () => {
   engineAnswers({}, 500);
   await expect(startAnalysis(ana, id)).rejects.toThrow("500");
   expect((await getDataset(ana, id))?.status).toBe("uploaded");
+});
+
+test("the list settles analyses that have ended since", async () => {
+  const id = await runningAnalysis();
+  const inList = async (userId: string) =>
+    (await loadReportList(userId)).find((dataset) => dataset.id === id);
+
+  // Someone else's list neither shows the file nor asks about it.
+  const engine = engineAnswers({ status: "done", report });
+  expect(await inList(ben)).toBeUndefined();
+  expect(engine).not.toHaveBeenCalled();
+
+  engineAnswers(states.running);
+  expect(await inList(ana)).toMatchObject({ status: "analyzing" });
+
+  engineAnswers({ status: "done", report });
+  expect(await inList(ana)).toMatchObject({
+    status: "ready",
+    report: { score: 85, rowCount: 8 },
+  });
+});
+
+test("the list still opens while the engine does not answer", async () => {
+  const id = await runningAnalysis();
+  vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("no answer"));
+  vi.spyOn(console, "error").mockImplementation(() => {});
+
+  const list = await loadReportList(ana);
+  expect(list.find((dataset) => dataset.id === id)?.status).toBe("analyzing");
 });
 
 test("another user reaches neither the report nor the engine", async () => {

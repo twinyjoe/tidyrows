@@ -24,6 +24,31 @@ test("a visitor opens the sample report and looks into a problem", async ({
   await expect(unusualPrice).toBeVisible();
 });
 
+test("a column shows its chart, with the same numbers in a table", async ({
+  page,
+}) => {
+  await page.goto("/demo");
+  await page
+    .getByRole("rowheader", { name: "quantity" })
+    .getByRole("link")
+    .click();
+  const details = page.locator("#column-6");
+  const bars = details.locator(".recharts-bar-rectangle");
+  await expect(bars).toHaveCount(4);
+
+  // The first bar is the orders of one item.
+  await bars.first().hover();
+  await expect(details.locator(".recharts-tooltip-wrapper")).toContainText(
+    /1\s*Cells\s*60/,
+  );
+  await details.getByText("Show as a table").click();
+  await expect(details.getByRole("row", { name: "1 60" })).toBeVisible();
+  await expect(details.getByText("4 above")).toBeVisible();
+
+  // Closed columns do not draw anything.
+  await expect(page.locator(".recharts-bar-rectangle")).toHaveCount(4);
+});
+
 test("the report fits the screen", async ({ page }) => {
   await page.goto("/demo");
   await expect(page.getByText("87 out of 100")).toBeVisible();

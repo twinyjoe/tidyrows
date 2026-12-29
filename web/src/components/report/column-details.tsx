@@ -1,3 +1,5 @@
+import { CellValue } from "@/components/report/cell-value";
+import { ColumnChart } from "@/components/report/column-chart";
 import {
   Table,
   TableBody,
@@ -58,11 +60,16 @@ export function ColumnDetails({ columns }: { columns: Report["columns"] }) {
               id={columnId(index)}
               className="grid scroll-mt-16 gap-8 px-4 pt-2 pb-6 md:grid-cols-2"
             >
-              <div>
-                <h3 className="mb-2 text-sm font-medium">Statistics</h3>
-                <Statistics column={column} />
+              <div className="flex min-w-0 flex-col gap-6">
+                {column.type !== "empty" && <ColumnChart column={column} />}
+                {column.type !== "text" && (
+                  <div>
+                    <h3 className="mb-2 text-sm font-medium">Statistics</h3>
+                    <Statistics column={column} />
+                  </div>
+                )}
               </div>
-              <div>
+              <div className="min-w-0">
                 <h3 className="mb-2 text-sm font-medium">
                   Examples of problems
                 </h3>
@@ -76,7 +83,7 @@ export function ColumnDetails({ columns }: { columns: Report["columns"] }) {
   );
 }
 
-function Statistics({ column }: { column: Column }) {
+function Statistics({ column }: { column: Exclude<Column, { type: "text" }> }) {
   switch (column.type) {
     case "number": {
       const { statistics } = column;
@@ -84,25 +91,33 @@ function Statistics({ column }: { column: Column }) {
       const amount = (value: number | null) =>
         formatNumber(value, statistics.currency);
       return (
-        <Facts
-          facts={[
-            ["Lowest", amount(statistics.min)],
-            ["Highest", amount(statistics.max)],
-            ["Average", amount(statistics.mean)],
-            ["Median", amount(statistics.median)],
-            ["Standard deviation", amount(statistics.standardDeviation)],
-            [
-              "Middle half of values",
-              `${amount(statistics.firstQuartile)} to ${amount(statistics.thirdQuartile)}`,
-            ],
-            [
-              "Unusual if outside",
-              limits
-                ? `${amount(limits.lower)} to ${amount(limits.upper)}`
-                : "Not checked",
-            ],
-          ]}
-        />
+        <>
+          <Facts
+            facts={[
+              ["Lowest", amount(statistics.min)],
+              ["Highest", amount(statistics.max)],
+              ["Average", amount(statistics.mean)],
+              ["Median", amount(statistics.median)],
+              ["Standard deviation", amount(statistics.standardDeviation)],
+              [
+                "Middle half of values",
+                `${amount(statistics.firstQuartile)} to ${amount(statistics.thirdQuartile)}`,
+              ],
+              [
+                "Unusual if outside",
+                limits
+                  ? `${amount(limits.lower)} to ${amount(limits.upper)}`
+                  : "Not checked",
+              ],
+            ]}
+          />
+          {limits && (
+            <p className="text-muted-foreground mt-2 text-sm">
+              A value is unusual when it is further from the middle half than
+              1.5 times the width of that half.
+            </p>
+          )}
+        </>
       );
     }
     case "date": {
@@ -125,29 +140,6 @@ function Statistics({ column }: { column: Column }) {
         </>
       );
     }
-    case "text":
-      return (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Most common values</TableHead>
-              <TableHead className="text-right">Cells</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {column.statistics.topValues.map(({ value, count }) => (
-              <TableRow key={value}>
-                <TableCell className="whitespace-normal">
-                  <CellValue value={value} />
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {formatCount(count)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      );
     case "empty":
       return (
         <p className="text-muted-foreground text-sm">
@@ -202,21 +194,5 @@ function Examples({ examples }: { examples: Column["examples"] }) {
         ))}
       </TableBody>
     </Table>
-  );
-}
-
-/** Keeps every space and gives it a background, so extra ones can be seen. */
-function CellValue({ value }: { value: string }) {
-  if (value.trim() === "") {
-    return (
-      <span className="text-muted-foreground">
-        {value === "" ? "Blank" : "Only spaces"}
-      </span>
-    );
-  }
-  return (
-    <code className="bg-muted rounded-sm py-0.5 font-mono break-all whitespace-pre-wrap">
-      {value}
-    </code>
   );
 }

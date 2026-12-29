@@ -76,7 +76,7 @@ Better Auth generates `User`, `Session`, `Account` and `Verification`. The token
 | `CleanRun` | `id`, `datasetId`, `options` (JSON), `status`, `changes` (JSON), `errorCode`, `createdAt` |
 | `ShareLink` | `id`, `reportId`, `token` (unique), `revokedAt`, `createdAt` |
 
-`Dataset.status` moves through `awaiting_upload → uploaded → analyzing → ready`, or to `failed`. Deleting a dataset deletes its report, runs, links and stored files. If file deletion fails, keep the record marked for deletion and try again. The database refuses to delete a user who still has datasets, because their stored files would be left behind.
+`Dataset.status` moves through `awaiting_upload → uploaded → analyzing → ready`, or to `failed`. Deleting a dataset deletes its report, runs, links and stored files. It first gets the status `deleting`, which nothing can change back, then its files go, then the record. If the engine does not answer, the record stays and the next visit to the list tries again. A cancelled or failed upload is deleted the same way at once. One that never finished for another reason, such as a closed tab or a crash, goes when its owner opens the list more than 24 hours after it started. The database refuses to delete a user who still has datasets, because their stored files would be left behind.
 
 ## Storage
 
@@ -90,6 +90,9 @@ datasets/{datasetId}/runs/{runId}.json   job state and result
 ```
 
 - An upload goes to `datasets/{datasetId}/incoming-{number}` first. The engine moves it to `original.csv` only when it is complete and no original exists, and deletes it otherwise.
+- Deleting a dataset removes its whole folder. The store does not list the half-written files that stay when the engine is killed, so listing and deleting them one by one would miss some.
+- The engine remembers in memory which datasets it deleted. An upload that is still arriving stops, a running analysis stores nothing, and an unused upload token no longer works. A restart also ends uploads and analyses, but an unused upload token then works again until its 5 minutes are over.
+- With R2, half-written uploads need a rule in the bucket that removes them (milestone 5).
 - Keys use generated ids. The user's file name is stored in the database for display and never used in a path.
 - With R2, the engine copies a file to temporary local disk before Polars reads it, and removes the copy afterwards.
 - Container disks are usually wiped on redeploy. The public deployment needs R2, or a mounted volume.

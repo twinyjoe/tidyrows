@@ -21,6 +21,8 @@ A browser uploads with `PUT /datasets/{id}/original`. The file is the whole body
 
 The web app starts an analysis with `POST /datasets/{id}/analysis`, which answers `202` without a body, and follows it with `GET` on the same address.
 
+The web app deletes everything stored for a dataset with `DELETE /datasets/{id}`, which answers `204` without a body, also when nothing was there. After that, an upload or analysis for this dataset gets `404` with the code `FILE_NOT_FOUND`.
+
 In a report:
 
 - `currency` is the symbol most numbers in a column have, or `null` for plain numbers. Numbers with another symbol count as `mixedNumbers` and are left out of the statistics.
@@ -29,5 +31,8 @@ In a report:
 - Row numbers match a spreadsheet: the header is row 1, so the first data row is 2.
 - `examples` and duplicate `rows` list at most 5 entries. The counts next to them are always complete.
 - When a column has more than 5 examples, each kind of problem keeps some, so many missing cells cannot hide an outlier.
-- `topValues` lists the 3 most common values. Equal counts go in alphabetical order.
+- `topValues` lists the 10 most common values. Equal counts go in alphabetical order.
+- `histogram` groups the numbers of a column. A bin holds the numbers from `from` up to, but not including, `to`. When all numbers are the same decimal, there is one bin with `from` equal to `to`. Outliers are only counted, in `below` and `above`, because one of them would squeeze all other bins into one. `wholeNumbers` says that the bins hold no decimals, so 10 to 12 means 10 and 11.
+- `timeline` groups the dates of a column. Each bin starts at `from` and lasts `step` times one `unit`, which is `day`, `week` (from Monday), `month` or `year`. Dates with two readings are left out, so `bins` can be empty.
+- In both, bins without any value are listed too.
 - `value` in the score, `ratio`, `statistics` and `outlierLimits` are `null` when there is nothing to calculate.

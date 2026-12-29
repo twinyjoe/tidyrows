@@ -6,9 +6,13 @@ import {
   createDataset,
   getDataset,
   getReport,
+  listDatasets,
   markAnalyzing,
+  markDeleting,
   markFailed,
+  markUnfinishedDeleting,
   markUploaded,
+  removeDataset,
   saveReport,
 } from "@/server/data/datasets";
 import { reportSchema } from "@/server/engine/report";
@@ -20,18 +24,21 @@ const ben = `test-ben-${randomUUID()}`;
 const report = reportSchema.parse(contract);
 const file = { originalName: "orders.csv", sizeBytes: 1234 };
 
-beforeAll(() =>
-  prisma.user.createMany({
-    data: [ana, ben].map((id) => ({
+const users = [ana, ben];
+
+function addUsers(ids: string[]) {
+  return prisma.user.createMany({
+    data: ids.map((id) => ({
       id,
       name: "Test",
       email: `${id}@example.com`,
     })),
-  }),
-);
+  });
+}
+
+beforeAll(() => addUsers(users));
 
 afterAll(async () => {
-  const users = [ana, ben];
   await prisma.dataset.deleteMany({ where: { userId: { in: users } } });
   await prisma.user.deleteMany({ where: { id: { in: users } } });
   await prisma.$disconnect();
@@ -101,6 +108,38 @@ test("another user cannot start, fail, save or read an analysis", async () => {
   expect(await getReport(ben, id)).toBeNull();
 });
 
+test("a list holds only the user's own files, newest first", async () => {
+  const cleo = `test-cleo-${randomUUID()}`;
+  const dan = `test-dan-${randomUUID()}`;
+  users.push(cleo, dan);
+  await addUsers([cleo, dan]);
+
+  const add = async (userId: string, originalName: string, day: number) => {
+    const { id } = await createDataset(userId, { ...file, originalName });
+    const createdAt = new Date(Date.UTC(2026, 0, day));
+    await prisma.dataset.update({ where: { id }, data: { createdAt } });
+    return id;
+  };
+  const older = await add(cleo, "older.csv", 1);
+  const newer = await add(cleo, "newer.csv", 2);
+  const unfinished = await add(cleo, "unfinished.csv", 3);
+  const other = await add(dan, "other.csv", 4);
+  for (const id of [older, newer]) await markUploaded(cleo, id);
+  await markUploaded(dan, other);
+  await markAnalyzing(cleo, older);
+  await saveReport(cleo, older, report);
+
+  const list = await listDatasets(cleo);
+  expect(list.map(({ id }) => id)).toEqual([newer, older]);
+  expect(list.map(({ id }) => id)).not.toContain(unfinished);
+  expect(list[0]?.report).toBeNull();
+  // Only what the list shows, never the values inside the report.
+  expect(list[1]?.report).toEqual({ score: 85, rowCount: 8 });
+
+  expect((await listDatasets(dan)).map(({ id }) => id)).toEqual([other]);
+  expect(await listDatasets(randomUUID())).toEqual([]);
+});
+
 test("saving a report twice at the same time keeps one", async () => {
   const { id } = await createDataset(ana, file);
   await markUploaded(ana, id);
@@ -135,6 +174,67 @@ test("a failed analysis can start again", async () => {
     errorCode: null,
     errorDetails: null,
   });
+});
+
+test("only the owner can delete a file and its report", async () => {
+  const { id } = await createDataset(ana, file);
+  await markUploaded(ana, id);
+  await markAnalyzing(ana, id);
+  await saveReport(ana, id, report);
+
+  expect(await markDeleting(ben, id)).toBe(false);
+  await removeDataset(ben, id);
+  // Without the mark, the stored files could still be there.
+  await removeDataset(ana, id);
+  expect(await getReport(ana, id)).toEqual(report);
+
+  expect(await markDeleting(ana, id)).toBe(true);
+  await removeDataset(ben, id);
+  expect(await prisma.dataset.count({ where: { id } })).toBe(1);
+
+  await removeDataset(ana, id);
+  expect(await prisma.dataset.count({ where: { id } })).toBe(0);
+  expect(await prisma.report.count({ where: { datasetId: id } })).toBe(0);
+});
+
+test("a file marked for deletion looks missing and stays marked", async () => {
+  const { id } = await createDataset(ana, file);
+  await markUploaded(ana, id);
+  await markAnalyzing(ana, id);
+  await saveReport(ana, id, report);
+  await markDeleting(ana, id);
+
+  expect(await getDataset(ana, id)).toBeNull();
+  expect(await getReport(ana, id)).toBeNull();
+
+  expect(await markUploaded(ana, id)).toBe(false);
+  await markAnalyzing(ana, id);
+  await saveReport(ana, id, report);
+  await markFailed(ana, id, { code: "INTERNAL" });
+  const list = await listDatasets(ana);
+  expect(list.find((item) => item.id === id)?.status).toBe("deleting");
+});
+
+test("only the owner's unfinished uploads can be marked as such", async () => {
+  const [waiting, arrived] = [
+    await createDataset(ana, file),
+    await createDataset(ana, file),
+  ];
+  await markUploaded(ana, arrived.id);
+  const inAnHour = new Date(Date.now() + 3_600_000);
+  const anHourAgo = new Date(Date.now() - 3_600_000);
+  const status = async (id: string) =>
+    (await prisma.dataset.findUniqueOrThrow({ where: { id } })).status;
+
+  expect(await markUnfinishedDeleting(ben, { id: waiting.id })).toBe(0);
+  await markUnfinishedDeleting(ben, { startedBefore: inAnHour });
+  await markUnfinishedDeleting(ana, { startedBefore: anHourAgo });
+  expect(await status(waiting.id)).toBe("awaiting_upload");
+
+  expect(await markUnfinishedDeleting(ana, { id: arrived.id })).toBe(0);
+  await markUnfinishedDeleting(ana, { startedBefore: inAnHour });
+  expect(await status(waiting.id)).toBe("deleting");
+  expect(await status(arrived.id)).toBe("uploaded");
 });
 
 test("a user with files cannot be deleted, which would lose track of them", async () => {

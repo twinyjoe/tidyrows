@@ -20,8 +20,31 @@ export function createDataset(
   });
 }
 
+/** A deleted file counts as missing, even while its stored files still exist. */
 export function getDataset(userId: string, datasetId: string) {
-  return prisma.dataset.findFirst({ where: { id: datasetId, userId } });
+  return prisma.dataset.findFirst({
+    where: { id: datasetId, userId, status: { not: "deleting" } },
+  });
+}
+
+/**
+ * The user's files with the main result of each, newest first. An upload that
+ * never finished has nothing to open, so it is left out.
+ */
+export function listDatasets(userId: string) {
+  return prisma.dataset.findMany({
+    where: { userId, status: { not: "awaiting_upload" } },
+    orderBy: { createdAt: "desc" },
+    // The whole report can be large, and a list does not need it.
+    select: {
+      id: true,
+      originalName: true,
+      sizeBytes: true,
+      status: true,
+      createdAt: true,
+      report: { select: { score: true, rowCount: true } },
+    },
+  });
 }
 
 /**
@@ -98,7 +121,51 @@ export async function saveReport(
 
 export async function getReport(userId: string, datasetId: string) {
   const report = await prisma.report.findFirst({
-    where: { datasetId, dataset: { userId } },
+    where: { datasetId, dataset: { userId, status: "ready" } },
   });
   return report && reportSchema.parse(report.summary);
+}
+
+/**
+ * Notes that a file has to go, whatever happens to it now. No other status can
+ * follow. Gives false if there is no such record.
+ */
+export async function markDeleting(userId: string, datasetId: string) {
+  const { count } = await prisma.dataset.updateMany({
+    where: { id: datasetId, userId },
+    data: { status: "deleting" },
+  });
+  return count === 1;
+}
+
+/**
+ * Marks uploads that never finished for deletion: one of them, or all that
+ * started before a moment. A file that did arrive is never touched. Gives the
+ * number of marked records.
+ */
+export async function markUnfinishedDeleting(
+  userId: string,
+  which: { id: string } | { startedBefore: Date },
+) {
+  const { count } = await prisma.dataset.updateMany({
+    where: {
+      userId,
+      status: "awaiting_upload",
+      ...("id" in which
+        ? { id: which.id }
+        : { createdAt: { lt: which.startedBefore } }),
+    },
+    data: { status: "deleting" },
+  });
+  return count;
+}
+
+/**
+ * Removes a record and its report. Call it only when the stored files are gone,
+ * because nothing else knows about them.
+ */
+export async function removeDataset(userId: string, datasetId: string) {
+  await prisma.dataset.deleteMany({
+    where: { id: datasetId, userId, status: "deleting" },
+  });
 }

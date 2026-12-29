@@ -2,9 +2,12 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
-use super::types::ParsedDate;
+use super::{
+    groups::{Histogram, Timeline},
+    types::ParsedDate,
+};
 
-const TOP_VALUES: usize = 3;
+const TOP_VALUES: usize = 10;
 
 #[derive(Serialize)]
 #[serde(untagged)]
@@ -28,12 +31,13 @@ pub struct NumberStatistics {
     third_quartile: f64,
     /// Empty when the middle half of the values are equal, so the check is skipped.
     pub outlier_limits: Option<OutlierLimits>,
+    histogram: Histogram,
 }
 
 #[derive(Clone, Copy, Serialize)]
 pub struct OutlierLimits {
-    lower: f64,
-    upper: f64,
+    pub lower: f64,
+    pub upper: f64,
 }
 
 impl OutlierLimits {
@@ -52,6 +56,10 @@ impl NumberStatistics {
         let first_quartile = quantile(&numbers, 0.25);
         let third_quartile = quantile(&numbers, 0.75);
         let iqr = third_quartile - first_quartile;
+        let outlier_limits = (iqr > 0.0).then_some(OutlierLimits {
+            lower: first_quartile - 1.5 * iqr,
+            upper: third_quartile + 1.5 * iqr,
+        });
 
         Self {
             currency,
@@ -62,10 +70,8 @@ impl NumberStatistics {
             first_quartile,
             median: quantile(&numbers, 0.5),
             third_quartile,
-            outlier_limits: (iqr > 0.0).then_some(OutlierLimits {
-                lower: first_quartile - 1.5 * iqr,
-                upper: third_quartile + 1.5 * iqr,
-            }),
+            outlier_limits,
+            histogram: Histogram::new(&numbers, outlier_limits),
         }
     }
 }
@@ -85,6 +91,7 @@ pub struct DateStatistics {
     earliest: Option<String>,
     latest: Option<String>,
     ambiguous_count: usize,
+    timeline: Timeline,
 }
 
 impl DateStatistics {
@@ -94,6 +101,7 @@ impl DateStatistics {
             earliest: certain().min().map(|date| date.to_string()),
             latest: certain().max().map(|date| date.to_string()),
             ambiguous_count: dates.len() - certain().count(),
+            timeline: Timeline::new(&certain().collect::<Vec<_>>()),
         }
     }
 }

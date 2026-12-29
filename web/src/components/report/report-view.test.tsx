@@ -30,8 +30,8 @@ test("shows the size, the score and its parts", () => {
 });
 
 test("names each score band at its limits", () => {
-  expect(withScore(90)).toContain("Healthy");
-  expect(withScore(89)).toContain("Needs some cleaning");
+  expect(withScore(95)).toContain("Healthy");
+  expect(withScore(94)).toContain("Needs some cleaning");
   expect(withScore(70)).toContain("Needs some cleaning");
   expect(withScore(69)).toContain("Needs a lot of cleaning");
 });
@@ -146,9 +146,51 @@ test("a report saved by an older version still opens", () => {
       statistics: column.statistics && {
         ...column.statistics,
         currency: undefined,
+        histogram: undefined,
+        timeline: undefined,
       },
     })),
   });
   expect(old.encoding).toBe("utf-8");
   expect(old.problems.format).toMatchObject({ mixedNumbers: 0, footnotes: 0 });
+  expect(old.columns[1]?.statistics).toMatchObject({ timeline: null });
+  expect(old.columns[2]?.statistics).toMatchObject({ histogram: null });
+  const { text } = render(old);
+  expect(text).toContain("85 out of 100");
+  expect(text.match(/Upload the file again to see them/g)).toHaveLength(3);
+});
+
+test("every chart has a table with the same numbers", () => {
+  const { text } = render();
+  expect(text).toContain("Cells per day");
+  expect(text).toContain("Sep 7, 2026 2");
+  expect(text).toContain("1 date with two readings is not in the chart.");
+  expect(text).toContain("Riverside 4");
+
+  // Unusual values have no bar, but they are never left out silently.
+  expect(text).toContain("Unusual values are not in the chart: 1 above 14.");
+  expect(text).toContain("10 1 11 1 12 3 13 1 Unusual, above 14 1");
+});
+
+test("says so when a chart would have only one bar", () => {
+  expect(render().text).toContain("Every number here is 20.");
+
+  const columns = report.columns.map((column) =>
+    column.type === "text"
+      ? { ...column, statistics: { topValues: [{ value: "a", count: 1 }] } }
+      : column,
+  );
+  expect(render({ columns }).text).toContain("Every value appears only once");
+});
+
+test("shows when an uploaded file arrived", () => {
+  const html = renderToStaticMarkup(
+    <ReportView
+      fileName="orders.csv"
+      uploadedAt={new Date("2026-12-29T15:04:00Z")}
+      report={report}
+    />,
+  );
+  expect(html).toContain("Dec 29, 2026, 15:04");
+  expect(render().html).not.toContain("<time");
 });
