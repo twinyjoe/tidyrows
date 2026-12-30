@@ -7,7 +7,7 @@ use super::{
     cell::{Parts, change_cells},
     missing::MissingMarkers,
 };
-use crate::analyze::types::{DateOrder, parse_date, slash_date_in_order};
+use crate::analyze::types::{DateOrder, date_in_order, parse_date};
 
 /// What the user wants for dates such as `03/04/2026`, which have two readings.
 #[derive(Clone, Copy, Deserialize)]
@@ -66,7 +66,7 @@ fn converted(text: &str, unclear: UnclearDates) -> Option<String> {
             UnclearDates::MonthFirst => DateOrder::MonthFirst,
             UnclearDates::Keep => return None,
         };
-        slash_date_in_order(text, order)
+        date_in_order(text, order)
     })?;
     Some(date.format("%Y-%m-%d").to_string())
 }
@@ -85,7 +85,7 @@ mod tests {
     #[test]
     fn writes_every_clear_date_the_same_way() {
         let cells = ["2026-09-25", "25/09/2026", "09/25/2026", "Sep 25, 2026"];
-        // The choice is wrong for one of the slash dates, and must not matter.
+        // The choice is wrong for one of the dates, and must not matter.
         for unclear in [
             UnclearDates::DayFirst,
             UnclearDates::MonthFirst,
@@ -109,6 +109,27 @@ mod tests {
         let month_first = read(UnclearDates::MonthFirst);
         assert_eq!(month_first, ("2026-03-04".into(), 2, 0));
         assert_eq!(read(UnclearDates::Keep), ("03/04/2026".into(), 1, 1));
+    }
+
+    #[test]
+    fn reads_dates_with_other_separators() {
+        let cells = [
+            "2019.12.01",
+            "2020/02/20",
+            "03-25-2019",
+            "2026-9-1",
+            "03.04.2026",
+        ];
+        let (fixed, result) = fixed(&cells, UnclearDates::DayFirst);
+        let expected = [
+            "2019-12-01",
+            "2020-02-20",
+            "2019-03-25",
+            "2026-09-01",
+            "2026-04-03",
+        ];
+        assert_eq!(fixed, expected);
+        assert_eq!((result.changed, result.not_dates), (5, 0));
     }
 
     #[test]

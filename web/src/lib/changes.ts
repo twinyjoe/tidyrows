@@ -13,6 +13,7 @@ export function describeChanges(
     ["Extra spaces removed", changes.spaces],
     ["Footnote marks removed", changes.footnotes],
     ["Dates rewritten", changes.dates],
+    ["Number words written as digits", changes.numberWords],
     ["Money written as plain numbers", changes.money],
     ["Names fixed", changes.names],
     ["Unusual values changed", changes.outliers],

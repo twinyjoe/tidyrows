@@ -5,7 +5,7 @@ use super::problems::Problems;
 /// Raise this when the formula or a problem is defined differently, so old scores
 /// still make sense. Version 2 reads money and reports footnote marks. Version 3
 /// reports mixed day and month orders, and counts ERROR and UNKNOWN as missing.
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 
 #[derive(Debug, Serialize)]
 pub struct Score {

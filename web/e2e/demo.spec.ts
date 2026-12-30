@@ -74,12 +74,15 @@ test("a visitor cleans the sample and downloads it", async ({ page }) => {
   await fixes.getByText("order_date").click();
   await page.getByLabel("Write dates as YYYY-MM-DD").check();
   await page.getByLabel("Day first").check();
+  await fixes.getByText("quantity").click();
+  await page.getByLabel("Write number words as digits").check();
   await page.getByRole("button", { name: "Preview the result" }).click();
   await expect(page.getByText("The clean file is ready.")).toBeVisible();
 
   // The preview shows the first 100 rows below the column names.
   const { name, lines, shown } = await downloadWithPreview(page);
   expect(name).toBe("orders-clean.csv");
+  expect(lines.join("\n")).not.toContain(",two,");
   expect(shown).toHaveLength(101);
   expect(shown).toEqual(lines.slice(0, 101));
   await expect(

@@ -6,6 +6,7 @@
     "1": { "dates": "dayFirst" },
     "2": {
       "footnotes": true,
+      "numberWords": true,
       "money": true,
       "outliers": "cap",
       "scaling": "minMax"

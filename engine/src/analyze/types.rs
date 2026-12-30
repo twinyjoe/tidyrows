@@ -2,6 +2,8 @@ use chrono::NaiveDate;
 use serde::Serialize;
 
 pub const CURRENCIES: [char; 5] = ['$', '€', '£', '¥', '₹'];
+/// Between the parts of a date in digits.
+pub const DATE_SEPARATORS: [char; 3] = ['/', '-', '.'];
 pub const MISSING_MARKERS: [&str; 7] = ["NA", "N/A", "NULL", "NaN", "None", "ERROR", "UNKNOWN"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -17,15 +19,17 @@ pub enum ColumnType {
 pub enum DateFormat {
     /// 2026-09-01
     Iso,
-    /// 01/09/2026, day-first or month-first
-    Slashes,
+    /// 2026/09/01, 2026.09.01 or 2026-9-1, with the separator
+    YearFirst(char),
+    /// 01/09/2026, 01-09-2026 or 01.09.2026, day-first or month-first
+    YearLast(char),
     /// Sep 1, 2026 or September 1, 2026
     MonthDayYear,
     /// 1 Sep 2026 or 1 September 2026
     DayMonthYear,
 }
 
-/// How a slash date is written.
+/// How a date in digits with the year at the end is written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DateOrder {
     /// 25/09/2026
@@ -39,18 +43,20 @@ pub struct ParsedDate {
     pub format: DateFormat,
     /// Empty when the value can be read as two different days.
     pub date: Option<NaiveDate>,
-    /// Only for slash dates that make sense in one order alone.
+    /// Only for dates with the year at the end that make sense in one order alone.
     pub order: Option<DateOrder>,
 }
 
-/// Finds the type that at least 80% of the filled cells fit.
+/// Finds the type that at least 80% of the filled cells fit. Numbers in words
+/// count too, as long as more cells have digits.
 pub fn detect_type<'a>(values: impl IntoIterator<Item = &'a str>) -> ColumnType {
-    let (mut filled, mut numbers, mut dates) = (0_usize, 0_usize, 0_usize);
+    let (mut filled, mut numbers, mut words, mut dates) = (0_usize, 0_usize, 0_usize, 0_usize);
     let mut has_codes = false;
 
     for value in values.into_iter().filter(|value| !is_missing(value)) {
         filled += 1;
         numbers += usize::from(parse_number(value).is_some());
+        words += usize::from(is_number_in_words(value));
         dates += usize::from(parse_date(value).is_some());
         has_codes |= is_code(value);
     }
@@ -58,7 +64,7 @@ pub fn detect_type<'a>(values: impl IntoIterator<Item = &'a str>) -> ColumnType 
     let fits = |count: usize| count * 5 >= filled * 4;
     if filled == 0 {
         ColumnType::Empty
-    } else if fits(numbers) && !has_codes {
+    } else if numbers > words && fits(numbers + words) && !has_codes {
         ColumnType::Number
     } else if fits(dates) {
         ColumnType::Date
@@ -100,6 +106,65 @@ pub fn parse_number(value: &str) -> Option<ParsedNumber> {
     value
         .is_finite()
         .then_some(ParsedNumber { value, currency })
+}
+
+/// Reads `forty` as 40 and `One hundred and five` as 105. The highest is 999.
+pub fn parse_number_words(value: &str) -> Option<u32> {
+    const SMALL: [&str; 20] = [
+        "zero",
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven",
+        "eight",
+        "nine",
+        "ten",
+        "eleven",
+        "twelve",
+        "thirteen",
+        "fourteen",
+        "fifteen",
+        "sixteen",
+        "seventeen",
+        "eighteen",
+        "nineteen",
+    ];
+    const TENS: [&str; 8] = [
+        "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+    ];
+    let small = |word: &str| (0..).zip(SMALL).find(|(_, name)| *name == word);
+    let small = |word: &str| small(word).map(|(number, _)| number);
+    let digit = |word: &str| small(word).filter(|number| (1..=9).contains(number));
+    let tens = |word: &str| (2..).zip(TENS).find(|(_, name)| *name == word);
+    let tens = |word: &str| tens(word).map(|(number, _)| number * 10);
+
+    // No number is longer, and most cells of a large file are not one.
+    if value.len() > 40 || !value.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    let value = value.to_ascii_lowercase();
+    let words: Vec<&str> = value.split([' ', '-']).collect();
+    let (hundreds, rest) = match words.as_slice() {
+        [first, "hundred"] => return Some(digit(first)? * 100),
+        [first, "hundred", "and", rest @ ..] | [first, "hundred", rest @ ..] => {
+            (digit(first)? * 100, rest)
+        }
+        rest => (0, rest),
+    };
+    let below_hundred = match rest {
+        [word] => small(word).or_else(|| tens(word))?,
+        [first, second] => tens(first)? + digit(second)?,
+        _ => return None,
+    };
+    // "One hundred zero" is not how people write 100.
+    (hundreds == 0 || below_hundred > 0).then_some(hundreds + below_hundred)
+}
+
+pub fn is_number_in_words(value: &str) -> bool {
+    parse_number_words(without_footnotes(value.trim())).is_some()
 }
 
 fn parse_plain(value: &str) -> Option<f64> {
@@ -222,7 +287,11 @@ pub fn parse_date(value: &str) -> Option<ParsedDate> {
 
     parse_iso(value)
         .map(|date| certain(DateFormat::Iso, date))
-        .or_else(|| parse_slashes(value))
+        .or_else(|| {
+            let (separator, date) = parse_year_first(value)?;
+            Some(certain(DateFormat::YearFirst(separator), date))
+        })
+        .or_else(|| parse_year_last(value))
         .or_else(|| {
             let date = parse_with_month_name(value, "%B %d, %Y")?;
             Some(certain(DateFormat::MonthDayYear, date))
@@ -250,8 +319,19 @@ fn parse_iso(value: &str) -> Option<NaiveDate> {
     NaiveDate::from_ymd_opt(year.parse().ok()?, month.parse().ok()?, day.parse().ok()?)
 }
 
-fn parse_slashes(value: &str) -> Option<ParsedDate> {
-    let (date, order) = match slash_readings(value)? {
+/// Nobody writes the day before the month after a year, so there is one reading.
+fn parse_year_first(value: &str) -> Option<(char, NaiveDate)> {
+    let (separator, [year, month, day]) = split_date(value)?;
+    if year.len() != 4 || month.len() > 2 || day.len() > 2 {
+        return None;
+    }
+    let date = NaiveDate::from_ymd_opt(year.parse().ok()?, month.parse().ok()?, day.parse().ok()?)?;
+    Some((separator, date))
+}
+
+fn parse_year_last(value: &str) -> Option<ParsedDate> {
+    let (separator, readings) = readings(value)?;
+    let (date, order) = match readings {
         (None, None) => return None,
         (Some(date), None) => (Some(date), Some(DateOrder::DayFirst)),
         (None, Some(date)) => (Some(date), Some(DateOrder::MonthFirst)),
@@ -259,24 +339,27 @@ fn parse_slashes(value: &str) -> Option<ParsedDate> {
         (Some(a), Some(b)) => ((a == b).then_some(a), None),
     };
     Some(ParsedDate {
-        format: DateFormat::Slashes,
+        format: DateFormat::YearLast(separator),
         date,
         order,
     })
 }
 
-/// Reads a slash date in the order that the user chose for it.
-pub fn slash_date_in_order(value: &str, order: DateOrder) -> Option<NaiveDate> {
-    let (day_first, month_first) = slash_readings(value)?;
+/// Reads a date such as `03/04/2026` in the order that the user chose for it.
+pub fn date_in_order(value: &str, order: DateOrder) -> Option<NaiveDate> {
+    let (_, (day_first, month_first)) = readings(value)?;
     match order {
         DateOrder::DayFirst => day_first,
         DateOrder::MonthFirst => month_first,
     }
 }
 
-/// The day that a slash date means with the day first, and with the month first.
-fn slash_readings(value: &str) -> Option<(Option<NaiveDate>, Option<NaiveDate>)> {
-    let [first, second, year] = split_digits(value, '/')?;
+/// With the day first, and with the month first.
+type Readings = (Option<NaiveDate>, Option<NaiveDate>);
+
+/// The separator of a date with the year at the end, and the days it can mean.
+fn readings(value: &str) -> Option<(char, Readings)> {
+    let (separator, [first, second, year]) = split_date(value)?;
     if first.len() > 2 || second.len() > 2 || year.len() != 4 {
         return None;
     }
@@ -286,10 +369,15 @@ fn slash_readings(value: &str) -> Option<(Option<NaiveDate>, Option<NaiveDate>)>
         year.parse().ok()?,
     );
 
-    Some((
-        NaiveDate::from_ymd_opt(year, second, first),
-        NaiveDate::from_ymd_opt(year, first, second),
-    ))
+    let day_first = NaiveDate::from_ymd_opt(year, second, first);
+    let month_first = NaiveDate::from_ymd_opt(year, first, second);
+    Some((separator, (day_first, month_first)))
+}
+
+fn split_date(value: &str) -> Option<(char, [&str; 3])> {
+    DATE_SEPARATORS
+        .into_iter()
+        .find_map(|separator| Some((separator, split_digits(value, separator)?)))
 }
 
 fn split_digits(value: &str, separator: char) -> Option<[&str; 3]> {
@@ -437,6 +525,9 @@ mod tests {
             ("1 Sep 2026", DateFormat::DayMonthYear),
             ("September 1, 2026", DateFormat::MonthDayYear),
             ("1 september 2026", DateFormat::DayMonthYear),
+            ("2026/09/01", DateFormat::YearFirst('/')),
+            ("2026.09.01", DateFormat::YearFirst('.')),
+            ("2026-9-1", DateFormat::YearFirst('-')),
         ] {
             let parsed = parse_date(value).unwrap();
             assert_eq!((parsed.format, parsed.date), (format, day(2026, 9, 1)));
@@ -450,6 +541,12 @@ mod tests {
         assert_eq!(date("25/09/2026"), day(2026, 9, 25));
         assert_eq!(date("09/25/2026"), day(2026, 9, 25));
         assert_eq!(date("04/04/2026"), day(2026, 4, 4));
+        // The separator does not show the order.
+        for value in ["03-04-2026", "03.04.2026"] {
+            assert_eq!(date(value), None, "{value:?}");
+        }
+        assert_eq!(date("25.09.2026"), day(2026, 9, 25));
+        assert_eq!(date("09-25-2026"), day(2026, 9, 25));
     }
 
     #[test]
@@ -468,7 +565,12 @@ mod tests {
             "2026-09-31",
             "31/02/2026",
             "Feb 30, 2026",
-            "2026-9-1",
+            "2026/25/09",
+            "2026.09",
+            "26.09.01",
+            "25/09.2026",
+            "555-123-4567",
+            "1.2.3",
             "hello",
             "Sep 1, 26",
             "Septembre 1, 2026",
@@ -486,6 +588,63 @@ mod tests {
         assert_eq!(detect_type(["1", "2", "3", "x"]), ColumnType::Text);
         assert_eq!(detect_type(["1", "", "NA", " "]), ColumnType::Number);
         assert_eq!(detect_type(["1", "ERROR", "UNKNOWN"]), ColumnType::Number);
+    }
+
+    #[test]
+    fn reads_numbers_in_words() {
+        for (value, number) in [
+            ("zero", 0),
+            ("two", 2),
+            ("Forty", 40),
+            ("NINETEEN", 19),
+            ("forty-five", 45),
+            ("forty five", 45),
+            ("one hundred", 100),
+            ("one hundred five", 105),
+            ("One hundred and twenty-one", 121),
+        ] {
+            assert_eq!(parse_number_words(value), Some(number), "{value:?}");
+        }
+        for value in [
+            "",
+            "40",
+            "forty cats",
+            "someone",
+            "forty-eleven",
+            "forty-zero",
+            "five forty",
+            "hundred",
+            "ten hundred",
+            "one hundred and",
+            "one hundred zero",
+            "and five",
+            "one two",
+            "forty  five",
+            "vierzig",
+        ] {
+            assert_eq!(parse_number_words(value), None, "{value:?}");
+        }
+    }
+
+    #[test]
+    fn words_count_as_numbers_when_most_cells_have_digits() {
+        let ages = ["25", "35", "60", "forty", "forty[1]", "nan"];
+        assert_eq!(detect_type(ages), ColumnType::Number);
+        assert_eq!(detect_type(["1", "two"]), ColumnType::Text);
+        assert_eq!(detect_type(["one", "two"]), ColumnType::Text);
+        assert_eq!(detect_type(["1", "2", "two", "x"]), ColumnType::Text);
+    }
+
+    #[test]
+    fn dates_in_many_formats_are_dates() {
+        let dates = [
+            "01/15/2020",
+            "April 5, 2018",
+            "2019.12.01",
+            "2020/02/20",
+            "03-25-2019",
+        ];
+        assert_eq!(detect_type(dates), ColumnType::Date);
     }
 
     #[test]

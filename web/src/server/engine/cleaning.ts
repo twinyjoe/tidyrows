@@ -18,6 +18,8 @@ export const changesSchema = z.object({
   dates: count,
   unclearDatesKept: count,
   notDates: count,
+  // Clean files made before this fix existed do not have it.
+  numberWords: count.default(0),
   money: count,
   notNumbers: count,
   names: count,

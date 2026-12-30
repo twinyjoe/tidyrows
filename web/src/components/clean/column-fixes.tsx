@@ -87,6 +87,15 @@ export function ColumnFixes({
           onChange={(event) => onChange({ footnotes: event.target.checked })}
         />
       )}
+      {offered.numberWords && (
+        <Choice
+          type="checkbox"
+          label="Write number words as digits"
+          hint="For example, forty becomes 40. Works for English words up to 999."
+          checked={form.numberWords}
+          onChange={(event) => onChange({ numberWords: event.target.checked })}
+        />
+      )}
       {offered.money && (
         <Choice
           type="checkbox"
@@ -281,7 +290,7 @@ function DateHint({
   if (dayFirst + monthFirst === 0) {
     return "No other date in this column shows which order is meant.";
   }
-  return `Clear dates with slashes in this column: ${formatCount(dayFirst)} with the day first, such as 25/09/2026, and ${formatCount(monthFirst)} with the month first, such as 09/25/2026.`;
+  return `Clear dates of this kind in this column: ${formatCount(dayFirst)} with the day first, such as 25/09/2026, and ${formatCount(monthFirst)} with the month first, such as 09/25/2026.`;
 }
 
 /** What the report found in a column, in a few words. */

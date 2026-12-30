@@ -24,6 +24,8 @@ pub struct NumberStatistics {
     currency: Option<char>,
     /// Every symbol in the column, also of numbers that are not in these statistics.
     pub currencies: Vec<char>,
+    /// Numbers in words, such as `forty`. They are not in these statistics.
+    pub word_count: usize,
     pub min: f64,
     pub max: f64,
     pub mean: f64,
@@ -78,6 +80,7 @@ impl NumberStatistics {
         Self {
             currency,
             currencies: Vec::new(),
+            word_count: 0,
             min: quantile(&numbers, 0.0),
             max: quantile(&numbers, 1.0),
             mean,
@@ -123,7 +126,7 @@ pub struct DateStatistics {
     earliest: Option<String>,
     latest: Option<String>,
     ambiguous_count: usize,
-    /// Slash dates that can only be read this way.
+    /// Dates such as `25/09/2026` that can only be read this way.
     pub day_first_count: usize,
     pub month_first_count: usize,
     timeline: Timeline,

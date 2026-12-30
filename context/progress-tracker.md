@@ -78,6 +78,7 @@ Done when a user can leave, come back and find their report.
 - [x] 9. Clean page: preview with the changed cells marked, totals and download
 - [x] 10. Clean the built-in sample in the demo, without an upload
 - [x] 11. Browser tests, CI and pull request
+- [x] Extra: read dates such as `2020/02/20`, `2019.12.01` and `03-25-2019`, and write number words such as `forty` as `40`. Joe asked for this after cleaning a real file. Scores become version 4.
 
 Steps 2 to 6 include tests that the original file stays the same, byte for byte. Step 6 tests deleting a file while its cleaning is still running. Steps 6 and 7 test that nobody can preview, clean or download someone else's file.
 
@@ -133,6 +134,7 @@ Done when a stranger can use the live demo and open a shared report.
 | 29 Dec 2026 | Spaces and duplicates are on by default and apply to the whole file. All other fixes are off and chosen per column. | Joe |
 | 29 Dec 2026 | Only the newest clean file is kept for each upload. A new preview replaces it once it is finished. | Joe |
 | 29 Dec 2026 | The limit on demo cleaning per visitor waits for milestone 5, with the login limits | Joe |
+| 30 Dec 2026 | Read dates with `/`, `-` or `.`, and offer to write English number words as digits, off by default. Scores become version 4. | Joe |
 
 ## Known risks
 

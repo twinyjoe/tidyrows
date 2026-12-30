@@ -5,6 +5,7 @@ mod footnotes;
 mod missing;
 mod money;
 mod names;
+mod number_words;
 mod numbers;
 mod outliers;
 mod preview;
@@ -57,6 +58,8 @@ pub struct ColumnFixes {
     pub names: bool,
     /// Remove marks such as `[2]` at the end.
     pub footnotes: bool,
+    /// Write numbers in words as digits, such as `forty` as `40`.
+    pub number_words: bool,
     /// Write money as plain numbers.
     pub money: bool,
     /// What to do with unusually high or low numbers.
@@ -94,6 +97,7 @@ pub struct Changes {
     pub unclear_dates_kept: usize,
     /// Filled cells in a date column that are not a date.
     pub not_dates: usize,
+    pub number_words: usize,
     pub money: usize,
     /// Filled cells in a money column that are not a number.
     pub not_numbers: usize,
@@ -218,6 +222,9 @@ impl Cleaned<'_> {
             changes.dates += result.changed;
             changes.unclear_dates_kept += result.unclear;
             changes.not_dates += result.not_dates;
+        }
+        if fixes.number_words {
+            changes.number_words += number_words::fix(column);
         }
         if fixes.money {
             if money::has_several_currencies(column) {
@@ -391,6 +398,29 @@ mod tests {
             ..Changes::default()
         };
         assert_eq!(changes, expected);
+    }
+
+    #[test]
+    fn ages_in_words_become_numbers_for_the_later_fixes() {
+        let fixes = |number_words| Options {
+            columns: BTreeMap::from([(
+                0,
+                ColumnFixes {
+                    number_words,
+                    missing: Some(MissingValues::Mean),
+                    ..ColumnFixes::default()
+                },
+            )]),
+            markers: MissingMarkers::default(),
+            ..NOTHING
+        };
+        let file = b"age,b\n20,1\n30,1\nforty,1\nnan,1\n";
+        let (text, changes) = cleaned(file, &fixes(true));
+        assert_eq!(text, "age,b\n20,1\n30,1\n40,1\n30,1\n");
+        assert_eq!((changes.number_words, changes.missing), (1, 1));
+        // Without the fix, the word stays and does not count in the average.
+        let (text, _) = cleaned(file, &fixes(false));
+        assert_eq!(text, "age,b\n20,1\n30,1\nforty,1\n25,1\n");
     }
 
     #[test]

@@ -71,5 +71,6 @@ In a report:
 - `histogram` groups the numbers of a column. A bin holds the numbers from `from` up to, but not including, `to`. When all numbers are the same decimal, there is one bin with `from` equal to `to`. Outliers are only counted, in `below` and `above`, because one of them would squeeze all other bins into one. `wholeNumbers` says that the bins hold no decimals, so 10 to 12 means 10 and 11.
 - `timeline` groups the dates of a column. Each bin starts at `from` and lasts `step` times one `unit`, which is `day`, `week` (from Monday), `month` or `year`. Dates with two readings are left out, so `bins` can be empty.
 - In both, bins without any value are listed too.
-- `dayFirstCount` and `monthFirstCount` say how many slash dates can be read only that way, such as `25/09/2026` and `09/25/2026`. Dates with two readings are in `ambiguousCount`. A date such as `04/04/2026` is the same day both ways, so it is in none of them.
+- `dayFirstCount` and `monthFirstCount` say how many dates in digits can be read only that way, such as `25/09/2026` and `09/25/2026`. Dates with two readings are in `ambiguousCount`. A date such as `04/04/2026` is the same day both ways, so it is in none of them.
+- `wordCount` says how many numbers of a column are in words, such as `forty`. They are not in its statistics.
 - `value` in the score, `ratio`, `statistics` and `outlierLimits` are `null` when there is nothing to calculate.

@@ -7,8 +7,9 @@ use super::{
     problems::{Example, Examples, ProblemKind, Problems},
     statistics::{DateStatistics, NumberStatistics, Statistics, TextStatistics},
     types::{
-        CURRENCIES, ColumnType, DateFormat, DateOrder, ParsedDate, ParsedNumber, currencies_in,
-        detect_type, is_missing, missing_marker, parse_date, parse_number, without_footnotes,
+        CURRENCIES, ColumnType, DATE_SEPARATORS, DateFormat, DateOrder, ParsedDate, ParsedNumber,
+        currencies_in, detect_type, is_missing, is_number_in_words, missing_marker, parse_date,
+        parse_number, without_footnotes,
     },
 };
 
@@ -48,6 +49,7 @@ pub fn analyze_column(name: &str, cells: &StringChunked, problems: &mut Problems
             (comparable, currency) = comparable_numbers(filled());
             let mut numbers = NumberStatistics::new(comparable, currency);
             numbers.currencies = currencies_in(filled());
+            numbers.word_count = filled().filter(|value| is_number_in_words(value)).count();
             limits = numbers.outlier_limits;
             if limits.is_none() {
                 problems.outliers.skipped_columns.push(name.to_owned());
@@ -89,6 +91,7 @@ pub fn analyze_column(name: &str, cells: &StringChunked, problems: &mut Problems
             ColumnType::Number => match number {
                 Some(number) if number.currency == currency => None,
                 Some(_) => Some(ProblemKind::MixedNumbers),
+                None if is_number_in_words(value) => Some(ProblemKind::MixedNumbers),
                 None => Some(ProblemKind::WrongType),
             },
             ColumnType::Date => match parse_date(value) {
@@ -157,15 +160,14 @@ fn most_common_currency(numbers: &[ParsedNumber]) -> Option<char> {
 
 /// A tie goes to the earlier format in the list, so `2026-09-01` comes first.
 fn most_common_format(dates: &[ParsedDate]) -> Option<DateFormat> {
-    [
-        DateFormat::Iso,
-        DateFormat::Slashes,
-        DateFormat::MonthDayYear,
-        DateFormat::DayMonthYear,
-    ]
-    .into_iter()
-    .rev() // `max_by_key` keeps the last of equal counts.
-    .max_by_key(|format| dates.iter().filter(|date| date.format == *format).count())
+    std::iter::once(DateFormat::Iso)
+        .chain(DATE_SEPARATORS.map(DateFormat::YearLast))
+        .chain([DateFormat::MonthDayYear, DateFormat::DayMonthYear])
+        .chain(DATE_SEPARATORS.map(DateFormat::YearFirst))
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev() // `max_by_key` keeps the last of equal counts.
+        .max_by_key(|format| dates.iter().filter(|date| date.format == *format).count())
 }
 
 /// The order to report when a column has both `25/09/2026` and `09/25/2026`. A
@@ -281,7 +283,7 @@ mod tests {
 
     #[test]
     fn compares_only_numbers_in_the_main_format() {
-        let (report, problems) = analyze(&["$1", "$2", "$3", "$4", "€900", "900", "two"]);
+        let (report, problems) = analyze(&["$1", "$2", "$3", "$4", "€900", "900", "two?"]);
         assert_eq!(report.column_type, ColumnType::Number);
         let format = &problems.format;
         assert_eq!((format.mixed_numbers, format.wrong_type), (2, 1));
@@ -294,6 +296,39 @@ mod tests {
             (&4.0.into(), &"$".into())
         );
         assert_eq!(statistics["currencies"], serde_json::json!(["$", "€"]));
+    }
+
+    #[test]
+    fn numbers_in_words_are_a_format_problem_and_stay_out_of_the_statistics() {
+        let (report, problems) = analyze(&["25", "35", "60", "forty", "nan"]);
+        assert_eq!(report.column_type, ColumnType::Number);
+        let format = &problems.format;
+        assert_eq!((format.mixed_numbers, format.wrong_type), (1, 0));
+        let statistics = serde_json::to_value(report.statistics).unwrap();
+        assert_eq!(
+            (&statistics["wordCount"], &statistics["mean"]),
+            (&1.into(), &40.0.into())
+        );
+    }
+
+    #[test]
+    fn dates_with_other_separators_are_mixed() {
+        let dates = [
+            "2026-09-01",
+            "2026-09-02",
+            "2026/09/03",
+            "25.09.2026",
+            "2026-9-4",
+        ];
+        assert_eq!(
+            mixed_dates(&dates),
+            ["2026/09/03", "25.09.2026", "2026-9-4"]
+        );
+        // The order counts whatever the separator is.
+        assert_eq!(
+            mixed_dates(&["25-09-2026", "09-26-2026", "27-09-2026"]),
+            ["09-26-2026"]
+        );
     }
 
     #[test]

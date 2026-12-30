@@ -7,6 +7,7 @@ const columnFixesSchema = z
     dates: z.enum(["dayFirst", "monthFirst", "keep"]),
     names: z.boolean(),
     footnotes: z.boolean(),
+    numberWords: z.boolean(),
     money: z.boolean(),
     outliers: z.enum(["cap", "blank", "dropRow"]),
     missing: z.discriminatedUnion("action", [

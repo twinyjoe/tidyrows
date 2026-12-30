@@ -12,6 +12,7 @@ export type ColumnForm = {
   unclearDates: Fixes["dates"] | null;
   names: boolean;
   footnotes: boolean;
+  numberWords: boolean;
   money: boolean;
   outliers: Fixes["outliers"] | null;
   missing: MissingAction | null;
@@ -29,6 +30,7 @@ export const noFixes: ColumnForm = {
   unclearDates: null,
   names: false,
   footnotes: false,
+  numberWords: false,
   money: false,
   outliers: null,
   missing: null,
@@ -53,6 +55,7 @@ export function offeredFixes(column: Column, form: ColumnForm) {
       column.type === "date" && column.statistics.ambiguousCount > 0,
     names: column.type === "text",
     footnotes: has("footnote"),
+    numberWords: isNumber && column.statistics.wordCount > 0,
     money: currencies.length === 1,
     mixedCurrencies: currencies.length > 1 ? currencies : null,
     outliers: isNumber && column.statistics.outlierLimits !== null,
@@ -98,6 +101,7 @@ export function readForm(form: CleanForm, report: Report) {
     }
     if (offered.names && chosen.names) fixes.names = true;
     if (offered.footnotes && chosen.footnotes) fixes.footnotes = true;
+    if (offered.numberWords && chosen.numberWords) fixes.numberWords = true;
     if (offered.money && chosen.money) fixes.money = true;
     if (offered.outliers && chosen.outliers) fixes.outliers = chosen.outliers;
     if (offered.scaling && chosen.scaling) fixes.scaling = chosen.scaling;

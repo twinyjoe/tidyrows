@@ -90,6 +90,21 @@ test("offers only the fixes that fit a column", () => {
   expect(offered(note)).toEqual(["", "text"]);
 });
 
+test("offers digits only for a column with numbers in words", () => {
+  if (amount?.type !== "number") throw new Error("not a number");
+  const statistics = { ...amount.statistics, wordCount: 2 };
+  const ages = { ...amount, statistics };
+  expect(offeredFixes(ages, noFixes).numberWords).toBe(true);
+  const form = {
+    ...startForm(report),
+    columns: { 0: { ...noFixes, numberWords: true } },
+  };
+  const columns = (column: typeof amount) =>
+    readForm(form, { ...report, columns: [column] }).options.columns;
+  expect(columns(ages)).toEqual({ 0: { numberWords: true } });
+  expect(columns(amount)).toEqual({});
+});
+
 test("does not offer plain numbers for several currencies", () => {
   if (amount?.type !== "number") throw new Error("not a number");
   const money = (changes: Partial<typeof amount.statistics>) => {
@@ -121,6 +136,7 @@ test("leaves out what does not fit the column", () => {
     unclearDates: "keep",
     names: true,
     footnotes: true,
+    numberWords: true,
     money: true,
     outliers: "cap",
     missing: "mean",
@@ -137,8 +153,10 @@ test("shows the choices of an earlier run again", () => {
     duplicates: false,
     markers: [],
   };
-  // This report has no footnote marks, so that fix is not on offer.
+  // This report has no footnote marks and no numbers in words, so those fixes
+  // are not on offer.
   delete earlier.columns[2]?.footnotes;
+  delete earlier.columns[2]?.numberWords;
   expect(readForm(startForm(report, earlier), report)).toEqual({
     options: earlier,
     questions: [],
