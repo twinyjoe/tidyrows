@@ -13,15 +13,23 @@ import {
 
 import {
   cancelUpload,
+  cleanFile,
   deleteReport,
   finishUpload,
   retryAnalysis,
+  startDownload,
   startUpload,
 } from "@/app/reports/actions";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload";
 import { prisma } from "@/server/data/client";
-import { getDataset } from "@/server/data/datasets";
+import { saveCleanRun } from "@/server/data/clean-runs";
+import { getDataset, saveReport } from "@/server/data/datasets";
+import { changesSchema } from "@/server/engine/cleaning";
+import { reportSchema } from "@/server/engine/report";
 import { env } from "@/server/env";
+
+import cleanRun from "../../../../contracts/clean-run.json";
+import report from "../../../../contracts/report.json";
 
 const session = vi.hoisted(() => ({ userId: null as string | null }));
 
@@ -166,6 +174,57 @@ test("only the owner can cancel an upload, and only before it is finished", asyn
   expect(await getDataset(ana, finished.datasetId)).not.toBeNull();
 });
 
+const fixes = { spaces: true, duplicates: true, markers: [], columns: {} };
+
+test("only the owner can clean a file and download the result", async () => {
+  const { datasetId } = await startUpload(file);
+  await finishUpload(datasetId);
+  await saveReport(ana, datasetId, reportSchema.parse(report));
+  const engine = vi.mocked(globalThis.fetch).mockClear();
+
+  session.userId = ben;
+  await expect(cleanFile(datasetId, fixes)).rejects.toThrow("no such file");
+  expect(engine).not.toHaveBeenCalled();
+
+  session.userId = ana;
+  const runId = await cleanFile(datasetId, fixes);
+  expect(engine).toHaveBeenCalledTimes(1);
+  // There is nothing to download yet.
+  await expect(startDownload(datasetId, runId)).rejects.toThrow("no such");
+  const changes = changesSchema.parse(cleanRun.done.changes);
+  await saveCleanRun(ana, datasetId, runId, changes);
+
+  session.userId = ben;
+  await expect(startDownload(datasetId, runId)).rejects.toThrow("no such");
+
+  session.userId = ana;
+  const { url, token } = await startDownload(datasetId, runId);
+  expect(url).toBe(
+    `${new URL(env.ENGINE_URL).origin}/datasets/${datasetId}/runs/${runId}/file`,
+  );
+  const publicKey = createPublicKey(env.ENGINE_TOKEN_PRIVATE_KEY);
+  const { payload } = await jwtVerify(token, publicKey);
+  expect(payload).toMatchObject({
+    scope: "download",
+    dataset_id: datasetId,
+    run_id: runId,
+  });
+});
+
+test("refuses fixes in a wrong shape before asking the engine", async () => {
+  for (const wrong of [
+    {},
+    { ...fixes, extra: true },
+    { ...fixes, columns: { first: {} } },
+    { ...fixes, columns: { "01": {} } },
+    { ...fixes, columns: { 0: { dates: "guess" } } },
+    { ...fixes, columns: { 0: { missing: { action: "text", text: " " } } } },
+  ]) {
+    await expect(cleanFile(randomUUID(), wrong as never)).rejects.toThrow();
+  }
+  expect(globalThis.fetch).not.toHaveBeenCalled();
+});
+
 test("visitors cannot start or finish an upload, or delete a report", async () => {
   session.userId = null;
   await expect(startUpload(file)).rejects.toThrow("login");
@@ -173,4 +232,8 @@ test("visitors cannot start or finish an upload, or delete a report", async () =
   await expect(retryAnalysis(randomUUID())).rejects.toThrow("login");
   await expect(deleteReport(randomUUID())).rejects.toThrow("login");
   await expect(cancelUpload(randomUUID())).rejects.toThrow("login");
+  await expect(cleanFile(randomUUID(), fixes)).rejects.toThrow("login");
+  await expect(startDownload(randomUUID(), randomUUID())).rejects.toThrow(
+    "login",
+  );
 });

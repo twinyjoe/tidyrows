@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { downloadWithPreview } from "./fixtures";
+
 test("a visitor opens the sample report and looks into a problem", async ({
   page,
 }) => {
@@ -58,4 +60,37 @@ test("the report fits the screen", async ({ page }) => {
     return scrollWidth - clientWidth;
   });
   expect(extraWidth).toBe(0);
+});
+
+test("a visitor cleans the sample and downloads it", async ({ page }) => {
+  await page.goto("/demo");
+  await page.getByRole("link", { name: "Clean this file" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Clean orders.csv" }),
+  ).toBeVisible();
+  await expect(page.locator("input[type=file]")).toHaveCount(0);
+
+  const fixes = page.getByRole("group", { name: "Fixes" });
+  await fixes.getByText("order_date").click();
+  await page.getByLabel("Write dates as YYYY-MM-DD").check();
+  await page.getByLabel("Day first").check();
+  await fixes.getByText("quantity").click();
+  await page.getByLabel("Write number words as digits").check();
+  await page.getByRole("button", { name: "Preview the result" }).click();
+  await expect(page.getByText("The clean file is ready.")).toBeVisible();
+
+  // The preview shows the first 100 rows below the column names.
+  const { name, lines, shown } = await downloadWithPreview(page);
+  expect(name).toBe("orders-clean.csv");
+  expect(lines.join("\n")).not.toContain(",two,");
+  expect(shown).toHaveLength(101);
+  expect(shown).toEqual(lines.slice(0, 101));
+  await expect(
+    page.getByText(`The clean file has ${lines.length - 1} rows.`),
+  ).toBeVisible();
+
+  await page.getByLabel("Remove extra spaces").uncheck();
+  await expect(
+    page.getByRole("button", { name: "Download clean file" }),
+  ).toBeDisabled();
 });

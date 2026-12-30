@@ -31,6 +31,12 @@ pub enum EngineError {
     },
     #[error("Row {row} has a quotation mark in the wrong place.")]
     BadQuotes { row: usize },
+    #[error("a chosen fix does not fit this file")]
+    InvalidOptions,
+    #[error("Column {column} has more than one currency.")]
+    MixedCurrencies { column: usize },
+    #[error("filling the missing values would make the file too large")]
+    CleanFileTooLarge,
     #[error("the token is missing, wrong or expired")]
     InvalidToken,
     #[error("the token does not allow this action")]
@@ -43,6 +49,9 @@ pub enum EngineError {
     FileNotFound,
     #[error("the upload stopped before the end")]
     UploadInterrupted,
+    /// Only when nobody takes the output any more, so the reason lies there.
+    #[error("the clean file could not be written")]
+    Write(#[from] std::io::Error),
     #[error("the storage failed")]
     Storage(#[from] object_store::Error),
     #[error("the engine failed")]
@@ -61,13 +70,16 @@ impl EngineError {
             Self::TooManyColumns { .. } => (BAD_FILE, "TOO_MANY_COLUMNS"),
             Self::RowLengthMismatch { .. } => (BAD_FILE, "ROW_LENGTH_MISMATCH"),
             Self::BadQuotes { .. } => (BAD_FILE, "BAD_QUOTES"),
+            Self::InvalidOptions => (BAD_FILE, "INVALID_OPTIONS"),
+            Self::MixedCurrencies { .. } => (BAD_FILE, "MIXED_CURRENCIES"),
+            Self::CleanFileTooLarge => (BAD_FILE, "CLEAN_FILE_TOO_LARGE"),
             Self::InvalidToken => (StatusCode::UNAUTHORIZED, "INVALID_TOKEN"),
             Self::TokenNotAllowed => (StatusCode::FORBIDDEN, "TOKEN_NOT_ALLOWED"),
             Self::FileTooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE"),
             Self::AlreadyUploaded => (StatusCode::CONFLICT, "ALREADY_UPLOADED"),
             Self::FileNotFound => (StatusCode::NOT_FOUND, "FILE_NOT_FOUND"),
             Self::UploadInterrupted => (StatusCode::BAD_REQUEST, "UPLOAD_INTERRUPTED"),
-            Self::Storage(_) => (StatusCode::INTERNAL_SERVER_ERROR, "STORAGE"),
+            Self::Storage(_) | Self::Write(_) => (StatusCode::INTERNAL_SERVER_ERROR, "STORAGE"),
             Self::Internal => (StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL"),
         }
     }
@@ -84,6 +96,7 @@ impl EngineError {
                 expected,
             } => Some(json!({ "row": row, "found": found, "expected": expected })),
             Self::BadQuotes { row } => Some(json!({ "row": row })),
+            Self::MixedCurrencies { column } => Some(json!({ "column": column })),
             _ => None,
         }
     }

@@ -90,24 +90,29 @@ pub struct Duplicates {
 }
 
 impl Duplicates {
-    /// Finds rows that are identical to an earlier one in every column.
-    #[expect(
-        clippy::mutable_key_type,
-        reason = "a row's hash reads only cell text, which never changes here"
-    )]
     pub fn find(columns: &[&StringChunked], row_count: usize) -> Self {
-        let mut seen = HashSet::with_capacity(row_count);
         let mut duplicates = Self::default();
-        for index in 0..row_count {
-            if !seen.insert(Row { columns, index }) {
-                duplicates.row_count += 1;
-                if duplicates.rows.len() < MAX_EXAMPLES {
-                    duplicates.rows.push(row_number(index));
-                }
+        for index in repeated_rows(columns, row_count) {
+            duplicates.row_count += 1;
+            if duplicates.rows.len() < MAX_EXAMPLES {
+                duplicates.rows.push(row_number(index));
             }
         }
         duplicates
     }
+}
+
+/// Finds rows that are identical to an earlier one in every column.
+#[expect(
+    clippy::mutable_key_type,
+    reason = "a row's hash reads only cell text, which never changes here"
+)]
+pub fn repeated_rows<'a>(
+    columns: &'a [&'a StringChunked],
+    row_count: usize,
+) -> impl Iterator<Item = usize> + 'a {
+    let mut seen = HashSet::with_capacity(row_count);
+    (0..row_count).filter(move |&index| !seen.insert(Row { columns, index }))
 }
 
 /// Points at a row instead of copying it, which keeps the set small.

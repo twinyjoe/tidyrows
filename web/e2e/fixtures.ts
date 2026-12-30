@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { expect, test as base, type Page } from "@playwright/test";
 
 import { deleteUser } from "./database";
@@ -77,4 +78,59 @@ export async function uploadLimiter(page: Page) {
       downloadThroughput: -1,
       uploadThroughput: bytesPerSecond,
     });
+}
+
+/** Downloads the clean file. Gives its lines, and those the preview shows. */
+export async function downloadWithPreview(page: Page) {
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download clean file" }).click();
+  const file = await downloading;
+  const text = await readFile(await file.path(), "utf8");
+
+  const table = page.getByRole("region", { name: "Rows of the clean file" });
+  const shown = await table.getByRole("row").evaluateAll((rows) =>
+    rows.map((row) =>
+      [...row.children]
+        // The first one is the row number.
+        .slice(1)
+        // The preview says "Blank" where a value is gone.
+        .map((cell) => cell.textContent.replace(/(^Blank)? \(changed\)$/, ""))
+        .join(","),
+    ),
+  );
+  const lines = text.trimEnd().split("\n");
+  return { name: file.suggestedFilename(), lines, shown };
+}
+
+/**
+ * Stops the next request that a button sends to the web app, before it reaches
+ * the server. Anyone can then send the same request with their own login.
+ */
+export async function catchNextAction(page: Page) {
+  const caught = {
+    request: undefined as
+      | { url: string; headers: Record<string, string>; data: string }
+      | undefined,
+    sendAs(sender: Page) {
+      if (!caught.request) throw new Error("No request was caught.");
+      const { url, ...options } = caught.request;
+      return sender.request.post(url, { ...options, maxRedirects: 0 });
+    },
+  };
+  await page.route("**/reports/**", async (route, request) => {
+    if (request.method() !== "POST" || caught.request) return route.continue();
+    const { cookie, ...headers } = await request.allHeaders();
+    expect(cookie).toBeTruthy();
+    // Names such as ":path" belong to the connection, not to the request.
+    const sendable = Object.entries(headers).filter(
+      ([name]) => !name.startsWith(":") && name !== "content-length",
+    );
+    caught.request = {
+      url: request.url(),
+      headers: Object.fromEntries(sendable),
+      data: request.postData() ?? "",
+    };
+    await route.abort();
+  });
+  return caught;
 }

@@ -10,8 +10,7 @@ export default function HomePage() {
         clean copy.
       </p>
       <p className="text-muted-foreground">
-        This app is still being built. You can already get a report for a file.
-        Fixing and downloading it come later.
+        This app is still being built. Sharing a report comes later.
       </p>
       <div className="flex flex-wrap gap-3">
         <ButtonLink href="/demo">Try the sample</ButtonLink>

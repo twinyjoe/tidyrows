@@ -2,8 +2,13 @@ import { createPublicKey, generateKeyPairSync } from "node:crypto";
 import { jwtVerify } from "jose";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { createEngineToken, createUploadToken } from "@/server/engine/token";
+import {
+  createEngineToken,
+  createRunToken,
+  createUploadToken,
+} from "@/server/engine/token";
 
+import runContract from "../../../../contracts/run-token.json";
 import contract from "../../../../contracts/token.json";
 import uploadContract from "../../../../contracts/upload-token.json";
 
@@ -25,6 +30,15 @@ test("creates the token agreed in contracts/token.json", async () => {
 
   expect(payload).toEqual(contract);
   expect(protectedHeader).toEqual({ alg: "EdDSA" });
+});
+
+test("creates the token agreed in contracts/run-token.json", async () => {
+  setTime(runContract.exp - 60);
+  const { dataset_id, run_id } = runContract;
+  const token = await createRunToken("preview", dataset_id, run_id, privateKey);
+  const { payload } = await jwtVerify(token, publicKey);
+
+  expect(payload).toEqual(runContract);
 });
 
 test("creates the token agreed in contracts/upload-token.json", async () => {

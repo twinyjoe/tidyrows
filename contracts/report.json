@@ -3,7 +3,7 @@
   "rowCount": 8,
   "columnCount": 6,
   "score": {
-    "version": 2,
+    "version": 4,
     "value": 85,
     "parts": [
       {
@@ -112,6 +112,8 @@
         "earliest": "2026-09-01",
         "latest": "2026-09-25",
         "ambiguousCount": 1,
+        "dayFirstCount": 1,
+        "monthFirstCount": 0,
         "timeline": {
           "unit": "day",
           "step": 1,
@@ -241,6 +243,8 @@
       "formatCount": 1,
       "statistics": {
         "currency": null,
+        "currencies": ["$"],
+        "wordCount": 0,
         "min": 10.0,
         "max": 900.0,
         "mean": 138.571429,
@@ -302,6 +306,8 @@
       "formatCount": 0,
       "statistics": {
         "currency": null,
+        "currencies": [],
+        "wordCount": 0,
         "min": 20.0,
         "max": 20.0,
         "mean": 20.0,

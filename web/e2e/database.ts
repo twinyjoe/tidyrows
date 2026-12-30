@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { chmod, rm } from "node:fs/promises";
+import { chmod, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
 
@@ -15,6 +15,11 @@ const storedFiles = "../engine/data/e2e/datasets";
 /** Says whether anything is still stored for a file. */
 export function hasStoredFiles(datasetId: string) {
   return existsSync(join(storedFiles, datasetId));
+}
+
+/** The uploaded file as the engine keeps it. */
+export function readOriginal(datasetId: string) {
+  return readFile(join(storedFiles, datasetId, "original.csv"));
 }
 
 /** Makes deleting a file fail until the given function is called. */
@@ -36,6 +41,14 @@ export async function hasRecord(datasetId: string) {
   const count = await prisma.dataset.count({ where: { id: datasetId } });
   await prisma.$disconnect();
   return count > 0;
+}
+
+/** Counts how often a file was cleaned, as far as the database knows. */
+export async function countCleanRuns(datasetId: string) {
+  const prisma = connect();
+  const count = await prisma.cleanRun.count({ where: { datasetId } });
+  await prisma.$disconnect();
+  return count;
 }
 
 /** Makes an upload look as if it started some hours earlier. */

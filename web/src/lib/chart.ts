@@ -113,9 +113,9 @@ export function topValueRows({ topValues }: Statistics<"text">): ChartRow[] {
   });
 }
 
-/** Without the dots, " Rome" and "Rome" would look like the same bar. */
+/** Without the dots, " Rome" and "Rome" would look the same. */
 export function showExtraSpaces(value: string) {
-  return value.replace(/^\s+|\s+$|\s{2,}/g, (spaces) =>
+  return value.replace(/^\s+|\s+$| {2,}/g, (spaces) =>
     "·".repeat(spaces.length),
   );
 }

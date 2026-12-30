@@ -55,6 +55,10 @@ const columnSchema = z.discriminatedUnion("type", [
     statistics: z.object({
       // Reports with score version 1 read money as text.
       currency: z.string().nullable().default(null),
+      // Reports before score version 3 did not list these.
+      currencies: z.array(z.string()).nullable().default(null),
+      // Reports before score version 4 did not look for numbers in words.
+      wordCount: count.default(0),
       min: decimal,
       max: decimal,
       mean: decimal,
@@ -73,6 +77,9 @@ const columnSchema = z.discriminatedUnion("type", [
       earliest: z.iso.date().nullable(),
       latest: z.iso.date().nullable(),
       ambiguousCount: count,
+      // Reports before score version 3 did not count these.
+      dayFirstCount: count.nullable().default(null),
+      monthFirstCount: count.nullable().default(null),
       timeline: timelineSchema,
     }),
   }),

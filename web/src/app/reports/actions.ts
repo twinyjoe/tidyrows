@@ -4,12 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 
+import { cleanOptionsSchema, type CleanOptions } from "@/lib/cleaning";
 import { fileProblem } from "@/lib/upload";
 import { startAnalysis } from "@/server/analysis";
+import { allowDownload, startCleaning } from "@/server/cleaning";
 import { deleteDataset, discardUpload } from "@/server/deletion";
 import { createDataset, markUploaded } from "@/server/data/datasets";
+import { engineUrl } from "@/server/engine/request";
 import { createUploadToken } from "@/server/engine/token";
-import { env } from "@/server/env";
 import { requireUser } from "@/server/session";
 
 // Anyone can call these with any input, not only the upload form.
@@ -29,7 +31,7 @@ export async function startUpload(input: { name: string; size: number }) {
   });
   return {
     datasetId: dataset.id,
-    url: new URL(`/datasets/${dataset.id}/original`, env.ENGINE_URL).href,
+    url: engineUrl(dataset.id, "/original").href,
     token: await createUploadToken(dataset.id, file.size),
   };
 }
@@ -54,6 +56,28 @@ export async function cancelUpload(datasetId: string) {
 export async function retryAnalysis(datasetId: string) {
   const user = await requireUser();
   return tryToStart(user.id, z.uuid().parse(datasetId));
+}
+
+/** Starts cleaning a file with the chosen fixes, and gives the id of the run. */
+export async function cleanFile(datasetId: string, options: CleanOptions) {
+  const user = await requireUser();
+  const runId = await startCleaning(
+    user.id,
+    z.uuid().parse(datasetId),
+    cleanOptionsSchema.parse(options),
+  );
+  if (!runId)
+    throw new Error("There is no such file, or the fixes do not fit.");
+  return runId;
+}
+
+/** Allows the browser to download a clean file. */
+export async function startDownload(datasetId: string, runId: string) {
+  const user = await requireUser();
+  const ids = [z.uuid().parse(datasetId), z.uuid().parse(runId)] as const;
+  const download = await allowDownload(user.id, ...ids);
+  if (!download) throw new Error("There is no such clean file.");
+  return download;
 }
 
 /** Deletes a file and its report, then shows the list without it. */

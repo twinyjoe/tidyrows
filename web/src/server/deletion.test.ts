@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 
 import { loadReport, loadReportList, startAnalysis } from "@/server/analysis";
+import { loadCleaning, startCleaning } from "@/server/cleaning";
 import { prisma } from "@/server/data/client";
 import { createDataset, markUploaded } from "@/server/data/datasets";
 import { deleteDataset, discardUpload } from "@/server/deletion";
@@ -61,6 +62,25 @@ test("deletes the stored files, the report and the record", async () => {
   expect(engine).toHaveBeenCalledTimes(1);
   expect(await prisma.dataset.count({ where: { id } })).toBe(0);
   expect(await prisma.report.count({ where: { datasetId: id } })).toBe(0);
+});
+
+test("deletes the cleaning runs too, even one that is still going", async () => {
+  const id = await finishedReport();
+  const options = { spaces: true, duplicates: true, markers: [], columns: {} };
+  engineAnswers(202);
+  const runId = await startCleaning(ana, id, options);
+  expect(runId).not.toBeNull();
+
+  // While the stored files are still there, nobody can start or see a run.
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  engineAnswers(500);
+  await deleteDataset(ana, id);
+  expect(await startCleaning(ana, id, options)).toBeNull();
+  expect(await loadCleaning(ana, id)).toBeNull();
+
+  engineAnswers(204);
+  await deleteDataset(ana, id);
+  expect(await prisma.cleanRun.count({ where: { datasetId: id } })).toBe(0);
 });
 
 test("another user can delete neither the record nor the files", async () => {

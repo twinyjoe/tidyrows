@@ -1,0 +1,7 @@
+{
+  "columns": ["a", "b"],
+  "rows": [
+    { "row": 2, "cells": ["x", "1"], "before": { "0": " x" } },
+    { "row": 4, "cells": ["y", "2"], "before": {} }
+  ]
+}

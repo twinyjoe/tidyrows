@@ -13,6 +13,10 @@ pub struct Table {
     pub names: Vec<String>,
     pub cells: DataFrame,
     pub encoding: Encoding,
+    pub separator: u8,
+    /// Whether a new version of the file should start with a byte order mark.
+    /// Plain UTF-8 did without one. Other files would lose letters in Excel.
+    pub needs_mark: bool,
 }
 
 /// Reads a file with every column as text, so `00123` keeps its zeros.
@@ -42,6 +46,8 @@ pub fn read_csv(bytes: &[u8]) -> Result<Table, EngineError> {
         names: layout.names,
         cells,
         encoding,
+        separator: layout.separator,
+        needs_mark: encoding != Encoding::Utf8 || bytes.starts_with("\u{feff}".as_bytes()),
     })
 }
 

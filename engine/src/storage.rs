@@ -9,7 +9,7 @@ use std::{
 };
 
 use bytes::Bytes;
-use futures_util::{Stream, StreamExt, TryStreamExt};
+use futures_util::{Stream, StreamExt, TryStreamExt, stream::BoxStream};
 use object_store::{
     Error as StoreError, ObjectStore, ObjectStoreExt, WriteMultipart, local::LocalFileSystem,
     path::Path,
@@ -78,20 +78,13 @@ impl Storage {
 
     /// Reads the whole file into memory.
     pub async fn read_original(&self, dataset_id: &str) -> Result<Bytes, EngineError> {
-        match self.store.get(&key(dataset_id, "original.csv")).await {
-            Ok(file) => Ok(file.bytes().await?),
-            Err(StoreError::NotFound { .. }) => Err(EngineError::FileNotFound),
-            Err(error) => Err(error.into()),
-        }
+        let file = self.read(&key(dataset_id, "original.csv")).await?;
+        file.ok_or(EngineError::FileNotFound)
     }
 
     /// The stored result of an analysis, if it has ended.
     pub async fn read_analysis(&self, dataset_id: &str) -> Result<Option<Bytes>, EngineError> {
-        match self.store.get(&key(dataset_id, "analysis.json")).await {
-            Ok(file) => Ok(Some(file.bytes().await?)),
-            Err(StoreError::NotFound { .. }) => Ok(None),
-            Err(error) => Err(error.into()),
-        }
+        self.read(&key(dataset_id, "analysis.json")).await
     }
 
     pub async fn write_analysis(&self, dataset_id: &str, json: Vec<u8>) -> Result<(), EngineError> {
@@ -147,8 +140,105 @@ impl Storage {
         Ok(())
     }
 
+    /// Starts a clean file. It cannot be seen before `finish_clean`.
+    pub async fn start_clean(
+        &self,
+        dataset_id: &str,
+        run_id: &str,
+    ) -> Result<WriteMultipart, EngineError> {
+        let key = run_key(dataset_id, run_id, "csv");
+        let _kept = self.unless_deleted(dataset_id).await?;
+        let file = self.store.put_multipart(&key).await?;
+        Ok(WriteMultipart::new(file))
+    }
+
+    /// Adds a piece to a clean file. Stops if the dataset was deleted.
+    pub async fn add_to_clean(
+        &self,
+        dataset_id: &str,
+        file: &mut WriteMultipart,
+        piece: Bytes,
+    ) -> Result<(), EngineError> {
+        drop(self.unless_deleted(dataset_id).await?);
+        file.wait_for_capacity(WAITING_PARTS).await?;
+        file.put(piece);
+        Ok(())
+    }
+
+    /// Makes a clean file visible with its preview and result, then removes the
+    /// earlier runs of this dataset.
+    pub async fn finish_clean(
+        &self,
+        dataset_id: &str,
+        run_id: &str,
+        file: WriteMultipart,
+        preview: Vec<u8>,
+        result: Vec<u8>,
+    ) -> Result<(), EngineError> {
+        // Held until the end, so a deletion waits and then takes all of it.
+        let Ok(_kept) = self.unless_deleted(dataset_id).await else {
+            let _ = file.abort().await;
+            return Err(EngineError::FileNotFound);
+        };
+        file.finish().await?;
+        let new = ["csv", "preview.json", "json"].map(|kind| run_key(dataset_id, run_id, kind));
+        self.store.put(&new[1], preview.into()).await?;
+        // The result comes last, because it says that the rest is there.
+        self.store.put(&new[2], result.into()).await?;
+
+        let runs = Path::from_iter(["datasets", dataset_id, "runs"]);
+        let files = self.store.list(Some(&runs));
+        let old = files
+            .map_ok(|file| file.location)
+            .try_filter(move |key| std::future::ready(!new.contains(key)))
+            .boxed();
+        self.delete_all(old).await
+    }
+
+    /// Stores why a run failed. The clean file of an earlier run stays.
+    pub async fn write_failed_run(
+        &self,
+        dataset_id: &str,
+        run_id: &str,
+        result: Vec<u8>,
+    ) -> Result<(), EngineError> {
+        let _kept = self.unless_deleted(dataset_id).await?;
+        let key = run_key(dataset_id, run_id, "json");
+        self.store.put(&key, result.into()).await?;
+        Ok(())
+    }
+
+    /// The stored result of a run, if it has ended.
+    pub async fn read_run(
+        &self,
+        dataset_id: &str,
+        run_id: &str,
+    ) -> Result<Option<Bytes>, EngineError> {
+        self.read(&run_key(dataset_id, run_id, "json")).await
+    }
+
+    pub async fn read_preview(&self, dataset_id: &str, run_id: &str) -> Result<Bytes, EngineError> {
+        let preview = self
+            .read(&run_key(dataset_id, run_id, "preview.json"))
+            .await?;
+        preview.ok_or(EngineError::FileNotFound)
+    }
+
+    /// The clean file as a stream, with its size.
+    pub async fn open_clean(
+        &self,
+        dataset_id: &str,
+        run_id: &str,
+    ) -> Result<(u64, impl Stream<Item = Result<Bytes, StoreError>> + use<>), EngineError> {
+        match self.store.get(&run_key(dataset_id, run_id, "csv")).await {
+            Ok(file) => Ok((file.meta.size, file.into_stream())),
+            Err(StoreError::NotFound { .. }) => Err(EngineError::FileNotFound),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     /// Deletes everything stored for a dataset, for good. It is safe to repeat,
-    /// also while the file is still being uploaded or analysed.
+    /// also while the file is still being uploaded, analysed or cleaned.
     pub async fn delete(&self, dataset_id: &str) -> Result<(), EngineError> {
         let folder = Path::from_iter(["datasets", dataset_id]);
         // An empty id would mean the folder with everyone's files.
@@ -179,15 +269,30 @@ impl Storage {
             None => {
                 let files = self.store.list(Some(&folder));
                 let keys = files.map_ok(|file| file.location).boxed();
-                let mut results = self.store.delete_stream(keys);
-                while let Some(result) = results.next().await {
-                    match result {
-                        Ok(_) | Err(StoreError::NotFound { .. }) => {}
-                        Err(error) => return Err(error.into()),
-                    }
-                }
-                Ok(())
+                self.delete_all(keys).await
             }
+        }
+    }
+
+    async fn delete_all(
+        &self,
+        keys: BoxStream<'static, Result<Path, StoreError>>,
+    ) -> Result<(), EngineError> {
+        let mut results = self.store.delete_stream(keys);
+        while let Some(result) = results.next().await {
+            match result {
+                Ok(_) | Err(StoreError::NotFound { .. }) => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(())
+    }
+
+    async fn read(&self, key: &Path) -> Result<Option<Bytes>, EngineError> {
+        match self.store.get(key).await {
+            Ok(file) => Ok(Some(file.bytes().await?)),
+            Err(StoreError::NotFound { .. }) => Ok(None),
+            Err(error) => Err(error.into()),
         }
     }
 
@@ -237,6 +342,11 @@ impl Storage {
 /// Ids with characters such as `/` are escaped, so a key cannot leave its folder.
 fn key(dataset_id: &str, file: &str) -> Path {
     Path::from_iter(["datasets", dataset_id, file])
+}
+
+fn run_key(dataset_id: &str, run_id: &str, kind: &str) -> Path {
+    let file = format!("{run_id}.{kind}");
+    Path::from_iter(["datasets", dataset_id, "runs", &file])
 }
 
 #[cfg(test)]

@@ -1,4 +1,5 @@
 mod analysis;
+mod clean;
 mod delete;
 mod health;
 mod sample;
@@ -12,7 +13,7 @@ use axum::{
         HeaderMap, Method,
         header::{AUTHORIZATION, CONTENT_TYPE},
     },
-    routing::{delete, get, put},
+    routing::{delete, get, post, put},
 };
 use tokio::sync::OnceCell;
 use tower_http::cors::CorsLayer;
@@ -38,20 +39,33 @@ pub fn router(config: Config) -> Router {
         jobs: Arc::new(Jobs::new(Arc::clone(&storage))),
         storage,
     };
-    // Lets pages of the web app send files here. The token still decides.
+    // Lets pages of the web app send files here and download them. The token still decides.
     let cors = CorsLayer::new()
         .allow_origin(config.web_origin)
-        .allow_methods([Method::PUT])
+        .allow_methods([Method::PUT, Method::GET])
         .allow_headers([AUTHORIZATION, CONTENT_TYPE]);
 
     Router::new()
         .route("/health", get(health::health))
         .route("/datasets/sample/report", get(sample::report))
+        .route("/datasets/sample/clean", post(sample::clean))
         .route("/datasets/{dataset_id}", delete(delete::delete))
         .route("/datasets/{dataset_id}/original", put(upload::upload))
         .route(
             "/datasets/{dataset_id}/analysis",
             get(analysis::status).post(analysis::start),
+        )
+        .route(
+            "/datasets/{dataset_id}/runs/{run_id}",
+            get(clean::status).post(clean::start),
+        )
+        .route(
+            "/datasets/{dataset_id}/runs/{run_id}/preview",
+            get(clean::preview),
+        )
+        .route(
+            "/datasets/{dataset_id}/runs/{run_id}/file",
+            get(clean::download),
         )
         .layer(cors)
         .with_state(Arc::new(state))

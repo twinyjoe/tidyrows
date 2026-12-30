@@ -15,7 +15,8 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 | Route | Who | Purpose |
 |---|---|---|
 | `/` | Everyone | What it does, with "Try the sample" and "Sign up" |
-| `/demo` | Everyone | The full flow on the built-in sample |
+| `/demo` | Everyone | The report for the built-in sample |
+| `/demo/clean` | Everyone | Choose fixes for the sample, preview, download. A reload starts again, because nothing is stored. |
 | `/login`, `/signup` | Signed out | Accounts |
 | `/reports` | Owner | Report history and the upload button |
 | `/reports/[id]` | Owner | Score, problems and column summary |
@@ -39,11 +40,16 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 
 ## Clean page
 
-- Options on the left and preview on the right. They stack on small screens.
-- Changing an option marks the preview as out of date. "Update preview" runs it.
-- The preview shows the first 100 rows. Changed cells have a tinted background and a small marker, and show the old value on hover or focus.
+- Options on the left and preview on the right. They stack on small screens. On a wide screen, the button and the preview stay in view while the options scroll.
+- The options come in three parts: the whole file, what counts as missing, and the columns. A column opens to show its fixes, and only those that fit its type and what the report found.
+- Ticking the date fix asks how to read dates with two readings, with the number of clear dates in each order as a hint. Nothing is preselected. While a question is open, the button leads to it and starts nothing.
+- The first button says "Preview the result", later ones "Update preview". A reload brings back the choices of the newest run.
+- Changing an option marks the preview as out of date.
+- The preview shows the first 100 rows. Changed cells have a tinted background and a small marker, and show the old value on hover, tap or Enter. Row numbers are those of the original file.
+- A table shows 20 columns at a time, with buttons for the others, because a file can have 1,000.
 - Above the table, show totals for the whole file, such as "312 rows removed" and "1,204 cells changed".
-- "Download clean file" is available only when the preview is up to date.
+- Below the totals, list what each fix did and what stayed as it was, such as values that cannot be read as a date.
+- "Download clean file" is available only when the preview is up to date. The file is named after the original, such as `orders-clean.csv`.
 - Keep this line visible: "Your original file stays unchanged."
 
 ## Theme
@@ -71,6 +77,10 @@ Each problem type keeps its colour everywhere.
 
 Keep this order when problems appear next to each other in a chart. The order keeps neighbours distinct for colour-blind readers. Orange, aqua and yellow are faint on white, so always add a text label, and never use these colours for text.
 
+### Changed cells
+
+In a preview, `--changed` tints a changed cell and `--changed-mark` colours its marker. Both are violet, because no kind of problem has that colour.
+
 ### Score bands
 
 | Score | Label | Icon |
@@ -95,7 +105,7 @@ Always show the number, label and icon together. Never rely on colour alone.
 - All bars use one grey, `--chart`, because each colour stands for a kind of problem.
 - A chart is drawn only when its column is open and in view, because a file can have hundreds of columns.
 - When there would be only one bar, or every text value appears once, a sentence says so instead.
-- Extra spaces in a label show as dots, so ` Rome` and `Rome` differ.
+- Extra spaces in a label or an example show as dots, so ` Rome` and `Rome` differ. A note explains the dots.
 - The small chart in the column table shows only the shape. Its numbers, tooltip and table are in the column's details.
 
 ## States every screen needs
@@ -111,7 +121,7 @@ Always show the number, label and icon together. Never rely on colour alone.
 
 ## Wording
 
-- Use plain words: "missing values", not "nulls". Explain z-score and IQR in a tooltip.
+- Use plain words: "missing values", not "nulls". Explain z-score and IQR next to where they appear.
 - Buttons name the action: "Upload CSV", "Download clean file".
 - Errors are specific: "Row 214 has 9 values, but the header has 8 columns."
 - Call outliers "unusual values worth checking", never "errors".

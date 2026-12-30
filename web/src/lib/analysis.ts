@@ -6,6 +6,7 @@ import { formatCount, plural } from "@/lib/format";
 export const errorDetailsSchema = z
   .object({
     row: z.int(),
+    column: z.int(),
     found: z.int(),
     expected: z.int(),
     limit: z.int(),

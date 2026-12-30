@@ -28,6 +28,10 @@
   --issue-outlier: #00b894;
   --issue-format: #f2a600;
 
+  /* Changed cells in a preview. No kind of problem has this colour. */
+  --changed: oklch(0.94 0.035 300);
+  --changed-mark: oklch(0.55 0.2 300);
+
   /* Bars of every chart. Grey, because each colour above means a problem. */
   --chart: oklch(0.45 0 0);
 }
@@ -53,6 +57,9 @@
     --issue-duplicate: #e76624;
     --issue-outlier: #00a888;
     --issue-format: #d28e05;
+
+    --changed: oklch(0.31 0.07 300);
+    --changed-mark: oklch(0.75 0.15 300);
 
     --chart: oklch(0.75 0 0);
   }
@@ -85,6 +92,9 @@
   --color-issue-duplicate: var(--issue-duplicate);
   --color-issue-outlier: var(--issue-outlier);
   --color-issue-format: var(--issue-format);
+
+  --color-changed: var(--changed);
+  --color-changed-mark: var(--changed-mark);
 
   --color-chart: var(--chart);
 }

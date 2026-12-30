@@ -96,6 +96,7 @@ model Dataset {
   errorDetails Json?
   createdAt    DateTime      @default(now())
   report       Report?
+  cleanRuns    CleanRun[]
 
   @@index([userId, createdAt])
   @@map("dataset")
@@ -116,4 +117,29 @@ model Report {
   createdAt    DateTime @default(now())
 
   @@map("report")
+}
+
+enum CleanRunStatus {
+  running
+  done
+  failed
+}
+
+/// One try at cleaning a file. Its id is also the name of the clean file. A file
+/// has at most one finished run and one newer run, like the engine's storage.
+model CleanRun {
+  id           String         @id @default(uuid())
+  datasetId    String
+  dataset      Dataset        @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  /// The chosen fixes, in the shape of contracts/clean-options.json.
+  options      Json
+  status       CleanRunStatus @default(running)
+  /// What changed, once it is done. Only counts, never cell values.
+  changes      Json?
+  errorCode    String?
+  errorDetails Json?
+  createdAt    DateTime       @default(now())
+
+  @@index([datasetId, createdAt])
+  @@map("clean_run")
 }

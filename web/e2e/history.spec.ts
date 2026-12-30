@@ -8,6 +8,7 @@ import {
 } from "./database";
 import {
   bigFile,
+  catchNextAction,
   choose,
   nextUpload,
   password,
@@ -81,38 +82,19 @@ test("a stranger cannot delete a report by sending the owner's request", async (
 }) => {
   const owner = await newUser();
   const id = await uploadReport(owner);
-  const address = owner.url();
-
-  // Catches the request that the button sends, before it reaches the server.
-  let caught = { headers: {} as Record<string, string>, data: "" };
-  await owner.route("**/reports/*", async (route, request) => {
-    if (request.method() !== "POST") return route.continue();
-    const { cookie, ...headers } = await request.allHeaders();
-    expect(cookie).toBeTruthy();
-    // Names such as ":path" belong to the connection, not to the request.
-    const sendable = Object.entries(headers).filter(
-      ([name]) => !name.startsWith(":") && name !== "content-length",
-    );
-    caught = {
-      headers: Object.fromEntries(sendable),
-      data: request.postData() ?? "",
-    };
-    await route.abort();
-  });
+  const caught = await catchNextAction(owner);
   await owner.getByRole("button", { name: "Delete report" }).click();
   const dialog = owner.getByRole("alertdialog");
   await dialog.getByRole("button", { name: "Delete report" }).click();
   await expect(dialog.getByRole("alert")).toContainText("That did not work.");
-  expect(caught.data).toContain(id);
+  expect(caught.request?.data).toContain(id);
 
-  const send = (page: Page) =>
-    page.request.post(address, { ...caught, maxRedirects: 0 });
-  await send(await newUser());
+  await caught.sendAs(await newUser());
   expect(await hasRecord(id)).toBe(true);
   expect(hasStoredFiles(id)).toBe(true);
 
   // The same request works for the owner, so it was a real one.
-  await send(owner);
+  await caught.sendAs(owner);
   expect(await hasRecord(id)).toBe(false);
   expect(hasStoredFiles(id)).toBe(false);
 });

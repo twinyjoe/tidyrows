@@ -2,12 +2,13 @@ mod column;
 mod groups;
 mod problems;
 mod score;
-mod statistics;
+pub mod statistics;
 pub mod types;
 
 use polars::prelude::*;
 use serde::Serialize;
 
+pub use self::{column::comparable_numbers, problems::repeated_rows};
 use self::{
     column::{ColumnReport, analyze_column},
     problems::{Duplicates, Problems},

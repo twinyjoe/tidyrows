@@ -37,7 +37,7 @@ sequenceDiagram
 
 The browser sends the file straight to the engine. It does not pass through Next.js, because Vercel Functions reject request bodies over 4.5 MB by default. A 20 MiB limit exists in beta on paid plans, which is still small for this app.
 
-Cleaning works the same way: Next.js checks ownership, then starts a job on the engine with the chosen options. The job writes a new file. The preview reads the first rows of that file, and the download returns the same file, so the two cannot disagree.
+Cleaning works the same way: Next.js checks ownership, then starts a job on the engine with the chosen options. The job writes a new file. The preview is read from the very bytes that start that file, and the download returns the same file, so the two cannot disagree.
 
 ## Tokens
 
@@ -49,7 +49,7 @@ Cleaning works the same way: Next.js checks ownership, then starts a job on the 
 | `exp` | 5 minutes for uploads, 1 minute for everything else |
 | `scope` | One of `upload`, `analyze`, `clean`, `status`, `preview`, `download`, `delete` |
 | `dataset_id` | The only dataset this token works for |
-| `run_id` | Set for `preview` and `download` of a clean file |
+| `run_id` | The only cleaning run this token works for. Set for `clean`, `preview` and `download`, and for the `status` of a run. |
 | `max_bytes` | Upload tokens only: the size of the file that may be sent |
 
 - The engine fixes the accepted algorithm and never reads it from the token header.
@@ -63,7 +63,9 @@ Cleaning works the same way: Next.js checks ownership, then starts a job on the 
 
 ## Demo
 
-Next.js issues tokens for a reserved `dataset_id` of `sample`, whose file ships with the engine. The engine refuses the `upload` and `delete` scopes for it. The sample never changes, so the engine analyses it once and keeps the report in memory, with no job and no database record. Next.js reads it from `GET /datasets/sample/report` with an `analyze` token. **Proposed:** limit how often one visitor can start a demo cleaning job.
+Next.js issues tokens for a reserved `dataset_id` of `sample`, whose file ships with the engine. The engine refuses the `upload` and `delete` scopes for it. The sample never changes, so the engine analyses it once and keeps the report in memory, with no job and no database record. Next.js reads it from `GET /datasets/sample/report` with an `analyze` token.
+
+Cleaning the sample takes one request, without a job, and stores nothing. The answer holds the counts, the preview and the whole clean file, about 12 KB. All visitors share this dataset, so stored runs would replace each other. The browser saves the file from the answer it already has, so the download cannot differ from the preview. Before launch, limit how often one visitor can clean it (milestone 5).
 
 ## Data model (Proposed)
 
@@ -73,10 +75,18 @@ Better Auth generates `User`, `Session`, `Account` and `Verification`. The token
 |---|---|
 | `Dataset` | `id`, `userId`, `originalName`, `sizeBytes`, `status`, `errorCode`, `errorDetails` (JSON), `createdAt` |
 | `Report` | `id`, `datasetId`, `score`, `scoreVersion`, `rowCount`, `columnCount`, `summary` (JSON), `createdAt` |
-| `CleanRun` | `id`, `datasetId`, `options` (JSON), `status`, `changes` (JSON), `errorCode`, `createdAt` |
+| `CleanRun` | `id`, `datasetId`, `options` (JSON), `status`, `changes` (JSON), `errorCode`, `errorDetails` (JSON), `createdAt` |
 | `ShareLink` | `id`, `reportId`, `token` (unique), `revokedAt`, `createdAt` |
 
 `Dataset.status` moves through `awaiting_upload → uploaded → analyzing → ready`, or to `failed`. Deleting a dataset deletes its report, runs, links and stored files. It first gets the status `deleting`, which nothing can change back, then its files go, then the record. If the engine does not answer, the record stays and the next visit to the list tries again. A cancelled or failed upload is deleted the same way at once. One that never finished for another reason, such as a closed tab or a crash, goes when its owner opens the list more than 24 hours after it started. The database refuses to delete a user who still has datasets, because their stored files would be left behind.
+
+`CleanRun.status` moves from `running` to `done` or `failed`. The `id` is also the engine's `run_id`.
+
+- The database keeps the same runs as the engine: the last finished one, and at most one newer run that is still going or failed.
+- A run is saved before the engine is asked to start it, so a crash in between cannot lose track of it. If the engine answers `none` more than 20 seconds later, the run counts as interrupted.
+- Before a new run starts, Next.js asks how the one before went. It may have finished unseen and replaced the older clean file.
+- The fixes must fit the report: only its columns, and only markers it lists. Older reports did not look for `ERROR` and `UNKNOWN`, so those words are left alone there.
+- A preview or download token is made only for a finished run of the user's own file.
 
 ## Storage
 
@@ -85,14 +95,17 @@ Use the Rust `object_store` crate. It has one interface for local disk and S3-co
 ```
 datasets/{datasetId}/original.csv        written once, never changed
 datasets/{datasetId}/analysis.json       result of the analysis, once it has ended
-datasets/{datasetId}/runs/{runId}.csv    clean file
-datasets/{datasetId}/runs/{runId}.json   job state and result
+datasets/{datasetId}/runs/{runId}.csv    clean file, only the newest is kept
+datasets/{datasetId}/runs/{runId}.json   what changed, or why the run failed
+datasets/{datasetId}/runs/{runId}.preview.json   the first 100 rows with the old values
 ```
 
 - An upload goes to `datasets/{datasetId}/incoming-{number}` first. The engine moves it to `original.csv` only when it is complete and no original exists, and deletes it otherwise.
 - Deleting a dataset removes its whole folder. The store does not list the half-written files that stay when the engine is killed, so listing and deleting them one by one would miss some.
-- The engine remembers in memory which datasets it deleted. An upload that is still arriving stops, a running analysis stores nothing, and an unused upload token no longer works. A restart also ends uploads and analyses, but an unused upload token then works again until its 5 minutes are over.
-- With R2, half-written uploads need a rule in the bucket that removes them (milestone 5).
+- The engine remembers in memory which datasets it deleted. An upload that is still arriving stops, a running analysis or cleaning stores nothing, and an unused upload token no longer works. A restart also ends uploads and analyses, but an unused upload token then works again until its 5 minutes are over.
+- A clean file is written in pieces and appears only when it is complete. The earlier run is deleted after that, and stays if the new one fails.
+- An engine that is killed while it writes a clean file leaves a half-written one, which goes when the report is deleted.
+- With R2, half-written uploads and clean files need a rule in the bucket that removes them (milestone 5).
 - Keys use generated ids. The user's file name is stored in the database for display and never used in a path.
 - With R2, the engine copies a file to temporary local disk before Polars reads it, and removes the copy afterwards.
 - Container disks are usually wiped on redeploy. The public deployment needs R2, or a mounted volume.
@@ -106,6 +119,7 @@ datasets/{datasetId}/runs/{runId}.json   job state and result
 - The engine keeps the list of running jobs in memory and writes only results to storage. After a restart it answers `none` for a job it lost, so Next.js marks that job failed at once and offers a retry.
 - If the engine does not answer, the job may still be running, so Next.js keeps the status and asks again.
 - Starting a job that is running or done changes nothing. A failed one starts again.
+- Starting a new cleaning run while an older one for the same file is going makes the older one give up. A deletion does the same.
 - Next.js saves a finished result the next time its status is read, including when the user returns later. Saving twice must be harmless.
 - This assumes one engine instance. More than one needs a shared queue.
 
@@ -133,13 +147,35 @@ Use the Polars lazy API with its streaming engine. Polars quietly falls back to 
 ## Order of cleaning steps
 
 1. Mark missing values
-2. Fix spaces, names and dates
+2. Fix spaces, then per column: footnote marks, dates, money and names
 3. Remove duplicate rows
 4. Handle outliers
 5. Fill or drop missing values
 6. Scale numbers
 
-Statistics for each step come from the output of the step before it. Z-score uses the population standard deviation. A column where every value is equal scales to 0, with a warning. Blank cells stay blank.
+Statistics for each step come from the output of the step before it, and never depend on the order of the columns.
+
+- A blanked outlier counts as missing in step 5, so it can be filled with an average that leaves it out.
+- Averages, medians, outliers and scaling need a column that the report calls a number. Only numbers in the column's main format are compared.
+- A calculated value gets at most three decimals more than the numbers in its column. Money gets two, because `$1.234` can be read two ways.
+- The most common value follows the report: equal counts go in alphabetical order.
+- Filling can make two rows the same. They stay, because the filled value is a guess and no proof of a repeat.
+- Filling with an average or median puts more numbers in the middle, which narrows the limits. Checking a clean file again can therefore report a few new outliers.
+- Filling may add at most 100 MB to a file. Otherwise one long value in millions of cells would fill the memory.
+
+About scaling:
+
+- Z-score uses the population standard deviation.
+- A column where every value is equal scales to 0, with a warning.
+- Missing values stay as they are. Other cells that are not a number in the main format keep their value and are counted, such as `two`, or `$5` in a column of plain numbers.
+- Scaled numbers have up to six decimals, and more only when two different numbers would become the same. They have no currency symbol.
+
+## The clean file
+
+- It keeps the separator and the column names of the original. Text is UTF-8 and every line ends with `\n`.
+- It starts with a byte order mark when the original had one or was not UTF-8. Without it, Excel shows `é` wrongly.
+- Only values that need quotation marks get them.
+- "Extra spaces" means the same as in the report: at the ends, or repeated inside. Line breaks and tabs inside a value stay. A cell with only spaces becomes empty.
 
 ## Sharing
 
