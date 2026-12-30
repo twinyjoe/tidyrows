@@ -2,7 +2,6 @@ import { columnName } from "@/components/report/column-details";
 import { RefreshWhileWaiting } from "@/components/report/refresh-while-waiting";
 import { errorDetailsSchema } from "@/lib/analysis";
 import { cleaningProblem } from "@/lib/cleaning";
-import { plural } from "@/lib/format";
 import type { loadCleaning } from "@/server/cleaning";
 
 type Cleaning = NonNullable<Awaited<ReturnType<typeof loadCleaning>>>;
@@ -55,17 +54,8 @@ export function CleanStatus({
           </>
         );
       }
-      case "done": {
-        const { rowCount = 0, changedCells = 0 } = newestRun.changes ?? {};
-        const removed = report.rowCount - rowCount;
-        return (
-          <p>
-            The clean file is ready. It has {plural(rowCount, "row")}, with{" "}
-            {plural(changedCells, "cell")} changed and {plural(removed, "row")}{" "}
-            removed.
-          </p>
-        );
-      }
+      case "done":
+        return <p>The clean file is ready.</p>;
     }
   }
 }

@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is in progress on the `cleaning` branch.
 **Last updated:** 30 December 2026
-**Now:** milestone 4, step 9.
-**Next:** milestone 4, step 10.
+**Now:** milestone 4, step 10.
+**Next:** milestone 4, step 11.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -75,7 +75,7 @@ Done when a user can leave, come back and find their report.
 - [x] 6. Engine runs cleaning as a job, with preview and download. Both read the same stored file, and only the newest clean file is kept.
 - [x] 7. Cleaning runs in the database, with permission checks. Deleting a report also removes its clean files.
 - [x] 8. Clean page: choose the fixes and answer the question about unclear dates
-- [ ] 9. Clean page: preview with the changed cells marked, totals and download
+- [x] 9. Clean page: preview with the changed cells marked, totals and download
 - [ ] 10. Clean the built-in sample in the demo, without an upload
 - [ ] 11. Browser tests, CI and pull request
 
@@ -144,6 +144,7 @@ Done when a stranger can use the live demo and open a shared report.
 - **Unconfirmed emails:** without an email service, anyone can sign up with an address that is not theirs. Such an account is never joined to a Google or GitHub login with the same address.
 - **Unfinished uploads of people who never return:** what a closed tab or a crash leaves behind is removed only when its owner opens the list. Before launch, decide with open question 6 whether a daily job should do this for everyone.
 - **Large files:** the whole file is held in memory. One of 104 MB needed 480 MB, and two can run at once, so the host needs more than 1 GB or a lower limit.
+- **Files with hundreds of columns:** the report page of a file with 300 columns is about 3 MB, and took 2.5 seconds on this computer in a production build. The development server takes much longer. Test this with the large files in milestone 5.
 - **Quotation marks inside values:** a file with a value such as `5" pipe` without quotes around it is refused, although Excel accepts it.
 - **Star ratings:** `5*` looks like a number with a footnote mark, so a column of these is reported as format problems.
 - **Polars changes:** its Rust API changes between minor versions. Keep it pinned.

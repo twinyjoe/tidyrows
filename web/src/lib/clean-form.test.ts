@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import {
+  isSameAs,
   noFixes,
   offeredFixes,
   readForm,
@@ -142,4 +143,26 @@ test("shows the choices of an earlier run again", () => {
     options: earlier,
     questions: [],
   });
+});
+
+test("knows whether the form still asks for the same as an earlier run", () => {
+  const earlier = cleanOptionsSchema.parse({
+    ...options,
+    // The database gives fields back in another order.
+    columns: {
+      4: { missing: { text: "Nowhere", action: "text" }, names: true },
+      1: { dates: "dayFirst" },
+    },
+    markers: ["N/A"],
+  });
+  const form = startForm(report, earlier);
+  expect(isSameAs(earlier, form, report)).toBe(true);
+  // A fix that was opened and turned off again makes no difference.
+  const columns = { ...form.columns, 2: noFixes };
+  expect(isSameAs(earlier, { ...form, columns }, report)).toBe(true);
+
+  expect(isSameAs(earlier, { ...form, spaces: false }, report)).toBe(false);
+  expect(isSameAs(earlier, { ...form, markers: [] }, report)).toBe(false);
+  const open = { ...form.columns, 1: { ...noFixes, dates: true } };
+  expect(isSameAs(earlier, { ...form, columns: open }, report)).toBe(false);
 });

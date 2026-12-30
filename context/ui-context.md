@@ -44,9 +44,11 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 - Ticking the date fix asks how to read dates with two readings, with the number of clear dates in each order as a hint. Nothing is preselected. While a question is open, the button leads to it and starts nothing.
 - The first button says "Preview the result", later ones "Update preview". A reload brings back the choices of the newest run.
 - Changing an option marks the preview as out of date.
-- The preview shows the first 100 rows. Changed cells have a tinted background and a small marker, and show the old value on hover or focus.
+- The preview shows the first 100 rows. Changed cells have a tinted background and a small marker, and show the old value on hover, tap or Enter. Row numbers are those of the original file.
+- A table shows 20 columns at a time, with buttons for the others, because a file can have 1,000.
 - Above the table, show totals for the whole file, such as "312 rows removed" and "1,204 cells changed".
-- "Download clean file" is available only when the preview is up to date.
+- Below the totals, list what each fix did and what stayed as it was, such as values that cannot be read as a date.
+- "Download clean file" is available only when the preview is up to date. The file is named after the original, such as `orders-clean.csv`.
 - Keep this line visible: "Your original file stays unchanged."
 
 ## Theme
@@ -73,6 +75,10 @@ Each problem type keeps its colour everywhere.
 | Format | `--issue-format` | `#f2a600` | `#d28e05` |
 
 Keep this order when problems appear next to each other in a chart. The order keeps neighbours distinct for colour-blind readers. Orange, aqua and yellow are faint on white, so always add a text label, and never use these colours for text.
+
+### Changed cells
+
+In a preview, `--changed` tints a changed cell and `--changed-mark` colours its marker. Both are violet, because no kind of problem has that colour.
 
 ### Score bands
 

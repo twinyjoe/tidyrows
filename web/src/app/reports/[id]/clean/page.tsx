@@ -4,11 +4,13 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { LogoutButton } from "@/components/account/logout-button";
+import { ChangesSummary } from "@/components/clean/changes-summary";
 import { CleanForm } from "@/components/clean/clean-form";
 import { CleanStatus } from "@/components/clean/clean-status";
+import { PreviewTable } from "@/components/clean/preview-table";
 import { SiteHeader } from "@/components/site-header";
 import { plural } from "@/lib/format";
-import { loadCleaning } from "@/server/cleaning";
+import { loadCleaning, loadPreview } from "@/server/cleaning";
 import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Clean a file - TidyRows" };
@@ -21,7 +23,15 @@ export default async function CleanPage({
   const cleaning = id.success ? await loadCleaning(user.id, id.data) : null;
   // The same answer for a missing file and for someone else's.
   if (!cleaning) notFound();
-  const { dataset, report, newestRun } = cleaning;
+  const { dataset, report, newestRun, finishedRun } = cleaning;
+  const preview =
+    finishedRun &&
+    (await loadPreview(user.id, dataset.id, finishedRun.id).catch(
+      (error: unknown) => {
+        console.error("A preview could not be loaded:", error);
+        return "unavailable" as const;
+      },
+    ));
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
@@ -50,9 +60,29 @@ export default async function CleanPage({
         <CleanForm
           datasetId={dataset.id}
           report={report}
+          fileName={dataset.originalName}
           earlierOptions={newestRun?.options}
+          // Without a preview, the clean file is no longer there.
+          finished={(preview && finishedRun) || undefined}
+          status={<CleanStatus {...cleaning} />}
         >
-          <CleanStatus {...cleaning} />
+          {preview && finishedRun?.changes && (
+            <ChangesSummary changes={finishedRun.changes} report={report} />
+          )}
+          {preview === "unavailable" && (
+            <p>The preview could not be loaded. Load this page again.</p>
+          )}
+          {preview === null && finishedRun && newestRun?.status === "done" && (
+            <p>This clean file is no longer there. Update the preview.</p>
+          )}
+          {preview && preview !== "unavailable" && finishedRun?.changes && (
+            <PreviewTable
+              key={finishedRun.id}
+              preview={preview}
+              report={report}
+              rowCount={finishedRun.changes.rowCount}
+            />
+          )}
         </CleanForm>
       </main>
     </div>

@@ -11,9 +11,11 @@ import {
   columnProblems,
   questionId,
 } from "@/components/clean/column-fixes";
+import { DownloadButton } from "@/components/clean/download-button";
 import { columnName, typeNames } from "@/components/report/column-details";
 import { Button } from "@/components/ui/button";
 import {
+  isSameAs,
   markersIn,
   noFixes,
   readForm,
@@ -28,16 +30,24 @@ import type { Report } from "@/server/engine/report";
 /** The fixes to choose, next to how the cleaning goes. */
 export function CleanForm({
   datasetId,
+  fileName,
   report,
   earlierOptions,
+  finished,
+  status,
   children,
 }: {
   datasetId: string;
+  fileName: string;
   report: Report;
   /** The choices of the newest run, so that a reload does not lose them. */
   earlierOptions?: CleanOptions;
+  /** The run whose clean file is there to download. */
+  finished?: { id: string; options: CleanOptions };
   /** How the cleaning goes. */
-  children: ReactNode;
+  status: ReactNode;
+  /** The result of the finished run. */
+  children?: ReactNode;
 }) {
   const router = useRouter();
   const isReady = useIsReady();
@@ -48,6 +58,8 @@ export function CleanForm({
   const [failed, setFailed] = useState(false);
 
   const { options, questions } = readForm(form, report);
+  const isUpToDate =
+    finished !== undefined && isSameAs(finished.options, form, report);
   const markers = markersIn(report);
   const { format, duplicates } = report.problems;
 
@@ -222,10 +234,18 @@ export function CleanForm({
         </section>
       </fieldset>
 
-      <div className="flex min-w-0 flex-col items-start gap-4 lg:sticky lg:top-6">
-        <Button type="submit" size="lg" disabled={!isReady || pending}>
-          {earlierOptions ? "Update preview" : "Preview the result"}
-        </Button>
+      <div className="flex min-w-0 flex-col items-start gap-4 lg:sticky lg:top-0 lg:max-h-dvh lg:overflow-y-auto lg:-mx-1 lg:px-1 lg:py-6 lg:-mt-6">
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" size="lg" disabled={!isReady || pending}>
+            {earlierOptions ? "Update preview" : "Preview the result"}
+          </Button>
+          <DownloadButton
+            datasetId={datasetId}
+            runId={finished?.id}
+            fileName={fileName}
+            disabled={!isReady || pending || !isUpToDate}
+          />
+        </div>
         {showOpenQuestions && questions.length > 0 && (
           <p role="alert" className="text-destructive text-sm">
             {questions.length === 1
@@ -243,10 +263,17 @@ export function CleanForm({
             That did not work. Wait a moment, then try again.
           </p>
         )}
-        {children}
         <p className="text-muted-foreground text-sm">
           Your original file stays unchanged.
         </p>
+        {status}
+        {isReady && finished && !isUpToDate && (
+          <p role="status" className="rounded-lg border px-4 py-3 text-sm">
+            This preview is out of date, because the fixes are different now.
+            Update it before you download the file.
+          </p>
+        )}
+        {children}
       </div>
     </form>
   );

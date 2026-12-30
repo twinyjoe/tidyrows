@@ -5,6 +5,7 @@ import { expect, test, vi } from "vitest";
 import { CleanForm } from "@/components/clean/clean-form";
 import { CleanStatus } from "@/components/clean/clean-status";
 import { ColumnFixes } from "@/components/clean/column-fixes";
+import { PreviewTable } from "@/components/clean/preview-table";
 import { noFixes, type ColumnForm } from "@/lib/clean-form";
 import { cleanOptionsSchema } from "@/lib/cleaning";
 import { reportSchema } from "@/server/engine/report";
@@ -14,7 +15,10 @@ import states from "../../../../contracts/clean-run.json";
 import contract from "../../../../contracts/report.json";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
-vi.mock("@/app/reports/actions", () => ({ cleanFile: vi.fn() }));
+vi.mock("@/app/reports/actions", () => ({
+  cleanFile: vi.fn(),
+  startDownload: vi.fn(),
+}));
 
 const report = reportSchema.parse(contract);
 
@@ -26,9 +30,12 @@ function textOf(element: React.ReactElement) {
 
 test("lists the fixes for the whole file and what each column has", () => {
   const { html, text } = textOf(
-    <CleanForm datasetId="a" report={report}>
-      Status
-    </CleanForm>,
+    <CleanForm
+      datasetId="a"
+      fileName="orders.csv"
+      report={report}
+      status="Status"
+    />,
   );
   expect(text).toContain("Remove extra spaces");
   expect(text).toContain("2 cells found.");
@@ -46,10 +53,10 @@ test("shows the choices of the newest run after a reload", () => {
     <CleanForm
       datasetId="a"
       report={report}
+      fileName="orders.csv"
+      status="Status"
       earlierOptions={cleanOptionsSchema.parse(options)}
-    >
-      Status
-    </CleanForm>,
+    />,
   );
   expect(text).toContain(
     "amount Number · 1 unusual · 1 format problem 3 fixes on",
@@ -107,9 +114,7 @@ test("says how the cleaning goes", () => {
     "does not answer",
   );
   const done = { status: "done", changes: states.done.changes };
-  expect(status(done)).toContain(
-    "It has 7 rows, with 12 cells changed and 1 row removed.",
-  );
+  expect(status(done)).toContain("The clean file is ready.");
 });
 
 test("explains a failure and what is still there", () => {
@@ -126,4 +131,38 @@ test("explains a failure and what is still there", () => {
   expect(status({ status: "failed", errorCode: "NEW" })).toContain(
     "went wrong on our side",
   );
+});
+
+test("the preview shows new values, and marks the changed ones", () => {
+  const { html, text } = textOf(
+    <PreviewTable
+      preview={{
+        columns: ["a", ""],
+        rows: [
+          { row: 2, cells: ["x", "1"], before: { 0: " x" } },
+          { row: 1204, cells: ["y", ""], before: { 1: "n/a" } },
+        ],
+      }}
+      report={report}
+      rowCount={3000}
+    />,
+  );
+  expect(text).toContain("The first 2 of 3,000 rows.");
+  expect(text).toContain("Row a Column 2 (no name)");
+  expect(text).toContain("2 x (changed) 1 1,204 y Blank (changed)");
+  expect(html.match(/<button/g)).toHaveLength(2);
+});
+
+test("a preview of many columns shows some at a time", () => {
+  const names = Array.from({ length: 45 }, (_, index) => `c${index + 1}`);
+  const { text } = textOf(
+    <PreviewTable
+      preview={{ columns: names, rows: [{ row: 2, cells: names, before: {} }] }}
+      report={report}
+      rowCount={1}
+    />,
+  );
+  expect(text).toContain("Columns 1 to 20 of 45");
+  expect(text).toContain("c20");
+  expect(text).not.toContain("c21");
 });

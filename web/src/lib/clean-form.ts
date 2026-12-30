@@ -115,6 +115,22 @@ export function readForm(form: CleanForm, report: Report) {
   return { options, questions };
 }
 
+/** Says whether the form asks for exactly what an earlier run did. */
+export function isSameAs(
+  earlier: CleanOptions,
+  form: CleanForm,
+  report: Report,
+) {
+  // Read in the same way, so that the order of the fields cannot differ.
+  const [before, now] = [startForm(report, earlier), form].map((form) =>
+    readForm(form, report),
+  );
+  return (
+    now?.questions.length === 0 &&
+    JSON.stringify(before?.options) === JSON.stringify(now.options)
+  );
+}
+
 /** The markers in a report that the user can untick. Blank cells always count. */
 export function markersIn(report: Report) {
   return report.problems.missing.markers.filter(
