@@ -27,11 +27,12 @@ export function engineUrl(datasetId: string, path: string) {
 export async function askEngine(
   method: "GET" | "POST" | "DELETE",
   datasetId: string,
-  path: "/report" | "/analysis" | "",
+  path: "/report" | "/analysis" | "/clean" | "",
   scope: EngineScope,
+  body?: object,
 ) {
   const token = await createEngineToken(scope, datasetId);
-  return sendToEngine(method, engineUrl(datasetId, path), token);
+  return sendToEngine(method, engineUrl(datasetId, path), token, body);
 }
 
 /** Sends a request with a token that the caller made for it. */

@@ -15,7 +15,8 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 | Route | Who | Purpose |
 |---|---|---|
 | `/` | Everyone | What it does, with "Try the sample" and "Sign up" |
-| `/demo` | Everyone | The full flow on the built-in sample |
+| `/demo` | Everyone | The report for the built-in sample |
+| `/demo/clean` | Everyone | Choose fixes for the sample, preview, download. A reload starts again, because nothing is stored. |
 | `/login`, `/signup` | Signed out | Accounts |
 | `/reports` | Owner | Report history and the upload button |
 | `/reports/[id]` | Owner | Score, problems and column summary |

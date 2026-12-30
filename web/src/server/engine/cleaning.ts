@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { errorDetailsSchema } from "@/lib/analysis";
 import type { CleanOptions } from "@/lib/cleaning";
-import { engineUrl, sendToEngine } from "@/server/engine/request";
+import { askEngine, engineUrl, sendToEngine } from "@/server/engine/request";
 import { createRunToken } from "@/server/engine/token";
 
 // None of these functions checks who is asking, so check the owner first.
@@ -98,4 +98,26 @@ export async function createDownload(datasetId: string, runId: string) {
     url: engineUrl(datasetId, `/runs/${runId}/file`).href,
     token: await createRunToken("download", datasetId, runId),
   };
+}
+
+const cleanSampleSchema = z.object({
+  changes: changesSchema,
+  preview: previewSchema,
+  file: z.string(),
+});
+
+export type CleanSample = z.infer<typeof cleanSampleSchema>;
+
+/** Cleans the built-in demo file. Everyone may do it, and nothing is stored. */
+export async function cleanEngineSample(
+  options: CleanOptions,
+): Promise<CleanSample> {
+  const response = await askEngine(
+    "POST",
+    "sample",
+    "/clean",
+    "clean",
+    options,
+  );
+  return cleanSampleSchema.parse(await response.json());
 }

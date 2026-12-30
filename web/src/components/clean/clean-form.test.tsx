@@ -14,13 +14,11 @@ import options from "../../../../contracts/clean-options.json";
 import states from "../../../../contracts/clean-run.json";
 import contract from "../../../../contracts/report.json";
 
+// The status asks for news with the router, which only runs in a browser.
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
-vi.mock("@/app/reports/actions", () => ({
-  cleanFile: vi.fn(),
-  startDownload: vi.fn(),
-}));
 
 const report = reportSchema.parse(contract);
+const actions = { onStart: async () => {}, onDownload: async () => {} };
 
 function textOf(element: React.ReactElement) {
   const html = renderToStaticMarkup(element);
@@ -30,12 +28,7 @@ function textOf(element: React.ReactElement) {
 
 test("lists the fixes for the whole file and what each column has", () => {
   const { html, text } = textOf(
-    <CleanForm
-      datasetId="a"
-      fileName="orders.csv"
-      report={report}
-      status="Status"
-    />,
+    <CleanForm {...actions} report={report} status="Status" />,
   );
   expect(text).toContain("Remove extra spaces");
   expect(text).toContain("2 cells found.");
@@ -51,9 +44,8 @@ test("lists the fixes for the whole file and what each column has", () => {
 test("shows the choices of the newest run after a reload", () => {
   const { text } = textOf(
     <CleanForm
-      datasetId="a"
+      {...actions}
       report={report}
-      fileName="orders.csv"
       status="Status"
       earlierOptions={cleanOptionsSchema.parse(options)}
     />,
@@ -103,7 +95,6 @@ function status(run: object | null, others = {}) {
     engineAnswers: true,
     ...others,
   };
-  // It asks for news with the router, which only runs in a browser.
   return textOf(<CleanStatus {...props} />).text;
 }
 

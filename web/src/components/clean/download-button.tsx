@@ -3,31 +3,21 @@
 import { Download } from "lucide-react";
 import { useState } from "react";
 
-import { startDownload } from "@/app/reports/actions";
 import { Button } from "@/components/ui/button";
-import { cleanFileName, downloadFile } from "@/lib/download";
 
 export function DownloadButton({
-  datasetId,
-  runId,
-  fileName,
+  onDownload,
   disabled,
 }: {
-  datasetId: string;
-  /** The run whose clean file the preview shows. */
-  runId?: string;
-  /** The name of the original file. */
-  fileName: string;
+  onDownload: () => Promise<void>;
   disabled: boolean;
 }) {
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
 
   async function download() {
-    if (!runId) return;
     setState("busy");
     try {
-      const allowed = await startDownload(datasetId, runId);
-      await downloadFile(allowed, cleanFileName(fileName));
+      await onDownload();
       setState("idle");
     } catch {
       setState("failed");
@@ -40,7 +30,7 @@ export function DownloadButton({
         type="button"
         variant="outline"
         size="lg"
-        disabled={disabled || !runId || state === "busy"}
+        disabled={disabled || state === "busy"}
         onClick={download}
       >
         <Download aria-hidden />

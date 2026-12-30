@@ -5,8 +5,8 @@ import { z } from "zod";
 
 import { LogoutButton } from "@/components/account/logout-button";
 import { ChangesSummary } from "@/components/clean/changes-summary";
-import { CleanForm } from "@/components/clean/clean-form";
 import { CleanStatus } from "@/components/clean/clean-status";
+import { CleanUpload } from "@/components/clean/clean-upload";
 import { PreviewTable } from "@/components/clean/preview-table";
 import { SiteHeader } from "@/components/site-header";
 import { plural } from "@/lib/format";
@@ -57,7 +57,7 @@ export default async function CleanPage({
             </Link>
           </p>
         </header>
-        <CleanForm
+        <CleanUpload
           datasetId={dataset.id}
           report={report}
           fileName={dataset.originalName}
@@ -83,7 +83,7 @@ export default async function CleanPage({
               rowCount={finishedRun.changes.rowCount}
             />
           )}
-        </CleanForm>
+        </CleanUpload>
       </main>
     </div>
   );

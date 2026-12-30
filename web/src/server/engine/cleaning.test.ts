@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { cleanOptionsSchema } from "@/lib/cleaning";
 import {
+  cleanEngineSample,
   getEngineCleanRun,
   getEnginePreview,
   startEngineCleaning,
@@ -12,6 +13,7 @@ import { env } from "@/server/env";
 
 import options from "../../../../contracts/clean-options.json";
 import contract from "../../../../contracts/clean-run.json";
+import sample from "../../../../contracts/clean-sample.json";
 import preview from "../../../../contracts/preview.json";
 
 afterEach(() => {
@@ -74,4 +76,18 @@ test("reads the preview agreed in contracts/preview.json", async () => {
     call: "GET /datasets/a/runs/r/preview",
     claims: ["preview", "a", "r"],
   });
+});
+
+test("reads the answer agreed in contracts/clean-sample.json", async () => {
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(Response.json(sample));
+  const fixes = cleanOptionsSchema.parse(options);
+  expect(await cleanEngineSample(fixes)).toEqual(sample);
+
+  const { call, body, claims } = await request(fetch);
+  expect(call).toBe("POST /datasets/sample/clean");
+  expect(JSON.parse(String(body))).toEqual(options);
+  // No run, because nothing is stored.
+  expect(claims).toEqual(["clean", "sample", undefined]);
 });

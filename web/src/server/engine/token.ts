@@ -3,7 +3,7 @@ import { SignJWT } from "jose";
 import { env } from "@/server/env";
 
 /** What a token between the two servers can allow. The engine checks it. */
-export type EngineScope = "analyze" | "status" | "delete";
+export type EngineScope = "analyze" | "clean" | "status" | "delete";
 
 // None of these functions checks who is asking. Check that the user owns the
 // dataset first.

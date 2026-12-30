@@ -13,7 +13,7 @@ use axum::{
         HeaderMap, Method,
         header::{AUTHORIZATION, CONTENT_TYPE},
     },
-    routing::{delete, get, put},
+    routing::{delete, get, post, put},
 };
 use tokio::sync::OnceCell;
 use tower_http::cors::CorsLayer;
@@ -48,6 +48,7 @@ pub fn router(config: Config) -> Router {
     Router::new()
         .route("/health", get(health::health))
         .route("/datasets/sample/report", get(sample::report))
+        .route("/datasets/sample/clean", post(sample::clean))
         .route("/datasets/{dataset_id}", delete(delete::delete))
         .route("/datasets/{dataset_id}/original", put(upload::upload))
         .route(

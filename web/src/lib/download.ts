@@ -26,7 +26,12 @@ export async function downloadFile(
   });
   if (!response.ok) throw new Error(`The engine answered ${response.status}`);
 
-  const address = URL.createObjectURL(await response.blob());
+  saveFile(await response.blob(), fileName);
+}
+
+/** Lets the browser save something that is already here. */
+export function saveFile(content: Blob, fileName: string) {
+  const address = URL.createObjectURL(content);
   const link = document.createElement("a");
   link.href = address;
   link.download = fileName;

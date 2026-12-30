@@ -1,0 +1,32 @@
+{
+  "changes": {
+    "rowCount": 2,
+    "changedCells": 1,
+    "spaces": 1,
+    "footnotes": 0,
+    "dates": 0,
+    "unclearDatesKept": 0,
+    "notDates": 0,
+    "money": 0,
+    "notNumbers": 0,
+    "names": 0,
+    "duplicates": 1,
+    "outliers": 0,
+    "outlierRows": 0,
+    "outliersNotChecked": [],
+    "missing": 0,
+    "missingRows": 0,
+    "missingKept": 0,
+    "scaled": 0,
+    "notScaled": 0,
+    "scaledToZero": []
+  },
+  "preview": {
+    "columns": ["a", "b"],
+    "rows": [
+      { "row": 2, "cells": ["x", "1"], "before": { "0": " x" } },
+      { "row": 4, "cells": ["y", "2"], "before": {} }
+    ]
+  },
+  "file": "a,b\nx,1\ny,2\n"
+}

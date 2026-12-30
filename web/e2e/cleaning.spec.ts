@@ -1,7 +1,6 @@
-import { readFile } from "node:fs/promises";
 import { expect } from "@playwright/test";
 
-import { choose, smallOrders, test } from "./fixtures";
+import { choose, downloadWithPreview, smallOrders, test } from "./fixtures";
 
 test("the owner chooses fixes and answers the question about dates", async ({
   newUser,
@@ -43,27 +42,13 @@ test("the owner chooses fixes and answers the question about dates", async ({
   await owner.keyboard.press("Escape");
   await expect(owner.getByText("Before: 03/04/2026")).toBeHidden();
 
-  // The file is exactly what the preview shows.
-  const downloading = owner.waitForEvent("download");
-  const download = owner.getByRole("button", { name: "Download clean file" });
-  await download.click();
-  const file = await downloading;
-  expect(file.suggestedFilename()).toBe("small-orders-clean.csv");
-  const lines = (await readFile(await file.path(), "utf8")).trim().split("\n");
-  const rows = preview.getByRole("row");
-  await expect(rows).toHaveCount(lines.length);
-  const table = await rows.evaluateAll((rows) =>
-    rows.map((row) =>
-      [...row.children]
-        .slice(1)
-        .map((cell) => cell.textContent.replace(/ \(changed\)$/, ""))
-        .join(","),
-    ),
-  );
-  expect(table).toEqual(lines);
+  const { name, lines, shown } = await downloadWithPreview(owner);
+  expect(name).toBe("small-orders-clean.csv");
+  expect(shown).toEqual(lines);
   expect(lines[3]).toBe("003,2026-04-03,11,20,Riverside,");
 
   // Another choice makes the preview old, and turning it back does not.
+  const download = owner.getByRole("button", { name: "Download clean file" });
   await owner.getByLabel("Remove duplicate rows").uncheck();
   await expect(download).toBeDisabled();
   await expect(owner.getByText("This preview is out of date")).toBeVisible();

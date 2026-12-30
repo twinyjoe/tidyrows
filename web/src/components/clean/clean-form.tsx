@@ -1,10 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
-import { cleanFile } from "@/app/reports/actions";
 import { Choice } from "@/components/clean/choice";
 import {
   ColumnFixes,
@@ -29,27 +27,26 @@ import type { Report } from "@/server/engine/report";
 
 /** The fixes to choose, next to how the cleaning goes. */
 export function CleanForm({
-  datasetId,
-  fileName,
   report,
   earlierOptions,
-  finished,
+  finishedOptions,
+  onStart,
+  onDownload,
   status,
   children,
 }: {
-  datasetId: string;
-  fileName: string;
   report: Report;
   /** The choices of the newest run, so that a reload does not lose them. */
   earlierOptions?: CleanOptions;
-  /** The run whose clean file is there to download. */
-  finished?: { id: string; options: CleanOptions };
+  /** The choices behind the clean file that is there to download. */
+  finishedOptions?: CleanOptions;
+  onStart: (options: CleanOptions) => Promise<void>;
+  onDownload: () => Promise<void>;
   /** How the cleaning goes. */
   status: ReactNode;
   /** The result of the finished run. */
   children?: ReactNode;
 }) {
-  const router = useRouter();
   const isReady = useIsReady();
   const [form, setForm] = useState(() => startForm(report, earlierOptions));
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
@@ -59,7 +56,7 @@ export function CleanForm({
 
   const { options, questions } = readForm(form, report);
   const isUpToDate =
-    finished !== undefined && isSameAs(finished.options, form, report);
+    finishedOptions !== undefined && isSameAs(finishedOptions, form, report);
   const markers = markersIn(report);
   const { format, duplicates } = report.problems;
 
@@ -96,8 +93,7 @@ export function CleanForm({
     }
     startTransition(async () => {
       try {
-        await cleanFile(datasetId, options);
-        router.refresh();
+        await onStart(options);
       } catch {
         setFailed(true);
       }
@@ -240,9 +236,7 @@ export function CleanForm({
             {earlierOptions ? "Update preview" : "Preview the result"}
           </Button>
           <DownloadButton
-            datasetId={datasetId}
-            runId={finished?.id}
-            fileName={fileName}
+            onDownload={onDownload}
             disabled={!isReady || pending || !isUpToDate}
           />
         </div>
@@ -267,7 +261,7 @@ export function CleanForm({
           Your original file stays unchanged.
         </p>
         {status}
-        {isReady && finished && !isUpToDate && (
+        {isReady && finishedOptions && !isUpToDate && (
           <p role="status" className="rounded-lg border px-4 py-3 text-sm">
             This preview is out of date, because the fixes are different now.
             Update it before you download the file.

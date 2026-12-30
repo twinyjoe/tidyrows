@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { expect, test as base, type Page } from "@playwright/test";
 
 import { deleteUser } from "./database";
@@ -77,4 +78,26 @@ export async function uploadLimiter(page: Page) {
       downloadThroughput: -1,
       uploadThroughput: bytesPerSecond,
     });
+}
+
+/** Downloads the clean file. Gives its lines, and those the preview shows. */
+export async function downloadWithPreview(page: Page) {
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download clean file" }).click();
+  const file = await downloading;
+  const text = await readFile(await file.path(), "utf8");
+
+  const table = page.getByRole("region", { name: "Rows of the clean file" });
+  const shown = await table.getByRole("row").evaluateAll((rows) =>
+    rows.map((row) =>
+      [...row.children]
+        // The first one is the row number.
+        .slice(1)
+        // The preview says "Blank" where a value is gone.
+        .map((cell) => cell.textContent.replace(/(^Blank)? \(changed\)$/, ""))
+        .join(","),
+    ),
+  );
+  const lines = text.trimEnd().split("\n");
+  return { name: file.suggestedFilename(), lines, shown };
 }

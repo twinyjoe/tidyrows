@@ -2,16 +2,19 @@ use std::sync::Arc;
 
 use axum::{
     Json,
+    body::Bytes,
     extract::State,
     http::HeaderMap,
     response::{IntoResponse, Response},
 };
+use serde::Serialize;
 use tokio::task::spawn_blocking;
 
 use super::{AppState, bearer_token};
 use crate::{
     analyze::analyze,
     auth::{SAMPLE_DATASET, Scope},
+    clean::{self, Changes, Options, Preview},
     csv::read_csv,
     error::EngineError,
 };
@@ -38,6 +41,45 @@ pub async fn report(
     Ok(Json(report).into_response())
 }
 
+/// A clean file with its preview, all in one answer.
+#[derive(Serialize)]
+struct CleanSample {
+    changes: Changes,
+    preview: Preview,
+    file: String,
+}
+
+/// Cleans the demo file with the chosen fixes. It is small, so there is no job
+/// and nothing is stored: visitors can neither see nor replace each other's
+/// results.
+pub async fn clean(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, EngineError> {
+    let token = bearer_token(&headers)?;
+    state.tokens.check(token, Scope::Clean, SAMPLE_DATASET)?;
+    let options: Options =
+        serde_json::from_slice(&body).map_err(|_| EngineError::InvalidOptions)?;
+
+    let result = spawn_blocking(move || clean_file(SAMPLE_FILE, &options))
+        .await
+        .map_err(|_| EngineError::Internal)??;
+    Ok(Json(result).into_response())
+}
+
+fn clean_file(file: &[u8], options: &Options) -> Result<CleanSample, EngineError> {
+    let table = read_csv(file)?;
+    let cleaned = clean::clean(&table, options)?;
+    let mut file = Vec::new();
+    let preview = cleaned.write(&mut file)?;
+    Ok(CleanSample {
+        changes: cleaned.changes,
+        preview,
+        file: String::from_utf8(file).map_err(|_| EngineError::Internal)?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use axum::{
@@ -47,8 +89,10 @@ mod tests {
     use serde_json::{Value, json};
     use tower::ServiceExt;
 
+    use super::{SAMPLE_FILE, clean_file};
     use crate::{
         auth::tests::{claims, sign},
+        clean::Options,
         routes::tests::router,
     };
 
@@ -63,6 +107,65 @@ mod tests {
         let status = response.status();
         let body = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
         (status, serde_json::from_slice(&body).unwrap())
+    }
+
+    const OPTIONS: &str = include_str!("../../../contracts/clean-options.json");
+    const PLAIN: &str = r#"{"spaces":true,"duplicates":true,"markers":[],"columns":{}}"#;
+
+    async fn clean(changes: Value, body: &str) -> (StatusCode, Value) {
+        let request = Request::post("/datasets/sample/clean")
+            .header(AUTHORIZATION, bearer(changes).unwrap())
+            .body(Body::from(body.to_owned()))
+            .unwrap();
+        let response = router().oneshot(request).await.unwrap();
+        let status = response.status();
+        let body = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+        (status, serde_json::from_slice(&body).unwrap())
+    }
+
+    #[test]
+    fn cleans_a_file_into_the_agreed_shape() {
+        let expected: Value =
+            serde_json::from_str(include_str!("../../../contracts/clean-sample.json")).unwrap();
+        let result = clean_file(b"a,b\n x,1\nx,1\ny,2\n", &Options::default()).unwrap();
+        assert_eq!(serde_json::to_value(result).unwrap(), expected);
+    }
+
+    #[tokio::test]
+    async fn a_visitor_gets_the_clean_sample_with_its_preview() {
+        let (status, body) = clean(json!({ "scope": "clean" }), PLAIN).await;
+        assert_eq!(status, StatusCode::OK);
+        let file = body["file"].as_str().unwrap();
+        assert_ne!(file.as_bytes(), SAMPLE_FILE);
+        let rows = file.lines().count() - 1;
+        assert_eq!(body["changes"]["rowCount"], rows);
+        assert_eq!(body["preview"]["rows"].as_array().unwrap().len(), 100);
+
+        // The sample itself is as it was.
+        let (_, report) = get_report(bearer(json!({}))).await;
+        assert_eq!(report["rowCount"], 200);
+    }
+
+    #[tokio::test]
+    async fn cleaning_the_sample_takes_only_options_and_never_a_file() {
+        for body in ["", "a,b\n1,2\n", "{}"] {
+            let (status, body) = clean(json!({ "scope": "clean" }), body).await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(body["error"]["code"], "INVALID_OPTIONS");
+        }
+    }
+
+    #[tokio::test]
+    async fn cleaning_the_sample_needs_its_own_token() {
+        for changes in [
+            json!({ "scope": "analyze" }),
+            json!({ "scope": "clean", "dataset_id": "a" }),
+        ] {
+            let (status, _) = clean(changes, OPTIONS).await;
+            assert_eq!(status, StatusCode::FORBIDDEN);
+        }
+        let (status, _) = clean(json!({ "scope": "clean", "exp": 1 }), OPTIONS).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
     }
 
     fn bearer(changes: Value) -> Option<String> {

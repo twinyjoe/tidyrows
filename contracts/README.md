@@ -19,6 +19,7 @@ Tests on both sides read the same file. If one side changes a message and the ot
 | `run-token.json` | The claims inside a token for one cleaning run |
 | `clean-options.json` | The fixes to apply. The web app sends this to start a cleaning run. |
 | `clean-run.json` | How a cleaning run is going. `done` is the result for `fixtures/small-orders.csv` with the options above. |
+| `clean-sample.json` | The clean demo file with its counts and preview, here for the same rows as in `preview.json` |
 | `preview.json` | The first rows of a clean file, here for ` x,1`, `x,1` and `y,2` below the names `a,b` |
 
 A browser uploads with `PUT /datasets/{id}/original`. The file is the whole body, and the answer is `201` without a body.
@@ -35,6 +36,8 @@ Cleaning uses an id that the web app makes up for each run:
 | `GET /datasets/{id}/runs/{run}` | `status` | The shape of `clean-run.json` |
 | `GET /datasets/{id}/runs/{run}/preview` | `preview` | The shape of `preview.json` |
 | `GET /datasets/{id}/runs/{run}/file` | `download` | The clean file. The browser asks for it directly. |
+
+The demo needs no run: `POST /datasets/sample/clean` with the options and a `clean` token answers at once in the shape of `clean-sample.json`, and stores nothing.
 
 Only the newest run of a dataset is kept, so an older one answers `none` or `404`.
 
