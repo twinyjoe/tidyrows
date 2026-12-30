@@ -34,3 +34,19 @@ export const cleanOptionsSchema = z.strictObject({
 });
 
 export type CleanOptions = z.infer<typeof cleanOptionsSchema>;
+
+/** Explains why there is no clean file. `column` is the name of one, if known. */
+export function cleaningProblem(errorCode: string | null, column?: string) {
+  switch (errorCode) {
+    case "MIXED_CURRENCIES":
+      return `${column ? `The column "${column}"` : "A column"} has more than one currency. Without the symbols, the amounts would look the same. Turn off "Write money as plain numbers" for it, then try again.`;
+    case "CLEAN_FILE_TOO_LARGE":
+      return "Filling the missing values would make the file too large. Choose a shorter text, then try again.";
+    case "INVALID_OPTIONS":
+      return "One of the fixes does not fit its column. Turn off the fix you chose last, then try again.";
+    case "INTERRUPTED":
+      return "Cleaning stopped before the end. Try again.";
+    default:
+      return "The file could not be cleaned because something went wrong on our side. Try again.";
+  }
+}

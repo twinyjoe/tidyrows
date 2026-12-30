@@ -54,7 +54,7 @@ export async function listCleanRuns(userId: string, datasetId: string) {
   return runs.map((run) => ({
     ...run,
     options: cleanOptionsSchema.parse(run.options),
-    changes: run.changes && changesSchema.parse(run.changes),
+    changes: run.changes === null ? null : changesSchema.parse(run.changes),
   }));
 }
 

@@ -56,7 +56,14 @@ function Content({
         fileName={fileName}
         uploadedAt={dataset.createdAt}
         report={report}
-        actions={deleteButton}
+        actions={
+          <>
+            <ButtonLink href={`/reports/${dataset.id}/clean`}>
+              Clean this file
+            </ButtonLink>
+            {deleteButton}
+          </>
+        }
       />
     );
   }

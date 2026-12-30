@@ -39,8 +39,11 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 
 ## Clean page
 
-- Options on the left and preview on the right. They stack on small screens.
-- Changing an option marks the preview as out of date. "Update preview" runs it.
+- Options on the left and preview on the right. They stack on small screens. On a wide screen, the button and the preview stay in view while the options scroll.
+- The options come in three parts: the whole file, what counts as missing, and the columns. A column opens to show its fixes, and only those that fit its type and what the report found.
+- Ticking the date fix asks how to read dates with two readings, with the number of clear dates in each order as a hint. Nothing is preselected. While a question is open, the button leads to it and starts nothing.
+- The first button says "Preview the result", later ones "Update preview". A reload brings back the choices of the newest run.
+- Changing an option marks the preview as out of date.
 - The preview shows the first 100 rows. Changed cells have a tinted background and a small marker, and show the old value on hover or focus.
 - Above the table, show totals for the whole file, such as "312 rows removed" and "1,204 cells changed".
 - "Download clean file" is available only when the preview is up to date.
@@ -111,7 +114,7 @@ Always show the number, label and icon together. Never rely on colour alone.
 
 ## Wording
 
-- Use plain words: "missing values", not "nulls". Explain z-score and IQR in a tooltip.
+- Use plain words: "missing values", not "nulls". Explain z-score and IQR next to where they appear.
 - Buttons name the action: "Upload CSV", "Download clean file".
 - Errors are specific: "Row 214 has 9 values, but the header has 8 columns."
 - Call outliers "unusual values worth checking", never "errors".
