@@ -1,9 +1,12 @@
 import { randomBytes } from "node:crypto";
 
+import { toSharedReport } from "@/lib/shared-report";
 import { prisma } from "@/server/data/client";
 import { lockDataset } from "@/server/data/datasets";
+import { reportSchema } from "@/server/engine/report";
 
-// Every function takes the signed-in user's id first and puts it in the query.
+// Every function but the last takes the signed-in user's id first and puts it in
+// the query.
 // Someone else's record looks exactly like one that does not exist.
 
 /** The link that works now for the report of this file. */
@@ -51,4 +54,19 @@ export async function revokeShareLink(userId: string, datasetId: string) {
     where: activeLink(userId, datasetId),
     data: { revokedAt: new Date() },
   });
+}
+
+/**
+ * The shared part of a report, for anyone who has a link that works. This is
+ * the only way to a report without its owner's id. Gives null for every other
+ * token, whatever the reason.
+ */
+export async function getSharedReport(token: string) {
+  // The shape of a real token. Anything else need not reach the database.
+  if (!/^[\w-]{43}$/.test(token)) return null;
+  const link = await prisma.shareLink.findFirst({
+    where: { token, revokedAt: null, report: { dataset: { status: "ready" } } },
+    select: { report: { select: { summary: true } } },
+  });
+  return link && toSharedReport(reportSchema.parse(link.report.summary));
 }

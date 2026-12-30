@@ -1,4 +1,4 @@
-import { columnName } from "@/components/report/column-details";
+import { columnName } from "@/components/report/column-name";
 import { RefreshWhileWaiting } from "@/components/report/refresh-while-waiting";
 import { errorDetailsSchema } from "@/lib/analysis";
 import { cleaningProblem } from "@/lib/cleaning";

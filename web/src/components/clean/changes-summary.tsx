@@ -1,4 +1,4 @@
-import { columnName } from "@/components/report/column-details";
+import { columnName } from "@/components/report/column-name";
 import { describeChanges } from "@/lib/changes";
 import { formatCount } from "@/lib/format";
 import type { Changes } from "@/server/engine/cleaning";

@@ -37,6 +37,13 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 - It says what others will see and asks the owner to check the column names first. "Create link" then shows the address with "Copy link" and "Turn off link".
 - Turning a link off takes effect at once, without a second question, because a new link can be created at any time.
 
+## Shared page
+
+- The heading is "Shared report", because the file name stays private.
+- It shows the score, the problems, a chart and the columns. A link in the problems leads to the column's row in the table.
+- The chart "Problems by column" stacks missing, unusual and format problems for the 10 columns with the most. It uses the problem colours in their fixed order, with a legend and a tooltip. The column table has the same numbers.
+- It is left out when fewer than two columns have problems.
+
 ## Report list
 
 - One row for each file, newest first: name, result, rows, size and upload time in the reader's own time zone. A phone shows the name, result and time.
@@ -108,7 +115,7 @@ Always show the number, label and icon together. Never rely on colour alone.
 - A single-series chart has no legend. Its title says what it shows.
 - Every chart has a tooltip and a table with the same values.
 - Send grouped data to the browser, never the raw column.
-- All bars use one grey, `--chart`, because each colour stands for a kind of problem.
+- Bars that count values use one grey, `--chart`, because each colour stands for a kind of problem. Only the chart of a shared report uses the problem colours.
 - A chart is drawn only when its column is open and in view, because a file can have hundreds of columns.
 - When there would be only one bar, or every text value appears once, a sentence says so instead.
 - Extra spaces in a label or an example show as dots, so ` Rome` and `Rome` differ. A note explains the dots.
@@ -123,7 +130,7 @@ Always show the number, label and icon together. Never rely on colour alone.
 | Analysing | The current step in words. No invented percentage. |
 | Failed | What went wrong, what to do next, and a retry when it can help |
 | No problems | "No problems found", with the column summary still visible |
-| Shared link turned off | "This report is not available." Nothing about the owner. |
+| Shared link turned off | "This report is not available", with a link to the sample. Nothing about the owner, and the same for a link that never existed. |
 
 ## Wording
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { columnId, columnName } from "@/components/report/column-details";
+import { columnId, columnName } from "@/components/report/column-name";
 import { formatCount, plural } from "@/lib/format";
 import type { Report } from "@/server/engine/report";
 
@@ -13,9 +13,29 @@ type Problem = {
   details: ReactNode;
 };
 
-export function Problems({ report }: { report: Report }) {
+type Column = Report["columns"][number];
+type AllProblems = Report["problems"];
+type Counts = Pick<
+  Column,
+  "name" | "missingCount" | "outlierCount" | "formatCount"
+>;
+
+/** A shared report leaves out what is optional here. */
+type ReportWithProblems = {
+  columnCount: number;
+  columns: Counts[];
+  problems: {
+    missing: { cellCount: number; markers?: AllProblems["missing"]["markers"] };
+    duplicates: { rowCount: number; rows?: number[] };
+    outliers: { cellCount: number; skippedColumns?: string[] };
+    format: AllProblems["format"];
+  };
+};
+
+export function Problems({ report }: { report: ReportWithProblems }) {
   const { missing, duplicates, outliers, format } = report.problems;
   const { columns } = report;
+  const skippedColumns = outliers.skippedColumns ?? [];
 
   const formatKinds = (
     [
@@ -35,16 +55,18 @@ export function Problems({ report }: { report: Report }) {
       color: "bg-issue-missing",
       details: (
         <>
-          <p>
-            Found as{" "}
-            {missing.markers
-              .map(({ marker, count }) => {
-                const name = marker === "empty" ? "blank cells" : marker;
-                return `${name} (${formatCount(count)})`;
-              })
-              .join(", ")}
-            .
-          </p>
+          {missing.markers && (
+            <p>
+              Found as{" "}
+              {missing.markers
+                .map(({ marker, count }) => {
+                  const name = marker === "empty" ? "blank cells" : marker;
+                  return `${name} (${formatCount(count)})`;
+                })
+                .join(", ")}
+              .
+            </p>
+          )}
           <ColumnLinks
             columns={columns}
             count={(column) => column.missingCount}
@@ -59,11 +81,15 @@ export function Problems({ report }: { report: Report }) {
       color: "bg-issue-duplicate",
       details: (
         <p>
-          The same as an earlier row in every column:{" "}
-          {duplicates.rows.length === 1 ? "row" : "rows"}{" "}
-          {duplicates.rows.map(formatCount).join(", ")}
-          {duplicates.rowCount > duplicates.rows.length &&
-            ` and ${formatCount(duplicates.rowCount - duplicates.rows.length)} more`}
+          The same as an earlier row in every column
+          {duplicates.rows && (
+            <>
+              : {duplicates.rows.length === 1 ? "row" : "rows"}{" "}
+              {duplicates.rows.map(formatCount).join(", ")}
+              {duplicates.rowCount > duplicates.rows.length &&
+                ` and ${formatCount(duplicates.rowCount - duplicates.rows.length)} more`}
+            </>
+          )}
           .
         </p>
       ),
@@ -145,11 +171,11 @@ export function Problems({ report }: { report: Report }) {
           ))}
         </ul>
       )}
-      {outliers.skippedColumns.length > 0 && (
+      {skippedColumns.length > 0 && (
         <p className="text-muted-foreground mt-4 text-sm">
           Not checked for unusual values, because at least half of the numbers
           are the same:{" "}
-          {outliers.skippedColumns
+          {skippedColumns
             .map((name) => name.trim() || "a column without a name")
             .join(", ")}
           .
@@ -163,8 +189,8 @@ function ColumnLinks({
   columns,
   count,
 }: {
-  columns: Report["columns"];
-  count: (column: Report["columns"][number]) => number;
+  columns: Counts[];
+  count: (column: Counts) => number;
 }) {
   const affected = columns
     .map((column, index) => ({

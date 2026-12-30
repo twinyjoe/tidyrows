@@ -58,6 +58,66 @@ test("the owner can create a link, copy it and turn it off", async ({
   await expect(dialog).toBeHidden();
 });
 
+test("a link opens the report without an account until it is turned off", async ({
+  newUser,
+  page: visitor,
+}) => {
+  const errors: string[] = [];
+  visitor.on("pageerror", (error) => errors.push(error.message));
+  visitor.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  const owner = await newUser();
+  const id = await uploadReport(owner);
+  await owner.getByRole("button", { name: "Share" }).click();
+  const dialog = owner.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Create link" }).click();
+  const address = await dialog.getByLabel("Link to this report").inputValue();
+
+  const response = await visitor.goto(address);
+  expect(response?.status()).toBe(200);
+  expect(response?.headers()["cache-control"]).toContain("no-store");
+  await expect(visitor.getByText("85 out of 100")).toBeVisible();
+  await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute(
+    "content",
+    "noindex, nofollow",
+  );
+  // All that the browser received, not only what it shows.
+  const source = await response!.text();
+  expect(source).toContain("ordered_on");
+  for (const hidden of [id, "small-orders", "Riverside", "2026-09", "N/A"]) {
+    expect(source).not.toContain(hidden);
+  }
+
+  const chart = visitor.locator("[data-chart]");
+  await expect(chart.locator(".recharts-bar-rectangle path")).not.toHaveCount(
+    0,
+  );
+  await chart.locator(".recharts-bar-rectangle path").first().hover();
+  await expect(chart).toContainText("Unusual");
+  // Recharts sets its own grey, which is too faint in dark mode.
+  await expect(
+    chart.locator(".recharts-cartesian-axis-tick-value").first(),
+  ).not.toHaveCSS("fill", "rgb(102, 102, 102)");
+  const extraWidth = await visitor.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return scrollWidth - clientWidth;
+  });
+  expect(extraWidth).toBe(0);
+  expect(errors).toEqual([]);
+
+  await dialog.getByRole("button", { name: "Turn off link" }).click();
+  await expect(dialog.getByRole("status")).toHaveText(
+    "The link is turned off.",
+  );
+  expect((await visitor.reload())?.status()).toBe(404);
+  await expect(visitor.getByText("This report is not available")).toBeVisible();
+  // The answer is the same for a link that never existed.
+  const unknown = await visitor.goto(`/s/${"a".repeat(43)}`);
+  expect(unknown?.status()).toBe(404);
+  await expect(visitor.getByText("This report is not available")).toBeVisible();
+});
+
 test("a stranger cannot share a report by sending the owner's request", async ({
   newUser,
 }) => {

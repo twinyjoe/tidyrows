@@ -73,7 +73,7 @@ export function CellBarChart({
             <LabelList
               dataKey="count"
               position="right"
-              className="fill-foreground"
+              className="fill-foreground!"
               formatter={(count) => formatCount(Number(count))}
             />
           </Bar>

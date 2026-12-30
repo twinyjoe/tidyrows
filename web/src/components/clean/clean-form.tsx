@@ -10,7 +10,7 @@ import {
   questionId,
 } from "@/components/clean/column-fixes";
 import { DownloadButton } from "@/components/clean/download-button";
-import { columnName, typeNames } from "@/components/report/column-details";
+import { columnName, typeNames } from "@/components/report/column-name";
 import { Button } from "@/components/ui/button";
 import {
   isSameAs,

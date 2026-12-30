@@ -2,7 +2,7 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is done and merged.
 **Last updated:** 30 December 2026
-**Now:** milestone 5, step 2, on the `share-launch` branch.
+**Now:** milestone 5, steps 1 and 2 are done on the `share-launch` branch. Step 3 waits for Joe's go-ahead.
 **Next:** milestone 5, step 3.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
@@ -87,7 +87,7 @@ Done when the downloaded file matches the preview and the original is untouched.
 ### 5. Share and launch (about 1 week)
 
 - [x] 1. Create and revoke share links in a dialog on the report page
-- [ ] 2. Public shared page at `/s/[token]`, hidden from search engines, without cell values or the file name
+- [x] 2. Public shared page at `/s/[token]`, hidden from search engines, without cell values or the file name
 - [ ] 3. Emails: reset a password and confirm an address. Accounts that already exist keep working.
 - [ ] 4. Limits: login tries counted in the database, cleaning the sample per visitor, and 500 MB of uploaded files per account
 - [ ] 5. Daily job: delete files after 30 days, keep the report, and remove abandoned uploads

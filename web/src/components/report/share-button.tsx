@@ -84,9 +84,10 @@ export function ShareButton({
       <DialogContent>
         <DialogTitle>Share this report</DialogTitle>
         <DialogDescription>
-          Anyone with the link can see the score, the number of problems and the
-          column names, without an account. They cannot see the file name or any
-          values, and cannot download the file.
+          Anyone with the link can see the score, the number of rows and
+          problems, and the names and types of the columns, without an account.
+          They cannot see the file name or any values, and cannot download the
+          file.
         </DialogDescription>
         {address ? (
           <>

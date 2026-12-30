@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { CellValue, ExtraSpacesNote } from "@/components/report/cell-value";
-import { columnName } from "@/components/report/column-details";
+import { columnName } from "@/components/report/column-name";
 import { Button } from "@/components/ui/button";
 import {
   createPopoverHandle,

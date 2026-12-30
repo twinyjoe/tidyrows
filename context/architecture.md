@@ -182,8 +182,11 @@ About scaling:
 - A share link holds a random token of 256 bits, not the report id.
 - A report has at most one link that works. Its owner can see it again later, so the database keeps the token itself. A link that was turned off never works again, and a new one gets another token.
 - It opens a read-only page without login. Revoking it takes effect on the next request.
-- Shared pages show the score, problem counts and charts of those counts. They leave out rows, example values, minimum and maximum values, value distributions, the original file name and all downloads, because those can contain personal data. Column names are shown, and the share dialog says so.
-- Shared pages are marked `noindex`.
+- Shared pages show the score, the number of rows, problem counts, a chart of those counts, and the names and types of the columns. The share dialog says so.
+- They leave out rows and row numbers, example values, the words that count as missing, distinct counts, minimum and maximum values, value distributions, the original file name and all downloads, because those can contain or hint at personal data.
+- The server picks the shared fields one by one (`web/src/lib/shared-report.ts`), so a new field in the report stays private until it is added there. The browser never receives the rest.
+- A link that was turned off, a deleted report and a made-up link all give the same 404.
+- Shared pages are marked `noindex` and are never cached.
 
 ## Repository layout (Proposed)
 

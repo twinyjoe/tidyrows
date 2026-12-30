@@ -12,9 +12,11 @@ import {
 } from "@/server/data/datasets";
 import {
   createShareLink,
+  getSharedReport,
   getShareToken,
   revokeShareLink,
 } from "@/server/data/share-links";
+import { toSharedReport } from "@/lib/shared-report";
 import { reportSchema } from "@/server/engine/report";
 
 import contract from "../../../../contracts/report.json";
@@ -108,6 +110,51 @@ test("a link that was turned off never comes back", async () => {
   await revokeShareLink(ana, id);
   const first = await prisma.shareLink.findUnique({ where: { token } });
   expect(first?.revokedAt).toEqual(revokedAt);
+});
+
+test("a link opens only the shared part of its own report", async () => {
+  const id = await addReport();
+  await createShareLink(ana, id);
+  const token = (await getShareToken(ana, id))!;
+
+  const shared = await getSharedReport(token);
+  expect(shared).toEqual(toSharedReport(reportSchema.parse(contract)));
+  const text = JSON.stringify(shared);
+  for (const hidden of [id, ana, file.originalName, "Riverside", "2026-09"]) {
+    expect(text).not.toContain(hidden);
+  }
+});
+
+test("a link stops working when it is turned off or its report goes", async () => {
+  const id = await addReport();
+  await createShareLink(ana, id);
+  const first = (await getShareToken(ana, id))!;
+  await revokeShareLink(ana, id);
+  expect(await getSharedReport(first)).toBeNull();
+
+  // A new link does not bring the old one back.
+  await createShareLink(ana, id);
+  const second = (await getShareToken(ana, id))!;
+  expect(await getSharedReport(second)).not.toBeNull();
+  expect(await getSharedReport(first)).toBeNull();
+
+  await markDeleting(ana, id);
+  expect(await getSharedReport(second)).toBeNull();
+});
+
+test("nothing but a real token opens a report", async () => {
+  const id = await addReport();
+  await createShareLink(ana, id);
+  const token = (await getShareToken(ana, id))!;
+  const { id: linkId, reportId } = await prisma.shareLink.findUniqueOrThrow({
+    where: { token },
+  });
+  for (const wrong of [
+    ...["", id, linkId, reportId, token.slice(1), `${token}a`],
+    ...["a".repeat(43), "\0".repeat(43), "%".repeat(43)],
+  ]) {
+    expect(await getSharedReport(wrong)).toBeNull();
+  }
 });
 
 test("a file without a report cannot be shared", async () => {

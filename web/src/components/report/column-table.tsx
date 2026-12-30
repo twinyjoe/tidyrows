@@ -2,7 +2,7 @@ import {
   columnId,
   columnName,
   typeNames,
-} from "@/components/report/column-details";
+} from "@/components/report/column-name";
 import { SmallChart } from "@/components/report/small-chart";
 import {
   Table,
