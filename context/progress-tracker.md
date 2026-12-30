@@ -1,8 +1,8 @@
 # Progress tracker
 
-**Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is in progress on the `cleaning` branch.
+**Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is done on the `cleaning` branch and waits to be merged.
 **Last updated:** 30 December 2026
-**Now:** milestone 4, step 11.
+**Now:** Joe reviews and merges the pull request of milestone 4.
 **Next:** milestone 5.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
@@ -77,7 +77,7 @@ Done when a user can leave, come back and find their report.
 - [x] 8. Clean page: choose the fixes and answer the question about unclear dates
 - [x] 9. Clean page: preview with the changed cells marked, totals and download
 - [x] 10. Clean the built-in sample in the demo, without an upload
-- [ ] 11. Browser tests, CI and pull request
+- [x] 11. Browser tests, CI and pull request
 
 Steps 2 to 6 include tests that the original file stays the same, byte for byte. Step 6 tests deleting a file while its cleaning is still running. Steps 6 and 7 test that nobody can preview, clean or download someone else's file.
 

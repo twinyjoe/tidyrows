@@ -101,3 +101,36 @@ export async function downloadWithPreview(page: Page) {
   const lines = text.trimEnd().split("\n");
   return { name: file.suggestedFilename(), lines, shown };
 }
+
+/**
+ * Stops the next request that a button sends to the web app, before it reaches
+ * the server. Anyone can then send the same request with their own login.
+ */
+export async function catchNextAction(page: Page) {
+  const caught = {
+    request: undefined as
+      | { url: string; headers: Record<string, string>; data: string }
+      | undefined,
+    sendAs(sender: Page) {
+      if (!caught.request) throw new Error("No request was caught.");
+      const { url, ...options } = caught.request;
+      return sender.request.post(url, { ...options, maxRedirects: 0 });
+    },
+  };
+  await page.route("**/reports/**", async (route, request) => {
+    if (request.method() !== "POST" || caught.request) return route.continue();
+    const { cookie, ...headers } = await request.allHeaders();
+    expect(cookie).toBeTruthy();
+    // Names such as ":path" belong to the connection, not to the request.
+    const sendable = Object.entries(headers).filter(
+      ([name]) => !name.startsWith(":") && name !== "content-length",
+    );
+    caught.request = {
+      url: request.url(),
+      headers: Object.fromEntries(sendable),
+      data: request.postData() ?? "",
+    };
+    await route.abort();
+  });
+  return caught;
+}

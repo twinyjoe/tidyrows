@@ -1,13 +1,38 @@
-import { expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { expect, type Page } from "@playwright/test";
 
-import { choose, downloadWithPreview, smallOrders, test } from "./fixtures";
+import {
+  countCleanRuns,
+  hasRecord,
+  hasStoredFiles,
+  readOriginal,
+} from "./database";
+import {
+  catchNextAction,
+  choose,
+  downloadWithPreview,
+  smallOrders,
+  test,
+} from "./fixtures";
+
+/** Opens the page for cleaning a new upload, and gives the id of the file. */
+async function openCleaning(
+  page: Page,
+  file: Parameters<typeof choose>[1] = smallOrders,
+) {
+  await choose(page, file);
+  await page.getByRole("link", { name: "Clean this file" }).click();
+  await expect(page).toHaveURL(/\/clean$/);
+  return page.url().split("/").at(-2)!;
+}
+
+const ready = "The clean file is ready.";
 
 test("the owner chooses fixes and answers the question about dates", async ({
   newUser,
 }) => {
   const owner = await newUser();
-  await choose(owner, smallOrders);
-  await owner.getByRole("link", { name: "Clean this file" }).click();
+  await openCleaning(owner);
   await expect(
     owner.getByRole("heading", { name: "Clean small-orders.csv" }),
   ).toBeVisible();
@@ -64,13 +89,106 @@ test("the owner chooses fixes and answers the question about dates", async ({
   await expect(question.getByLabel("Day first")).toBeChecked();
 });
 
+test("dates in mixed orders follow the answer of the user", async ({
+  newUser,
+}) => {
+  const page = await newUser();
+  const text =
+    "id,day\n001,25/09/2026\n002,09/26/2026\n003,03/04/2026\n004,27/09/2026\n";
+  const id = await openCleaning(page, { name: "mixed.csv", text });
+
+  const fixes = page.getByRole("group", { name: "Fixes" });
+  await fixes.getByText("day", { exact: true }).click();
+  await page.getByLabel("Write dates as YYYY-MM-DD").check();
+  // The clear dates in both orders help to decide.
+  await expect(fixes.getByText("1 date here has two readings.")).toContainText(
+    /2 with the day first.* 1 with the month first/,
+  );
+
+  await page.getByLabel("Month first").check();
+  await page.getByRole("button", { name: "Preview the result" }).click();
+  await expect(page.getByText("4 cells changed")).toBeVisible();
+  const monthFirst = await downloadWithPreview(page);
+  expect(monthFirst.shown).toEqual(monthFirst.lines);
+  expect(monthFirst.lines).toEqual([
+    "id,day",
+    "001,2026-09-25",
+    "002,2026-09-26",
+    "003,2026-03-04",
+    "004,2026-09-27",
+  ]);
+
+  // Without an order, only the clear dates change.
+  await page.getByLabel("Leave these dates as they are").check();
+  await page.getByRole("button", { name: "Update preview" }).click();
+  await expect(page.getByText("3 cells changed")).toBeVisible();
+  await expect(
+    page.getByText("1 date with two readings stays as it was."),
+  ).toBeVisible();
+  const kept = await downloadWithPreview(page);
+  expect(kept.shown).toEqual(kept.lines);
+  expect(kept.lines[3]).toBe("003,03/04/2026");
+
+  expect((await readOriginal(id)).toString()).toBe(text);
+});
+
+test("cleaning keeps the original, and deleting the report removes everything", async ({
+  newUser,
+}) => {
+  const page = await newUser();
+  const id = await openCleaning(page);
+  await page.getByRole("button", { name: "Preview the result" }).click();
+  await expect(page.getByText(ready)).toBeVisible();
+  // Byte for byte.
+  const original = await readFile(smallOrders);
+  expect(original.equals(await readOriginal(id))).toBe(true);
+  expect(await countCleanRuns(id)).toBe(1);
+
+  await page.getByRole("link", { name: "Back to the report" }).click();
+  await page.getByRole("button", { name: "Delete report" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete report" })
+    .click();
+  await expect(page).toHaveURL("/reports");
+  expect(hasStoredFiles(id)).toBe(false);
+  expect(await hasRecord(id)).toBe(false);
+  expect(await countCleanRuns(id)).toBe(0);
+});
+
+test("a stranger cannot clean or download by sending the owner's requests", async ({
+  newUser,
+}) => {
+  const owner = await newUser();
+  const stranger = await newUser();
+  const id = await openCleaning(owner);
+
+  const cleaning = await catchNextAction(owner);
+  await owner.getByRole("button", { name: "Preview the result" }).click();
+  await expect(owner.getByText("That did not work.")).toBeVisible();
+  await cleaning.sendAs(stranger);
+  expect(await countCleanRuns(id)).toBe(0);
+  // The same request works for the owner, so it was a real one.
+  await cleaning.sendAs(owner);
+  expect(await countCleanRuns(id)).toBe(1);
+
+  await owner.reload();
+  await expect(owner.getByText(ready)).toBeVisible();
+  const download = await catchNextAction(owner);
+  await owner.getByRole("button", { name: "Download clean file" }).click();
+  await expect(owner.getByText("The download did not work.")).toBeVisible();
+  // Without the token in this answer, the engine gives nothing.
+  const refused = await download.sendAs(stranger);
+  expect(await refused.text()).not.toContain('"token"');
+  const allowed = await download.sendAs(owner);
+  expect(await allowed.text()).toContain('"token"');
+});
+
 test("a stranger cannot open the page for cleaning a file", async ({
   newUser,
 }) => {
   const owner = await newUser();
-  await choose(owner, smallOrders);
-  await owner.getByRole("link", { name: "Clean this file" }).click();
-  await expect(owner).toHaveURL(/\/clean$/);
+  await openCleaning(owner);
 
   const stranger = await newUser();
   const response = await stranger.goto(owner.url());
