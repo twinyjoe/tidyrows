@@ -73,10 +73,18 @@ Better Auth generates `User`, `Session`, `Account` and `Verification`. The token
 |---|---|
 | `Dataset` | `id`, `userId`, `originalName`, `sizeBytes`, `status`, `errorCode`, `errorDetails` (JSON), `createdAt` |
 | `Report` | `id`, `datasetId`, `score`, `scoreVersion`, `rowCount`, `columnCount`, `summary` (JSON), `createdAt` |
-| `CleanRun` | `id`, `datasetId`, `options` (JSON), `status`, `changes` (JSON), `errorCode`, `createdAt` |
+| `CleanRun` | `id`, `datasetId`, `options` (JSON), `status`, `changes` (JSON), `errorCode`, `errorDetails` (JSON), `createdAt` |
 | `ShareLink` | `id`, `reportId`, `token` (unique), `revokedAt`, `createdAt` |
 
 `Dataset.status` moves through `awaiting_upload → uploaded → analyzing → ready`, or to `failed`. Deleting a dataset deletes its report, runs, links and stored files. It first gets the status `deleting`, which nothing can change back, then its files go, then the record. If the engine does not answer, the record stays and the next visit to the list tries again. A cancelled or failed upload is deleted the same way at once. One that never finished for another reason, such as a closed tab or a crash, goes when its owner opens the list more than 24 hours after it started. The database refuses to delete a user who still has datasets, because their stored files would be left behind.
+
+`CleanRun.status` moves from `running` to `done` or `failed`. The `id` is also the engine's `run_id`.
+
+- The database keeps the same runs as the engine: the last finished one, and at most one newer run that is still going or failed.
+- A run is saved before the engine is asked to start it, so a crash in between cannot lose track of it. If the engine answers `none` more than 20 seconds later, the run counts as interrupted.
+- Before a new run starts, Next.js asks how the one before went. It may have finished unseen and replaced the older clean file.
+- The fixes must fit the report: only its columns, and only markers it lists. Older reports did not look for `ERROR` and `UNKNOWN`, so those words are left alone there.
+- A preview or download token is made only for a finished run of the user's own file.
 
 ## Storage
 

@@ -3,11 +3,10 @@ import { SignJWT } from "jose";
 import { env } from "@/server/env";
 
 /** What a token between the two servers can allow. The engine checks it. */
-export type EngineScope =
-  "analyze" | "clean" | "status" | "preview" | "download" | "delete";
+export type EngineScope = "analyze" | "status" | "delete";
 
-// Neither function checks who is asking. Check that the user owns the dataset
-// first.
+// None of these functions checks who is asking. Check that the user owns the
+// dataset first.
 
 /** Creates a token for one action on one dataset. It lasts 1 minute. */
 export function createEngineToken(
@@ -16,6 +15,17 @@ export function createEngineToken(
   privateKey = env.ENGINE_TOKEN_PRIVATE_KEY,
 ) {
   return sign({ scope, dataset_id: datasetId }, "1 minute", privateKey);
+}
+
+/** Creates a token for one action on one cleaning run. It lasts 1 minute. */
+export function createRunToken(
+  scope: "clean" | "status" | "preview" | "download",
+  datasetId: string,
+  runId: string,
+  privateKey = env.ENGINE_TOKEN_PRIVATE_KEY,
+) {
+  const claims = { scope, dataset_id: datasetId, run_id: runId };
+  return sign(claims, "1 minute", privateKey);
 }
 
 /**
