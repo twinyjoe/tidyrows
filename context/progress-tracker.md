@@ -1,9 +1,9 @@
 # Progress tracker
 
-**Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is done on the `cleaning` branch and waits to be merged.
+**Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is done and merged.
 **Last updated:** 30 December 2026
-**Now:** Joe reviews and merges the pull request of milestone 4.
-**Next:** milestone 5.
+**Now:** milestone 5, step 2, on the `share-launch` branch.
+**Next:** milestone 5, step 3.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -86,25 +86,25 @@ Done when the downloaded file matches the preview and the original is untouched.
 
 ### 5. Share and launch (about 1 week)
 
-- [ ] Create and revoke share links
-- [ ] Move files to Cloudflare R2
-- [ ] Test memory and speed with a large file, for checking and for cleaning, then set the upload limit
-- [ ] Limit how often one visitor can log in or clean the sample
-- [ ] Add a Dockerfile for the engine
-- [ ] Create the Neon database on PostgreSQL 16
-- [ ] Deploy the web app, engine and database
-- [ ] Finish the README with screenshots and a live link
+- [x] 1. Create and revoke share links in a dialog on the report page
+- [ ] 2. Public shared page at `/s/[token]`, hidden from search engines, without cell values or the file name
+- [ ] 3. Emails: reset a password and confirm an address. Accounts that already exist keep working.
+- [ ] 4. Limits: login tries counted in the database, cleaning the sample per visitor, and 500 MB of uploaded files per account
+- [ ] 5. Daily job: delete files after 30 days, keep the report, and remove abandoned uploads
+- [ ] 6. Engine stores files in Cloudflare R2. Local disk stays the default for development.
+- [ ] 7. Measure memory and speed of an optimised build with large files, for checking and for cleaning, and with 300 columns. Joe sees the results before the upload limit is set or code is changed.
+- [ ] 8. Dockerfile for the engine, built in CI
+- [ ] 9. Browser tests, CI and pull request. Check the Prisma, ESLint and npm audit warnings again.
+- [ ] 10. After the merge, deploy: Neon on PostgreSQL 16, Railway, R2, Vercel and a Google project for TidyRows. Test a real 100 MB upload.
+- [ ] 11. README with screenshots and a live link, in a second pull request
+
+Steps 1 and 2 include tests that only the owner can share a report and that a revoked link stops working.
 
 Done when a stranger can use the live demo and open a shared report.
 
 ## Open questions
 
-| # | Question | Suggestion | Needed by |
-|---|---|---|---|
-| 2 | Railway or Fly.io for the engine? | Test both with a 100 MB file | Milestone 5 |
-| 5 | Is password reset in the first version? It needs an email service. | Add it before the public launch | Milestone 5 |
-| 6 | How long are files kept? | Delete files after 30 days and keep the report | Milestone 5 |
-| 7 | What may a shared report show? | Score, problem counts, charts of those counts and column names, but no cell values | Milestone 5 |
+None right now.
 
 ## Decision log
 
@@ -135,6 +135,11 @@ Done when a stranger can use the live demo and open a shared report.
 | 29 Dec 2026 | Only the newest clean file is kept for each upload. A new preview replaces it once it is finished. | Joe |
 | 29 Dec 2026 | The limit on demo cleaning per visitor waits for milestone 5, with the login limits | Joe |
 | 30 Dec 2026 | Read dates with `/`, `-` or `.`, and offer to write English number words as digits, off by default. Scores become version 4. | Joe |
+| 30 Dec 2026 | The engine runs on Railway. Test a real 100 MB upload there, and move to Fly.io only if it fails. | Joe |
+| 30 Dec 2026 | Password reset by email before launch, and new email accounts must confirm their address. This needs an email service and a domain that Joe owns. | Joe |
+| 30 Dec 2026 | A daily job deletes files after 30 days and keeps the report. It also removes unfinished uploads of people who never return. | Joe |
+| 30 Dec 2026 | A shared report shows the score, problem counts, charts of those counts and column names, but no cell values | Joe |
+| 30 Dec 2026 | Each account can store up to 500 MB of uploaded files | Joe |
 
 ## Known risks
 
@@ -143,9 +148,11 @@ Done when a stranger can use the live demo and open a shared report.
 - **npm audit warnings:** Prisma 7.10.1's command-line tool brings in `effect` 3.20.0 and `mysql2` 3.24.4, both with high-severity warnings. The client the app uses does not depend on them. npm's fix is Prisma 8, which Better Auth does not support. Check again before launch.
 - **Login limits:** Better Auth counts repeated login tries in memory and trusts the `X-Forwarded-For` header. Before launch, count them in the database and set the header that the host controls.
 - **Google login name:** Google's page shows the app name of the Google Cloud project that holds the keys, now `n8n-local`. Create a separate project for TidyRows before launch.
-- **Unconfirmed emails:** without an email service, anyone can sign up with an address that is not theirs. Such an account is never joined to a Google or GitHub login with the same address.
-- **Unfinished uploads of people who never return:** what a closed tab or a crash leaves behind is removed only when its owner opens the list. Before launch, decide with open question 6 whether a daily job should do this for everyone.
+- **Unconfirmed emails:** until milestone 5 adds emails that confirm an address, anyone can sign up with one that is not theirs. Such an account is never joined to a Google or GitHub login with the same address.
+- **Unfinished uploads of people who never return:** what a closed tab or a crash leaves behind is removed only when its owner opens the list, until milestone 5 adds the daily job.
+- **Slow uploads on Railway:** its documentation says an upload must finish within 5 minutes. 100 MB then needs about 3 Mbit/s of upload speed.
 - **Large files:** the whole file is held in memory. One of 104 MB needed 480 MB, and two can run at once, so the host needs more than 1 GB or a lower limit.
+- **Cleaning speed:** cleaning 22.5 MB took 58 seconds in the development build. An optimised build is not measured yet. Do this in milestone 5, before setting the upload limit.
 - **Files with hundreds of columns:** the report page of a file with 300 columns is about 3 MB, and took 2.5 seconds on this computer in a production build. The development server takes much longer. Test this with the large files in milestone 5.
 - **Quotation marks inside values:** a file with a value such as `5" pipe` without quotes around it is refused, although Excel accepts it.
 - **Star ratings:** `5*` looks like a number with a footnote mark, so a column of these is reported as format problems.

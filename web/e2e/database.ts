@@ -51,6 +51,17 @@ export async function countCleanRuns(datasetId: string) {
   return count;
 }
 
+/** The links to a report, oldest first, with whether each one still works. */
+export async function listShareLinks(datasetId: string) {
+  const prisma = connect();
+  const links = await prisma.shareLink.findMany({
+    where: { report: { datasetId } },
+    orderBy: { createdAt: "asc" },
+  });
+  await prisma.$disconnect();
+  return links.map(({ token, revokedAt }) => ({ token, works: !revokedAt }));
+}
+
 /** Makes an upload look as if it started some hours earlier. */
 export async function makeOlder(datasetId: string, hours: number) {
   const prisma = connect();

@@ -119,6 +119,23 @@ export async function saveReport(
   });
 }
 
+/**
+ * Makes other changes to the runs and links of this file wait until the
+ * transaction ends. Gives false if the user has no such file, or it has no
+ * report.
+ */
+export async function lockDataset(
+  transaction: Prisma.TransactionClient,
+  userId: string,
+  datasetId: string,
+) {
+  const { count } = await transaction.dataset.updateMany({
+    where: { id: datasetId, userId, status: "ready" },
+    data: { status: "ready" },
+  });
+  return count === 1;
+}
+
 export async function getReport(userId: string, datasetId: string) {
   const report = await prisma.report.findFirst({
     where: { datasetId, dataset: { userId, status: "ready" } },

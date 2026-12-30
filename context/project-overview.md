@@ -17,7 +17,7 @@ TidyRows is a CSV data health checker. You upload a messy file, see what is wron
 
 | Feature | Done when |
 |---|---|
-| Accounts | A visitor can sign up, log in and log out. Private pages redirect to login. |
+| Accounts | A visitor can sign up, log in and log out, confirm an email address and reset a password. Private pages redirect to login. |
 | Upload | A CSV uploads with a real progress bar, and bad files get a clear error. |
 | Column summary | Each column shows its type, missing count, distinct count and basic statistics. |
 | Quality score | The report shows a score from 0 to 100 and what lowered it. |
@@ -25,7 +25,7 @@ TidyRows is a CSV data health checker. You upload a messy file, see what is wron
 | Format cleaning | Dates, extra spaces and names can be made consistent. |
 | Scaling | Chosen numeric columns can be scaled with min-max or z-score. |
 | Preview and download | The preview shows the same output the user then downloads. |
-| History | A user sees a list of their own reports and can reopen or delete them. |
+| History | A user sees a list of their own reports and can reopen or delete them. Files are deleted after 30 days, and the report stays. |
 | Sharing | The owner can create a link to a report and turn it off again. |
 | Sample demo | A visitor can check and clean a built-in dataset without signing up. |
 

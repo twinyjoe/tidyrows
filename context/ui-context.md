@@ -31,6 +31,12 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 4. Column table: name, type, missing, distinct, and a small distribution.
 5. Column details, opened from the table: statistics, chart and examples.
 
+## Share dialog
+
+- "Share" on the report page opens it. Opening it shares nothing.
+- It says what others will see and asks the owner to check the column names first. "Create link" then shows the address with "Copy link" and "Turn off link".
+- Turning a link off takes effect at once, without a second question, because a new link can be created at any time.
+
 ## Report list
 
 - One row for each file, newest first: name, result, rows, size and upload time in the reader's own time zone. A phone shows the name, result and time.

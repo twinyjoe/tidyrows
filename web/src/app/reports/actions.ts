@@ -10,6 +10,7 @@ import { startAnalysis } from "@/server/analysis";
 import { allowDownload, startCleaning } from "@/server/cleaning";
 import { deleteDataset, discardUpload } from "@/server/deletion";
 import { createDataset, markUploaded } from "@/server/data/datasets";
+import { createShareLink, revokeShareLink } from "@/server/data/share-links";
 import { engineUrl } from "@/server/engine/request";
 import { createUploadToken } from "@/server/engine/token";
 import { requireUser } from "@/server/session";
@@ -78,6 +79,23 @@ export async function startDownload(datasetId: string, runId: string) {
   const download = await allowDownload(user.id, ...ids);
   if (!download) throw new Error("There is no such clean file.");
   return download;
+}
+
+/** Creates a link that opens this report without an account. */
+export async function shareReport(datasetId: string) {
+  const user = await requireUser();
+  const id = z.uuid().parse(datasetId);
+  const exists = await createShareLink(user.id, id);
+  if (!exists) throw new Error("There is no such report.");
+  revalidatePath(`/reports/${id}`);
+}
+
+/** Turns the link to this report off. */
+export async function stopSharing(datasetId: string) {
+  const user = await requireUser();
+  const id = z.uuid().parse(datasetId);
+  await revokeShareLink(user.id, id);
+  revalidatePath(`/reports/${id}`);
 }
 
 /** Deletes a file and its report, then shows the list without it. */

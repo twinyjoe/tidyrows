@@ -105,18 +105,33 @@ model Dataset {
 /// The result for one file. A few numbers are repeated outside `summary`, so
 /// that a list of reports does not have to read all of it.
 model Report {
-  id           String   @id @default(uuid())
-  datasetId    String   @unique
-  dataset      Dataset  @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  id           String      @id @default(uuid())
+  datasetId    String      @unique
+  dataset      Dataset     @relation(fields: [datasetId], references: [id], onDelete: Cascade)
   score        Int?
   scoreVersion Int
   rowCount     Int
   columnCount  Int
   /// The whole report, in the shape of contracts/report.json.
   summary      Json
-  createdAt    DateTime @default(now())
+  createdAt    DateTime    @default(now())
+  shareLinks   ShareLink[]
 
   @@map("report")
+}
+
+/// Lets anyone who has the token see a part of a report, until it is revoked.
+/// A report has at most one link that works. Revoked ones never work again.
+model ShareLink {
+  id        String    @id @default(uuid())
+  reportId  String
+  report    Report    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  token     String    @unique
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([reportId])
+  @@map("share_link")
 }
 
 enum CleanRunStatus {

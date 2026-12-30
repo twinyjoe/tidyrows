@@ -10,9 +10,12 @@ import { DeleteButton } from "@/components/report/delete-button";
 import { RefreshWhileWaiting } from "@/components/report/refresh-while-waiting";
 import { ReportView } from "@/components/report/report-view";
 import { RetryButton } from "@/components/report/retry-button";
+import { ShareButton } from "@/components/report/share-button";
 import { SiteHeader } from "@/components/site-header";
 import { analysisProblem, errorDetailsSchema } from "@/lib/analysis";
 import { loadReport } from "@/server/analysis";
+import { getShareToken } from "@/server/data/share-links";
+import { env } from "@/server/env";
 import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Report - TidyRows" };
@@ -25,6 +28,8 @@ export default async function ReportPage({
   const loaded = id.success ? await loadReport(user.id, id.data) : null;
   // The same answer for a missing report and for someone else's.
   if (!loaded) notFound();
+  const shareToken =
+    loaded.report && (await getShareToken(user.id, loaded.dataset.id));
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
@@ -35,7 +40,12 @@ export default async function ReportPage({
         <LogoutButton />
       </SiteHeader>
       <main>
-        <Content {...loaded} />
+        <Content
+          {...loaded}
+          shareAddress={
+            shareToken && new URL(`/s/${shareToken}`, env.BETTER_AUTH_URL).href
+          }
+        />
       </main>
     </div>
   );
@@ -45,7 +55,10 @@ function Content({
   dataset,
   report,
   engineAnswers,
-}: NonNullable<Awaited<ReturnType<typeof loadReport>>>) {
+  shareAddress,
+}: NonNullable<Awaited<ReturnType<typeof loadReport>>> & {
+  shareAddress: string | null;
+}) {
   const fileName = dataset.originalName;
   const deleteButton = (
     <DeleteButton datasetId={dataset.id} fileName={fileName} />
@@ -61,6 +74,7 @@ function Content({
             <ButtonLink href={`/reports/${dataset.id}/clean`}>
               Clean this file
             </ButtonLink>
+            <ShareButton datasetId={dataset.id} address={shareAddress} />
             {deleteButton}
           </>
         }

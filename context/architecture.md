@@ -179,9 +179,10 @@ About scaling:
 
 ## Sharing
 
-- A share link holds a random token of at least 128 bits, not the report id.
+- A share link holds a random token of 256 bits, not the report id.
+- A report has at most one link that works. Its owner can see it again later, so the database keeps the token itself. A link that was turned off never works again, and a new one gets another token.
 - It opens a read-only page without login. Revoking it takes effect on the next request.
-- **Proposed:** shared pages show the score, problem counts and charts of those counts. They leave out rows, example values, minimum and maximum values, value distributions, the original file name and all downloads, because those can contain personal data. Column names are shown, and the share dialog says so.
+- Shared pages show the score, problem counts and charts of those counts. They leave out rows, example values, minimum and maximum values, value distributions, the original file name and all downloads, because those can contain personal data. Column names are shown, and the share dialog says so.
 - Shared pages are marked `noindex`.
 
 ## Repository layout (Proposed)
@@ -214,9 +215,9 @@ The app connects as its own database role, also called `tidyrows`. The role need
 | Web app | Vercel | From the brief |
 | Database | Neon, created on PostgreSQL 16 to match local and CI (Neon's default is 18) | Host from the brief, version from Joe |
 | Files | Cloudflare R2 | From the brief, after local disk |
-| Engine | Railway or Fly.io, in Docker. The Dockerfile is added in milestone 5. | Host is **Open** |
+| Engine | Railway, in Docker. The Dockerfile is added in milestone 5. | From Joe. Fly.io is the fallback. |
 
-Before choosing the engine host, check its memory per price, request size and duration limits, and idle behaviour with a real 100 MB upload.
+Before launch, send a real 100 MB upload to Railway. Its documentation says a request body must arrive within 5 minutes. If that fails, use Fly.io with the same Dockerfile.
 
 ## Versions
 

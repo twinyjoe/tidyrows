@@ -17,13 +17,16 @@ import {
   deleteReport,
   finishUpload,
   retryAnalysis,
+  shareReport,
   startDownload,
   startUpload,
+  stopSharing,
 } from "@/app/reports/actions";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload";
 import { prisma } from "@/server/data/client";
 import { saveCleanRun } from "@/server/data/clean-runs";
 import { getDataset, saveReport } from "@/server/data/datasets";
+import { getShareToken } from "@/server/data/share-links";
 import { changesSchema } from "@/server/engine/cleaning";
 import { reportSchema } from "@/server/engine/report";
 import { env } from "@/server/env";
@@ -174,6 +177,30 @@ test("only the owner can cancel an upload, and only before it is finished", asyn
   expect(await getDataset(ana, finished.datasetId)).not.toBeNull();
 });
 
+test("only the owner can share a report and turn the link off", async () => {
+  const { datasetId } = await startUpload(file);
+  await finishUpload(datasetId);
+  await saveReport(ana, datasetId, reportSchema.parse(report));
+
+  session.userId = ben;
+  await expect(shareReport(datasetId)).rejects.toThrow("no such report");
+  expect(await getShareToken(ana, datasetId)).toBeNull();
+
+  session.userId = ana;
+  await shareReport(datasetId);
+  const token = await getShareToken(ana, datasetId);
+  expect(token).not.toBeNull();
+  expect(revalidatePath).toHaveBeenCalledWith(`/reports/${datasetId}`);
+
+  session.userId = ben;
+  await stopSharing(datasetId);
+  expect(await getShareToken(ana, datasetId)).toBe(token);
+
+  session.userId = ana;
+  await stopSharing(datasetId);
+  expect(await getShareToken(ana, datasetId)).toBeNull();
+});
+
 const fixes = { spaces: true, duplicates: true, markers: [], columns: {} };
 
 test("only the owner can clean a file and download the result", async () => {
@@ -225,7 +252,7 @@ test("refuses fixes in a wrong shape before asking the engine", async () => {
   expect(globalThis.fetch).not.toHaveBeenCalled();
 });
 
-test("visitors cannot start or finish an upload, or delete a report", async () => {
+test("visitors cannot upload, delete, clean or share", async () => {
   session.userId = null;
   await expect(startUpload(file)).rejects.toThrow("login");
   await expect(finishUpload(randomUUID())).rejects.toThrow("login");
@@ -233,6 +260,8 @@ test("visitors cannot start or finish an upload, or delete a report", async () =
   await expect(deleteReport(randomUUID())).rejects.toThrow("login");
   await expect(cancelUpload(randomUUID())).rejects.toThrow("login");
   await expect(cleanFile(randomUUID(), fixes)).rejects.toThrow("login");
+  await expect(shareReport(randomUUID())).rejects.toThrow("login");
+  await expect(stopSharing(randomUUID())).rejects.toThrow("login");
   await expect(startDownload(randomUUID(), randomUUID())).rejects.toThrow(
     "login",
   );
