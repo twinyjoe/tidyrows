@@ -10,6 +10,7 @@ import {
   FILE_ENDINGS,
   fileProblem,
   MAX_UPLOAD_BYTES,
+  noRoomText,
   sendFile,
   UploadError,
   uploadErrorText,
@@ -52,6 +53,11 @@ export function UploadArea() {
     let datasetId: string | undefined;
     try {
       const started = await startUpload({ name: file.name, size: file.size });
+      if ("freeBytes" in started) {
+        const problem = noRoomText(file.size, started.freeBytes);
+        setState({ step: "choose", problem: `${file.name}: ${problem}` });
+        return;
+      }
       const { url, token } = started;
       datasetId = started.datasetId;
       controller.signal.throwIfAborted();

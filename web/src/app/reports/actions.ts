@@ -8,8 +8,12 @@ import { cleanOptionsSchema, type CleanOptions } from "@/lib/cleaning";
 import { fileProblem } from "@/lib/upload";
 import { startAnalysis } from "@/server/analysis";
 import { allowDownload, startCleaning } from "@/server/cleaning";
-import { deleteDataset, discardUpload } from "@/server/deletion";
-import { createDataset, markUploaded } from "@/server/data/datasets";
+import {
+  createDatasetWithRoom,
+  deleteDataset,
+  discardUpload,
+} from "@/server/deletion";
+import { markUploaded, NoRoomError } from "@/server/data/datasets";
 import { createShareLink, revokeShareLink } from "@/server/data/share-links";
 import { engineUrl } from "@/server/engine/request";
 import { createUploadToken } from "@/server/engine/token";
@@ -21,15 +25,23 @@ const fileSchema = z
   .object({ name: z.string().min(1), size: z.int() })
   .refine((file) => fileProblem(file) === null);
 
-/** Adds a record for the file and allows the browser to send it. */
+/**
+ * Adds a record for the file and allows the browser to send it. If the account
+ * is too full, it gives only the room that is left.
+ */
 export async function startUpload(input: { name: string; size: number }) {
   const user = await requireUser();
   const file = fileSchema.parse(input);
 
-  const dataset = await createDataset(user.id, {
+  const dataset = await createDatasetWithRoom(user.id, {
     originalName: file.name,
     sizeBytes: file.size,
+  }).catch((error: unknown) => {
+    if (error instanceof NoRoomError) return { freeBytes: error.freeBytes };
+    throw error;
   });
+  if ("freeBytes" in dataset) return dataset;
+
   return {
     datasetId: dataset.id,
     url: engineUrl(dataset.id, "/original").href,

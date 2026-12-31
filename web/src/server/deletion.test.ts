@@ -1,20 +1,30 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 
+import { MAX_STORED_BYTES } from "@/lib/upload";
 import { loadReport, loadReportList, startAnalysis } from "@/server/analysis";
 import { loadCleaning, startCleaning } from "@/server/cleaning";
 import { prisma } from "@/server/data/client";
-import { createDataset, markUploaded } from "@/server/data/datasets";
-import { deleteDataset, discardUpload } from "@/server/deletion";
+import {
+  createDataset,
+  markUploaded,
+  NoRoomError,
+} from "@/server/data/datasets";
+import {
+  createDatasetWithRoom,
+  deleteDataset,
+  discardUpload,
+} from "@/server/deletion";
 
 import report from "../../../contracts/report.json";
 
 const ana = `test-ana-${randomUUID()}`;
 const ben = `test-ben-${randomUUID()}`;
+const cleo = `test-cleo-${randomUUID()}`;
 
 beforeAll(() =>
   prisma.user.createMany({
-    data: [ana, ben].map((id) => ({
+    data: [ana, ben, cleo].map((id) => ({
       id,
       name: "Test",
       email: `${id}@example.com`,
@@ -25,7 +35,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 afterAll(async () => {
-  const users = [ana, ben];
+  const users = [ana, ben, cleo];
   await prisma.dataset.deleteMany({ where: { userId: { in: users } } });
   await prisma.user.deleteMany({ where: { id: { in: users } } });
   await prisma.$disconnect();
@@ -155,4 +165,41 @@ test("the owner's visit removes uploads unfinished for a day", async () => {
   // It may still be arriving.
   expect(await exists(recent)).toBe(true);
   expect(await exists(arrived)).toBe(true);
+});
+
+test("a full account first loses uploads that stopped over an hour ago", async () => {
+  const quarter = { originalName: "a.csv", sizeBytes: MAX_STORED_BYTES / 4 };
+  const add = async (hoursAgo: number) => {
+    const { id } = await createDataset(cleo, quarter);
+    const createdAt = new Date(Date.now() - hoursAgo * 3_600_000);
+    await prisma.dataset.update({ where: { id }, data: { createdAt } });
+    return id;
+  };
+  const arrived = await add(2);
+  await markUploaded(cleo, arrived);
+  const stopped = await add(1.1);
+  const recent = await add(0.9);
+
+  // Nothing is deleted while there is room.
+  const engine = engineAnswers(204);
+  const last = await createDatasetWithRoom(cleo, quarter);
+  expect(engine).not.toHaveBeenCalled();
+
+  // Its file may still be stored, so it takes room until the engine answers.
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  engineAnswers(503);
+  await expect(createDatasetWithRoom(cleo, quarter)).rejects.toThrow(
+    NoRoomError,
+  );
+  expect(await exists(stopped)).toBe(true);
+
+  engineAnswers(204);
+  await createDatasetWithRoom(cleo, quarter);
+  expect(await exists(stopped)).toBe(false);
+  for (const id of [arrived, recent, last.id]) {
+    expect(await exists(id)).toBe(true);
+  }
+  await expect(createDatasetWithRoom(cleo, quarter)).rejects.toThrow(
+    NoRoomError,
+  );
 });

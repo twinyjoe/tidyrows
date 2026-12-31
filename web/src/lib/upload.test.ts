@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 
-import { fileProblem, MAX_UPLOAD_BYTES, uploadErrorText } from "@/lib/upload";
+import {
+  fileProblem,
+  MAX_UPLOAD_BYTES,
+  noRoomText,
+  uploadErrorText,
+} from "@/lib/upload";
 
 test("accepts text tables up to the limit", () => {
   for (const name of ["orders.csv", "ORDERS.CSV", "a.tsv", "a.b.txt"]) {
@@ -19,6 +24,12 @@ test("explains why a file cannot be used", () => {
     "This file is 120 MB. The limit is 100 MB.",
   );
   expect(problem(`${"a".repeat(252)}.csv`, 1)).toContain("too long");
+});
+
+test("says how much room an account has left", () => {
+  expect(noRoomText(60 * 1024 * 1024, 40 * 1024 * 1024)).toContain(
+    "This file is 60 MB, but your account has 40 MB left of 100 MB.",
+  );
 });
 
 test("has words for every failure", () => {

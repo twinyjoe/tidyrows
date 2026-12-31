@@ -1,22 +1,45 @@
 import { Prisma } from "@/generated/prisma/client";
 import type { ErrorDetails } from "@/lib/analysis";
+import { MAX_STORED_BYTES } from "@/lib/upload";
 import { prisma } from "@/server/data/client";
 import { reportSchema, type Report } from "@/server/engine/report";
 
 // Every function takes the signed-in user's id first and puts it in the query.
 // Someone else's record looks exactly like one that does not exist.
 
-/** Adds a record for a file that the browser is about to upload. */
+/** The files of this user leave too little room for another one. */
+export class NoRoomError extends Error {
+  constructor(readonly freeBytes: number) {
+    super("The account has no room for this file.");
+  }
+}
+
+/**
+ * Adds a record for a file that the browser is about to upload. Every record
+ * takes room until it is removed, because its file may already be stored.
+ */
 export function createDataset(
   userId: string,
   file: { originalName: string; sizeBytes: number },
 ) {
-  return prisma.dataset.create({
-    data: {
-      userId,
-      originalName: file.originalName,
-      sizeBytes: file.sizeBytes,
-    },
+  return prisma.$transaction(async (transaction) => {
+    // Uploads that start at the same moment wait here for each other. Without
+    // this, each of them would see the same free room.
+    await transaction.$queryRaw`SELECT id FROM "user" WHERE id = ${userId} FOR NO KEY UPDATE`;
+    const { _sum } = await transaction.dataset.aggregate({
+      where: { userId },
+      _sum: { sizeBytes: true },
+    });
+    const freeBytes = Math.max(0, MAX_STORED_BYTES - (_sum.sizeBytes ?? 0));
+    if (file.sizeBytes > freeBytes) throw new NoRoomError(freeBytes);
+
+    return transaction.dataset.create({
+      data: {
+        userId,
+        originalName: file.originalName,
+        sizeBytes: file.sizeBytes,
+      },
+    });
   });
 }
 

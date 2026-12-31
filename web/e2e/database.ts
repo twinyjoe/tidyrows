@@ -72,6 +72,16 @@ export async function makeOlder(datasetId: string, hours: number) {
   await prisma.$disconnect();
 }
 
+/** Makes a file count as larger, without storing that much. */
+export async function makeLarger(datasetId: string, sizeBytes: number) {
+  const prisma = connect();
+  await prisma.dataset.update({
+    where: { id: datasetId },
+    data: { sizeBytes },
+  });
+  await prisma.$disconnect();
+}
+
 /** Removes a test account and its files, so nothing stays on this computer. */
 export async function deleteUser(email: string) {
   const prisma = connect();

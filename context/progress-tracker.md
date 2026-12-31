@@ -1,8 +1,8 @@
 # Progress tracker
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is done and merged.
-**Last updated:** 31 December 2026
-**Now:** milestone 5, step 4.
+**Last updated:** 1 January 2027
+**Now:** milestone 5, step 4 is done. Step 5 waits for Joe.
 **Next:** milestone 5, step 5.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
@@ -89,7 +89,7 @@ Done when the downloaded file matches the preview and the original is untouched.
 - [x] 1. Create and revoke share links in a dialog on the report page
 - [x] 2. Public shared page at `/s/[token]`, hidden from search engines, without cell values or the file name
 - [x] 3. Login on the live site with Google and GitHub only. Email and password stay available for development.
-- [ ] 4. Limits: login tries counted in the database, cleaning the sample per visitor, and stored files per account
+- [x] 4. Limits: login tries counted in the database, cleaning the sample per visitor, and stored files per account
 - [ ] 5. Daily job: delete files after 30 days, keep the report, and remove abandoned uploads
 - [ ] 6. Engine stores files in Backblaze B2. Local disk stays the default for development.
 - [ ] 7. A sleeping engine: pages wake it, say that it can take a minute, and continue by themselves
@@ -151,7 +151,8 @@ None right now.
 - **Prisma versions:** npm installs Prisma 8 by default, and Better Auth does not support it yet. Install 7.10.1 explicitly.
 - **ESLint 9:** no longer supported by its authors, but the Next.js lint plugins do not accept 10 yet. Check again before launch.
 - **npm audit warnings:** Prisma 7.10.1's command-line tool brings in `effect` 3.20.0 and `mysql2` 3.24.4, both with high-severity warnings. The client the app uses does not depend on them. npm's fix is Prisma 8, which Better Auth does not support. Check again before launch.
-- **Login limits:** Better Auth counts repeated login tries in memory and trusts the `X-Forwarded-For` header. Before launch, count them in the database and set the header that the host controls.
+- **Visitor addresses:** the limits trust `X-Forwarded-For`, which Vercel replaces. On the live site, check once that a made-up address does not get around the login limit.
+- **Clean copies:** they do not count towards the 100 MB per account, so one account can take up to about twice that. The free storage holds 10 GB.
 - **Google login name:** Google's page shows the app name of the Google Cloud project that holds the keys, now `n8n-local`. Create a separate project for TidyRows before launch.
 - **Unconfirmed emails:** where the email login is on, anyone can sign up with an address that is not theirs. The live site must set `EMAIL_LOGIN` to `off`. Such an account is never joined to a Google or GitHub login with the same address.
 - **Unfinished uploads of people who never return:** what a closed tab or a crash leaves behind is removed only when its owner opens the list, until milestone 5 adds the daily job.

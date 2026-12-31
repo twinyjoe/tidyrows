@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { hasRecord, hasStoredFiles } from "./database";
+import { hasRecord, hasStoredFiles, makeLarger } from "./database";
 import {
   bigFile,
   choose,
@@ -102,4 +102,26 @@ test("a file that cannot be used gets a reason", async ({ newUser }) => {
 
   await page.getByRole("link", { name: "Upload another file" }).click();
   await expect(page.getByLabel("Upload CSV")).toBeAttached();
+});
+
+test("a full account says so before anything is sent", async ({ newUser }) => {
+  const page = await newUser();
+  const upload = nextUpload(page);
+  await choose(page, smallOrders);
+  const datasetId = await upload;
+  await expect(page.getByText("85 out of 100")).toBeVisible();
+  await makeLarger(datasetId, 95 * 1024 * 1024);
+
+  await page.goto("/reports");
+  let isSent = false;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/original")) isSent = true;
+  });
+  await choose(page, bigFile);
+  await expect(page.getByText("your account has 5 MB left")).toBeVisible();
+  expect(isSent).toBe(false);
+
+  // A file that fits is still welcome.
+  await choose(page, smallOrders);
+  await expect(page.getByText("85 out of 100")).toBeVisible();
 });

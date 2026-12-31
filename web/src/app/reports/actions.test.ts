@@ -22,7 +22,7 @@ import {
   startUpload,
   stopSharing,
 } from "@/app/reports/actions";
-import { MAX_UPLOAD_BYTES } from "@/lib/upload";
+import { MAX_STORED_BYTES, MAX_UPLOAD_BYTES } from "@/lib/upload";
 import { prisma } from "@/server/data/client";
 import { saveCleanRun } from "@/server/data/clean-runs";
 import { getDataset, saveReport } from "@/server/data/datasets";
@@ -48,11 +48,12 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const ana = `test-ana-${randomUUID()}`;
 const ben = `test-ben-${randomUUID()}`;
+const cleo = `test-cleo-${randomUUID()}`;
 const file = { name: "orders.csv", size: 1234 };
 
 beforeAll(() =>
   prisma.user.createMany({
-    data: [ana, ben].map((id) => ({
+    data: [ana, ben, cleo].map((id) => ({
       id,
       name: "Test",
       email: `${id}@example.com`,
@@ -70,14 +71,21 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 afterAll(async () => {
-  const users = [ana, ben];
+  const users = [ana, ben, cleo];
   await prisma.dataset.deleteMany({ where: { userId: { in: users } } });
   await prisma.user.deleteMany({ where: { id: { in: users } } });
   await prisma.$disconnect();
 });
 
+/** Starts an upload that surely fits into the account. */
+async function startSmall() {
+  const started = await startUpload(file);
+  if ("freeBytes" in started) throw new Error("There is no room.");
+  return started;
+}
+
 test("allows the browser to send exactly this file", async () => {
-  const upload = await startUpload(file);
+  const upload = await startSmall();
   expect(await getDataset(ana, upload.datasetId)).toMatchObject({
     originalName: "orders.csv",
     sizeBytes: 1234,
@@ -107,8 +115,23 @@ test("refuses files that the form would refuse", async () => {
   }
 });
 
+test("says how much room is left when a file does not fit", async () => {
+  const half = { name: "half.csv", size: MAX_STORED_BYTES / 2 };
+  session.userId = cleo;
+  const first = await startUpload(half);
+  expect(first).toHaveProperty("token");
+  expect(await startUpload({ ...half, size: half.size + 1 })).toEqual({
+    freeBytes: half.size,
+  });
+  expect(await prisma.dataset.count({ where: { userId: cleo } })).toBe(1);
+
+  // The files of one person take no room from another.
+  session.userId = ben;
+  expect(await startUpload(half)).toHaveProperty("token");
+});
+
 test("only the owner can finish an upload, and only once", async () => {
-  const { datasetId } = await startUpload(file);
+  const { datasetId } = await startSmall();
 
   session.userId = ben;
   await expect(finishUpload(datasetId)).rejects.toThrow("no upload");
@@ -122,7 +145,7 @@ test("only the owner can finish an upload, and only once", async () => {
 });
 
 test("an upload counts even if the check cannot start, which can be retried", async () => {
-  const { datasetId } = await startUpload(file);
+  const { datasetId } = await startSmall();
   const status = async () => (await getDataset(ana, datasetId))?.status;
   const engine = vi.mocked(globalThis.fetch);
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -140,14 +163,14 @@ test("an upload counts even if the check cannot start, which can be retried", as
 });
 
 test("another user cannot start a check", async () => {
-  const { datasetId } = await startUpload(file);
+  const { datasetId } = await startSmall();
   session.userId = ben;
   await retryAnalysis(datasetId);
   expect(globalThis.fetch).not.toHaveBeenCalled();
 });
 
 test("only the owner can delete a report", async () => {
-  const { datasetId } = await startUpload(file);
+  const { datasetId } = await startSmall();
   // `redirect` works by throwing.
   session.userId = ben;
   await expect(deleteReport(datasetId)).rejects.toThrow("NEXT_REDIRECT");
@@ -161,7 +184,7 @@ test("only the owner can delete a report", async () => {
 });
 
 test("only the owner can cancel an upload, and only before it is finished", async () => {
-  const { datasetId } = await startUpload(file);
+  const { datasetId } = await startSmall();
   session.userId = ben;
   await cancelUpload(datasetId);
   expect(await getDataset(ana, datasetId)).not.toBeNull();
@@ -171,14 +194,14 @@ test("only the owner can cancel an upload, and only before it is finished", asyn
   expect(await getDataset(ana, datasetId)).toBeNull();
   await expect(finishUpload(datasetId)).rejects.toThrow("no upload");
 
-  const finished = await startUpload(file);
+  const finished = await startSmall();
   await finishUpload(finished.datasetId);
   await cancelUpload(finished.datasetId);
   expect(await getDataset(ana, finished.datasetId)).not.toBeNull();
 });
 
 test("only the owner can share a report and turn the link off", async () => {
-  const { datasetId } = await startUpload(file);
+  const { datasetId } = await startSmall();
   await finishUpload(datasetId);
   await saveReport(ana, datasetId, reportSchema.parse(report));
 
@@ -204,7 +227,7 @@ test("only the owner can share a report and turn the link off", async () => {
 const fixes = { spaces: true, duplicates: true, markers: [], columns: {} };
 
 test("only the owner can clean a file and download the result", async () => {
-  const { datasetId } = await startUpload(file);
+  const { datasetId } = await startSmall();
   await finishUpload(datasetId);
   await saveReport(ana, datasetId, reportSchema.parse(report));
   const engine = vi.mocked(globalThis.fetch).mockClear();

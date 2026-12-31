@@ -1,6 +1,9 @@
 import {
+  createDataset,
+  listDatasets,
   markDeleting,
   markUnfinishedDeleting,
+  NoRoomError,
   removeDataset,
 } from "@/server/data/datasets";
 import { deleteEngineFiles } from "@/server/engine/files";
@@ -33,6 +36,30 @@ const UNFINISHED_FOR_MS = 24 * 60 * 60 * 1000;
 export async function markOldUnfinishedUploads(userId: string) {
   const startedBefore = new Date(Date.now() - UNFINISHED_FOR_MS);
   await markUnfinishedDeleting(userId, { startedBefore });
+}
+
+/** Much longer than the 5 minutes in which an upload has to start. */
+const STOPPED_FOR_MS = 60 * 60 * 1000;
+
+/**
+ * Adds a record for a new upload. If the account is full, it first deletes what
+ * takes up room without showing in the list, then tries once more.
+ */
+export async function createDatasetWithRoom(
+  userId: string,
+  file: Parameters<typeof createDataset>[1],
+) {
+  try {
+    return await createDataset(userId, file);
+  } catch (error) {
+    if (!(error instanceof NoRoomError)) throw error;
+  }
+  const startedBefore = new Date(Date.now() - STOPPED_FOR_MS);
+  await markUnfinishedDeleting(userId, { startedBefore });
+  const datasets = await listDatasets(userId);
+  const deleting = datasets.filter(({ status }) => status === "deleting");
+  await Promise.all(deleting.map(({ id }) => finishDeletion(userId, id)));
+  return createDataset(userId, file);
 }
 
 /**

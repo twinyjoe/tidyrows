@@ -65,7 +65,7 @@ Cleaning works the same way: Next.js checks ownership, then starts a job on the 
 
 Next.js issues tokens for a reserved `dataset_id` of `sample`, whose file ships with the engine. The engine refuses the `upload` and `delete` scopes for it. The sample never changes, so the engine analyses it once and keeps the report in memory, with no job and no database record. Next.js reads it from `GET /datasets/sample/report` with an `analyze` token.
 
-Cleaning the sample takes one request, without a job, and stores nothing. The answer holds the counts, the preview and the whole clean file, about 12 KB. All visitors share this dataset, so stored runs would replace each other. The browser saves the file from the answer it already has, so the download cannot differ from the preview. Before launch, limit how often one visitor can clean it (milestone 5).
+Cleaning the sample takes one request, without a job, and stores nothing. The answer holds the counts, the preview and the whole clean file, about 12 KB. All visitors share this dataset, so stored runs would replace each other. The browser saves the file from the answer it already has, so the download cannot differ from the preview. One visitor can clean it 10 times a minute.
 
 ## Data model (Proposed)
 
@@ -178,6 +178,19 @@ About scaling:
 - Only values that need quotation marks get them.
 - "Extra spaces" means the same as in the report: at the ends, or repeated inside. Line breaks and tabs inside a value stay. A cell with only spaces becomes empty.
 
+## Limits
+
+| What | Limit | Counted by |
+|---|---|---|
+| Login and sign-up tries | 3 in 10 seconds, off in development | address of the visitor |
+| Cleaning the sample | 10 in a minute | address of the visitor |
+| Stored files | 100 MB per account, without the clean copies | records in the database |
+
+- Tries are counted in the table `rate_limit`, because the live site runs in several processes. Better Auth uses it for logins, and `web/src/server/data/tries.ts` for the sample. Rows older than a minute are deleted at the next try, because they hold addresses.
+- The address comes from `X-Forwarded-For`. Vercel replaces that header, so a visitor cannot make one up. Another host must do the same.
+- Every record takes room until it is removed, also for an upload that has not finished, because its file may already be stored. Uploads that start together wait for each other, so they cannot take the same room.
+- A full account first loses its uploads that stopped over an hour ago, then the new file gets another try.
+
 ## Sharing
 
 - A share link holds a random token of 256 bits, not the report id.
@@ -288,6 +301,7 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 - [Better Auth: Prisma adapter](https://better-auth.com/docs/adapters/prisma)
 - [Prisma 7 setup](https://www.prisma.io/docs/ai/prompts/prisma-7)
 - [Vercel: 20 MiB request bodies](https://vercel.com/changelog/vercel-functions-now-support-request-bodies-up-to-20mib)
+- [Vercel: request headers](https://vercel.com/docs/headers/request-headers)
 - [Render: free plan](https://render.com/docs/free)
 - [Backblaze B2: prices](https://www.backblaze.com/cloud-storage/pricing)
 - [Vercel: limits of scheduled jobs](https://vercel.com/docs/cron-jobs/usage-and-pricing)
