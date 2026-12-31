@@ -27,7 +27,7 @@ export function accountErrorText(error: { code?: string; status?: number }) {
 }
 
 /** The same for a Google or GitHub login that came back with "?error=". */
-export function providerErrorText(code: string) {
+export function providerErrorText(code: string, emailLogin: boolean) {
   switch (code) {
     case "access_denied":
       return "The login was cancelled.";
@@ -36,7 +36,11 @@ export function providerErrorText(code: string) {
       // address, because emails are not confirmed.
       return "This email already has an account. Log in the way you did when you created it.";
     case "email_not_found":
-      return "No email address was shared, so an account cannot be created. Sign up with an email and password instead.";
+      return `No email address was shared, so an account cannot be created. ${
+        emailLogin
+          ? "Sign up with an email and password instead."
+          : "Try the other button instead."
+      }`;
     default:
       return "That login did not work. Try again.";
   }

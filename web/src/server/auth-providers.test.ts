@@ -68,8 +68,8 @@ function cookieFrom(response: Response) {
     .join("; ");
 }
 
-function post(path: string, body: object) {
-  return auth.handler(
+function post(path: string, body: object, server = auth) {
+  return server.handler(
     new Request(`${env.BETTER_AUTH_URL}/api/auth${path}`, {
       method: "POST",
       headers: {
@@ -171,4 +171,29 @@ test("a login that another browser started is refused", async () => {
     failedWith("state_mismatch"),
   );
   expect(await accounts()).toEqual([]);
+});
+
+test("without the email login, only Google and GitHub create an account", async () => {
+  const live = createAuth({
+    ...env,
+    EMAIL_LOGIN: "off",
+    GITHUB_CLIENT_ID: "github-id",
+    GITHUB_CLIENT_SECRET: "github-secret",
+  });
+  const person = { email, password: "a-long-password", name: "A" };
+
+  // Also for someone who made a password account before it was turned off.
+  for (const makeAccountFirst of [false, true]) {
+    if (makeAccountFirst) await post("/sign-up/email", person);
+    const before = await accounts();
+    for (const path of ["/sign-up/email", "/sign-in/email"]) {
+      const response = await post(path, person, live);
+      expect(response.status).toBe(400);
+      expect(response.headers.getSetCookie()).toEqual([]);
+    }
+    expect(await accounts()).toEqual(before);
+  }
+
+  const start = await post("/sign-in/social", { provider: "github" }, live);
+  expect(start.status).toBe(200);
 });

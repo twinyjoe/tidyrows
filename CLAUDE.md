@@ -22,7 +22,7 @@ In these files, **Proposed** means a default Joe has not confirmed. **Open** mea
 
 - `web/`: Next.js 16, TypeScript, Tailwind, shadcn/ui, Recharts, Better Auth, Prisma 7, PostgreSQL 16, npm
 - `engine/`: Rust, Axum, Tokio, Polars, Serde
-- Files on local disk first, then Cloudflare R2
+- Files on local disk first, then Backblaze B2
 - Local development uses the installed PostgreSQL and `cargo run`. No Docker.
 
 ## Rules that never bend

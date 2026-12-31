@@ -7,7 +7,7 @@
 | Web app | Next.js, TypeScript, Tailwind, shadcn/ui, Recharts | Pages, accounts, permissions, the database, issuing tokens |
 | Data service ("engine") | Rust, Axum, Tokio, Polars, Serde | Receiving files, analysing them, cleaning them, writing output |
 | Database | PostgreSQL 16 through Prisma 7 (installed locally, Neon when deployed) | Users, file records, reports, cleaning runs, share links |
-| File storage | Local disk first, then Cloudflare R2 | Original files, clean files, job results |
+| File storage | Local disk first, then Backblaze B2 | Original files, clean files, job results |
 
 **Proposed:** only the web app talks to PostgreSQL. The engine knows about files and jobs, never about users. This keeps every permission check in one codebase.
 
@@ -90,7 +90,7 @@ Better Auth generates `User`, `Session`, `Account` and `Verification`. The token
 
 ## Storage
 
-Use the Rust `object_store` crate. It has one interface for local disk and S3-compatible storage such as R2, so switching is a configuration change.
+Use the Rust `object_store` crate. It has one interface for local disk and S3-compatible storage such as Backblaze B2, so switching is mostly a configuration change.
 
 ```
 datasets/{datasetId}/original.csv        written once, never changed
@@ -105,10 +105,11 @@ datasets/{datasetId}/runs/{runId}.preview.json   the first 100 rows with the old
 - The engine remembers in memory which datasets it deleted. An upload that is still arriving stops, a running analysis or cleaning stores nothing, and an unused upload token no longer works. A restart also ends uploads and analyses, but an unused upload token then works again until its 5 minutes are over.
 - A clean file is written in pieces and appears only when it is complete. The earlier run is deleted after that, and stays if the new one fails.
 - An engine that is killed while it writes a clean file leaves a half-written one, which goes when the report is deleted.
-- With R2, half-written uploads and clean files need a rule in the bucket that removes them (milestone 5).
+- B2 keeps old versions of a deleted file by default. The bucket needs a rule that keeps only the last version and one that cancels unfinished uploads, or deleted files would stay (milestone 5).
+- B2 is reported to refuse a write that says "only if it does not exist yet". With B2, the engine checks this itself, which is safe with one engine (milestone 5).
 - Keys use generated ids. The user's file name is stored in the database for display and never used in a path.
-- With R2, the engine copies a file to temporary local disk before Polars reads it, and removes the copy afterwards.
-- Container disks are usually wiped on redeploy. The public deployment needs R2, or a mounted volume.
+- With B2, the engine copies a file to temporary local disk before Polars reads it, and removes the copy afterwards.
+- Container disks are usually wiped on redeploy. The public deployment needs B2.
 
 ## Jobs
 
@@ -217,10 +218,15 @@ The app connects as its own database role, also called `tidyrows`. The role need
 |---|---|---|
 | Web app | Vercel | From the brief |
 | Database | Neon, created on PostgreSQL 16 to match local and CI (Neon's default is 18) | Host from the brief, version from Joe |
-| Files | Cloudflare R2 | From the brief, after local disk |
-| Engine | Railway, in Docker. The Dockerfile is added in milestone 5. | From Joe. Fly.io is the fallback. |
+| Files | Backblaze B2, 10 GB free | From Joe. Cloudflare R2 seems to need a payment card. |
+| Engine | Render's free plan. GitHub Actions builds its Docker image, because compiling takes long. The Dockerfile is added in milestone 5. | From Joe |
 
-Before launch, send a real 100 MB upload to Railway. Its documentation says a request body must arrive within 5 minutes. If that fails, use Fly.io with the same Dockerfile.
+Everything runs on free plans, and no service gets a payment card. If one asks for it, ask Joe.
+
+- Render's free plan has 512 MB of memory and a tenth of a processor. Measure large files under those limits, then lower the upload limit.
+- The engine sleeps after 15 minutes without a request and needs about a minute to wake up. Pages have to wait for it and say so.
+- Render does not say whether it limits the size or time of an upload. Test a real one at the limit before launch.
+- Vercel's free plan runs a scheduled job at most once a day, which is enough for the daily job.
 
 ## Versions
 
@@ -268,18 +274,22 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Web |
 | `ENGINE_URL`, which browsers must reach too, because they upload there | Web |
 | `ENGINE_TOKEN_PRIVATE_KEY` (one line of base64) | Web |
+| `EMAIL_LOGIN` (default `on`). The live site uses `off`, and then Google or GitHub is required. | Web |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, optional | Web |
 | `PORT` (default 8080) | Engine |
 | `ENGINE_TOKEN_PUBLIC_KEY` (one line of base64) | Engine |
 | `WEB_ORIGIN` (default `http://localhost:3000`) | Engine |
 | `STORAGE_LOCAL_PATH` (default `data`, below `engine/`) | Engine |
-| `STORAGE_BACKEND`, added with R2 | Engine |
-| `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Engine |
+| `STORAGE_BACKEND`, added with B2 | Engine |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, added with B2. The names fit any S3-compatible store. | Engine |
 
 ## Sources
 
 - [Better Auth: Prisma adapter](https://better-auth.com/docs/adapters/prisma)
 - [Prisma 7 setup](https://www.prisma.io/docs/ai/prompts/prisma-7)
 - [Vercel: 20 MiB request bodies](https://vercel.com/changelog/vercel-functions-now-support-request-bodies-up-to-20mib)
+- [Render: free plan](https://render.com/docs/free)
+- [Backblaze B2: prices](https://www.backblaze.com/cloud-storage/pricing)
+- [Vercel: limits of scheduled jobs](https://vercel.com/docs/cron-jobs/usage-and-pricing)
 - [Next.js 16 upgrade guide](https://nextjs.org/docs/app/guides/upgrading/version-16)
 - [Polars streaming](https://docs.polars.io/user-guide/concepts/streaming/)

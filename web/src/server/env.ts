@@ -32,6 +32,9 @@ const envSchema = z
     BETTER_AUTH_URL: webAddress,
     ENGINE_URL: webAddress,
     ENGINE_TOKEN_PRIVATE_KEY: ed25519PrivateKey,
+    // Off on the live site: without emails, nobody can confirm an address or
+    // reset a password there.
+    EMAIL_LOGIN: z.enum(["on", "off"], "must be on or off").default("on"),
     // Missing or empty: that provider's button does not show.
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
@@ -47,6 +50,14 @@ const envSchema = z
         code: "custom",
         path: [settings[id] ? secret : id],
         message: "is missing",
+      });
+    }
+    const hasProvider = settings.GOOGLE_CLIENT_ID || settings.GITHUB_CLIENT_ID;
+    if (settings.EMAIL_LOGIN === "off" && !hasProvider) {
+      context.addIssue({
+        code: "custom",
+        path: ["EMAIL_LOGIN"],
+        message: "can be off only with Google or GitHub, or nobody can log in",
       });
     }
   });

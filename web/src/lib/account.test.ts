@@ -18,10 +18,15 @@ test("has an answer for errors it does not know", () => {
 });
 
 test("explains a Google or GitHub login that failed", () => {
-  expect(providerErrorText("access_denied")).toContain("cancelled");
-  expect(providerErrorText("account_not_linked")).toContain("already has");
+  expect(providerErrorText("access_denied", true)).toContain("cancelled");
+  expect(providerErrorText("account_not_linked", true)).toContain(
+    "already has",
+  );
   // The code comes from the address bar, so it can be anything.
-  expect(providerErrorText("<b>new</b>")).toBe(
+  expect(providerErrorText("<b>new</b>", true)).toBe(
     "That login did not work. Try again.",
   );
+  // It must not send people to a form that is not there.
+  expect(providerErrorText("email_not_found", true)).toContain("password");
+  expect(providerErrorText("email_not_found", false)).not.toContain("password");
 });

@@ -95,7 +95,7 @@ Open <http://localhost:3000> and choose **Try the sample** to see a report. To c
 
 ### 6. Optional: log in with Google and GitHub
 
-Each button appears once its two keys are in `web/.env`. Without them, people log in with an email and password.
+Each button appears once its two keys are in `web/.env`. Without them, people log in with an email and password. The live site sends no emails, so it sets `EMAIL_LOGIN="off"` and offers only these two buttons.
 
 | | Where to create the keys | Callback address |
 |---|---|---|

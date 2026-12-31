@@ -11,7 +11,7 @@ export function createAuth(settings: Env) {
     secret: settings.BETTER_AUTH_SECRET,
     database: prismaAdapter(prisma, { provider: "postgresql" }),
     emailAndPassword: {
-      enabled: true,
+      enabled: settings.EMAIL_LOGIN === "on",
       minPasswordLength: MIN_PASSWORD_LENGTH,
     },
     socialProviders: providerKeys(settings),
@@ -66,6 +66,9 @@ function providerKeys(settings: Env) {
 }
 
 export const auth = createAuth(env);
+
+/** Whether people can use an email and password here. */
+export const emailLogin = env.EMAIL_LOGIN === "on";
 
 /** The buttons to show on the login and sign-up pages. */
 export const loginProviders = Object.keys(providerKeys(env)) as LoginProvider[];
