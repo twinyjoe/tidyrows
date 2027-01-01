@@ -23,6 +23,16 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 | `/reports/[id]/clean` | Owner | Choose fixes, preview, download |
 | `/s/[token]` | Anyone with the link | Shared read-only report |
 
+## Home page, top to bottom
+
+1. The top bar with "Log in" and "Sign up".
+2. A headline, one sentence, and the round buttons "Try the sample" and "Sign up". Next to them, the main results of the sample.
+3. Three cards: check, fix, download.
+4. A closing line with "Try the sample", and a footer with a link to the code.
+
+- The results of the sample are written into the page, so it opens at once while the engine sleeps. A browser test compares them with `/demo`.
+- No invented customers, logos or numbers.
+
 ## Report page, top to bottom
 
 1. File name, row and column counts, date, and the actions "Clean this file" and "Share".
@@ -75,9 +85,10 @@ The look follows [design.md](design.md): near-black on near-white, thin borders 
 | Cards | White with a 1px border and 12px corners, and no shadow. Dark: `#171717`. Tables, charts, options and the upload area sit on one. |
 | Floating boxes | Dialogs and tooltips have a soft shadow |
 | Font | Geist Sans, with Geist Mono for cell values |
-| Headings | Weight 600 with tight letter spacing: 32px for a page (`text-title`), 20px for a part of it (`text-heading`) |
+| Headings | Weight 600 with tight letter spacing: 48px on the home page and 36px there on a phone, 32px for a page (`text-title`), 20px for a part of it (`text-heading`) |
+| Small labels | Geist Mono in capital letters, 12px, only on the home page (`text-eyebrow`) |
 | Numbers in tables | Right-aligned with `tabular-nums` |
-| Corners | 6px for buttons and fields, 8px for boxes inside a card, 12px for cards |
+| Corners | Round buttons on the home page only. 6px for other buttons and fields, 8px for boxes inside a card, 12px for cards |
 | Main button | Near-black in light mode, near-white in dark mode |
 | Page width | Up to 1200px. Preview tables scroll inside their own area. |
 

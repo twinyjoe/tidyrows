@@ -86,6 +86,11 @@
   --text-heading--letter-spacing: -0.02em;
   --text-heading--font-weight: 600;
 
+  /* Small labels on the home page, in capital letters. */
+  --text-eyebrow: 0.75rem;
+  --text-eyebrow--line-height: 1rem;
+  --text-eyebrow--font-weight: 500;
+
   /* Only for what floats above the page. */
   --shadow-float: 0 2px 2px rgb(0 0 0 / 4%), 0 8px 16px -4px rgb(0 0 0 / 8%);
 

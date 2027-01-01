@@ -6,7 +6,7 @@ test("a visitor opens the sample report and looks into a problem", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Try the sample" }).click();
+  await page.getByRole("link", { name: "Try the sample" }).first().click();
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "orders.csv",
@@ -24,6 +24,28 @@ test("a visitor opens the sample report and looks into a problem", async ({
     .getByRole("link", { name: "unit_price" })
     .click();
   await expect(unusualPrice).toBeVisible();
+});
+
+test("the home page shows the same numbers as the sample report", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const card = page.getByRole("region", { name: "orders.csv" });
+  const score = await card.getByText("out of 100").textContent();
+  const label = await card.getByText("Needs some cleaning").textContent();
+  const size = await card.getByText(/^\d+ rows, \d+ columns$/).textContent();
+  const problems = await card.getByRole("listitem").allTextContents();
+  expect(problems).toHaveLength(4);
+
+  await card.getByRole("link", { name: "See the full report" }).click();
+  const region = (name: string) => page.getByRole("region", { name });
+  await expect(region("Quality score")).toContainText(score!);
+  await expect(region("Quality score")).toContainText(label!);
+  await expect(page.getByText(size!)).toBeVisible();
+  // The same problems in the same order.
+  await expect(
+    region("Problems").getByRole("heading", { level: 3 }),
+  ).toHaveText(problems);
 });
 
 test("a column shows its chart, with the same numbers in a table", async ({

@@ -83,7 +83,8 @@ export function Score({ score }: { score: Report["score"] }) {
   );
 }
 
-function ScoreValue({ value }: { value: number | null }) {
+/** The number with its words and icon. */
+export function ScoreValue({ value }: { value: number | null }) {
   if (value === null) {
     return (
       <p className="text-muted-foreground">

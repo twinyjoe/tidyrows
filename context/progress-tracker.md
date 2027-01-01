@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is done and merged.
 **Last updated:** 1 January 2027
-**Now:** the new look, part B.
-**Next:** milestone 5, step 5.
+**Now:** milestone 5, step 5.
+**Next:** milestone 5, step 6.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -91,7 +91,7 @@ Done when the downloaded file matches the preview and the original is untouched.
 - [x] 3. Login on the live site with Google and GitHub only. Email and password stay available for development.
 - [x] 4. Limits: login tries counted in the database, cleaning the sample per visitor, and stored files per account
 - [x] Extra: new look, part A. Joe added `context/design.md` and asked for this before step 5. All existing screens use it.
-- [ ] Extra: new look, part B. A fuller home page, with the real score of the sample.
+- [x] Extra: new look, part B. A fuller home page, with the real score of the sample.
 - [ ] 5. Daily job: delete files after 30 days, keep the report, and remove abandoned uploads
 - [ ] 6. Engine stores files in Backblaze B2. Local disk stays the default for development.
 - [ ] 7. A sleeping engine: pages wake it, say that it can take a minute, and continue by themselves
