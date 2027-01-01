@@ -1,5 +1,6 @@
 use std::{
     env::{self, VarError},
+    net::{IpAddr, Ipv4Addr},
     path::Path,
     sync::Arc,
 };
@@ -11,12 +12,15 @@ use crate::{
     storage::{Bucket, Storage},
 };
 
+/// Only this computer can connect.
+const DEFAULT_HOST: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 const DEFAULT_PORT: u16 = 8080;
 const DEFAULT_WEB_ORIGIN: &str = "http://localhost:3000";
 /// Below `engine/`, where Git ignores it.
 const DEFAULT_STORAGE_FOLDER: &str = "data";
 
 pub struct Config {
+    pub host: IpAddr,
     pub port: u16,
     pub tokens: TokenChecker,
     pub web_origin: HeaderValue,
@@ -25,6 +29,10 @@ pub struct Config {
 
 impl Config {
     pub fn from_env() -> Result<Self, String> {
+        let host = match env::var("HOST") {
+            Ok(value) => parse_host(&value)?,
+            Err(_) => DEFAULT_HOST,
+        };
         let port = match env::var("PORT") {
             Ok(value) => parse_port(&value)?,
             Err(VarError::NotPresent) => DEFAULT_PORT,
@@ -39,6 +47,7 @@ impl Config {
         let web_origin = env::var("WEB_ORIGIN").unwrap_or(DEFAULT_WEB_ORIGIN.to_string());
 
         Ok(Self {
+            host,
             port,
             tokens,
             web_origin: parse_origin(&web_origin)?,
@@ -102,6 +111,12 @@ fn parse_origin(value: &str) -> Result<HeaderValue, String> {
     }
 }
 
+fn parse_host(value: &str) -> Result<IpAddr, String> {
+    value
+        .parse()
+        .map_err(|_| format!("HOST must be an IP address such as 0.0.0.0, got \"{value}\""))
+}
+
 fn parse_port(value: &str) -> Result<u16, String> {
     match value.parse() {
         Ok(port) if port > 0 => Ok(port),
@@ -113,7 +128,7 @@ fn parse_port(value: &str) -> Result<u16, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{open_storage, parse_endpoint, parse_origin, parse_port};
+    use super::{open_storage, parse_endpoint, parse_host, parse_origin, parse_port};
 
     const BUCKET: [(&str, &str); 6] = [
         ("STORAGE_BACKEND", "s3"),
@@ -162,6 +177,15 @@ mod tests {
     #[test]
     fn accepts_a_valid_port() {
         assert_eq!(parse_port("9000"), Ok(9000));
+    }
+
+    #[test]
+    fn needs_an_ip_address() {
+        assert!(parse_host("0.0.0.0").unwrap().is_unspecified());
+        assert!(parse_host("::1").unwrap().is_loopback());
+        for value in ["", "localhost", "0.0.0.0:80"] {
+            assert!(parse_host(value).is_err(), "{value}");
+        }
     }
 
     #[test]

@@ -264,12 +264,15 @@ The app connects as its own database role, also called `tidyrows`. The role need
 | Web app | Vercel | From the brief |
 | Database | Neon, created on PostgreSQL 16 to match local and CI (Neon's default is 18) | Host from the brief, version from Joe |
 | Files | Backblaze B2, 10 GB free | From Joe. Cloudflare R2 seems to need a payment card. |
-| Engine | Render's free plan. GitHub Actions builds its Docker image, because compiling takes long. The Dockerfile is added in milestone 5. | From Joe |
+| Engine | Render's free plan. GitHub Actions builds its Docker image from `engine/Dockerfile`, because compiling takes long. | From Joe |
 
 Everything runs on free plans, and no service gets a payment card. If one asks for it, ask Joe.
 
 - Render's free plan has 512 MB of memory and a tenth of a processor. The limits of 25 MB, 2 million rows and 10 million cells come from measurements under them.
-- The engine needs `MALLOC_MMAP_THRESHOLD_=131072` and `MALLOC_ARENA_MAX=2` there. Without them it keeps the memory of a finished job, and a second large job can then stop it. They work only with glibc, so not on Alpine Linux.
+- Every push builds the image, starts it with 512 MB and checks it with `engine/check-image.sh`. Only `main` publishes it, as `ghcr.io/twinyjoe/tidyrows-engine`, with the tags `latest` and the commit. Render does not notice a new image by itself, so each release needs a deploy there.
+- The image listens on all addresses, runs without special rights and refuses to start without the settings of a bucket. Render sets `PORT`.
+- When the host stops the engine, requests that are still going may finish. A running job is lost, and the web app offers another try.
+- The image sets `MALLOC_MMAP_THRESHOLD_=131072` and `MALLOC_ARENA_MAX=2`. Without them the engine keeps the memory of a finished job, and a second large job can then stop it. They work only with glibc, so not on Alpine Linux.
 - The engine sleeps after 15 minutes without a request and needs about a minute to wake up. See [A sleeping engine](#a-sleeping-engine).
 - Render does not say whether it limits the size or time of an upload. Test a real one at the limit before launch.
 - The daily cleanup uses Vercel Schedules, which replaces Cron Jobs. It is a beta version, and free accounts can use it. One run may take up to 5 minutes.
@@ -322,7 +325,7 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 | `ENGINE_TOKEN_PRIVATE_KEY` (one line of base64) | Web |
 | `EMAIL_LOGIN` (default `on`). The live site uses `off`, and then Google or GitHub is required. | Web |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, optional | Web |
-| `PORT` (default 8080) | Engine |
+| `HOST` (default `127.0.0.1`, so only this computer can connect), `PORT` (default 8080) | Engine |
 | `ENGINE_TOKEN_PUBLIC_KEY` (one line of base64) | Engine |
 | `WEB_ORIGIN` (default `http://localhost:3000`) | Engine |
 | `STORAGE_LOCAL_PATH` (default `data`, below `engine/`) | Engine |

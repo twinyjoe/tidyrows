@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is done and merged.
 **Last updated:** 1 January 2027
-**Now:** Joe reviews milestone 5, step 8.
-**Next:** milestone 5, step 9.
+**Now:** Joe reviews milestone 5, step 9.
+**Next:** milestone 5, step 10.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -96,9 +96,9 @@ Done when the downloaded file matches the preview and the original is untouched.
 - [x] 6. Engine stores files in Backblaze B2. Local disk stays the default for development.
 - [x] 7. A sleeping engine: pages wake it, say that it can take a minute, and continue by themselves
 - [x] 8. Measure an optimised build with 512 MB of memory and a tenth of a processor, for checking and for cleaning, and with 300 columns. Uploads may now be up to 25 MB, 10 million cells and 2 million rows, and the engine works on one file at a time.
-- [ ] 9. Dockerfile for the engine, built in CI. It sets `MALLOC_MMAP_THRESHOLD_=131072` and `MALLOC_ARENA_MAX=2` and uses a Debian image, because step 8 showed that the engine otherwise keeps memory it no longer needs.
+- [x] 9. Dockerfile for the engine, built in CI. It sets `MALLOC_MMAP_THRESHOLD_=131072` and `MALLOC_ARENA_MAX=2` and uses a Debian image, because step 8 showed that the engine otherwise keeps memory it no longer needs.
 - [ ] 10. Browser tests, CI and pull request. Check the Prisma, ESLint and npm audit warnings again.
-- [ ] 11. After the merge, deploy: Neon on PostgreSQL 16, B2, Render, Vercel, and login keys for the live address, with a Google project for TidyRows. Set `EMAIL_LOGIN` to `off` and a `CRON_SECRET`, and check after a day that the daily job ran. Test a real upload at the limit. Add a rule to the bucket that cancels unfinished uploads after a day, which the test bucket does not have yet.
+- [ ] 11. After the merge, deploy: Neon on PostgreSQL 16, B2, Render, Vercel, and login keys for the live address, with a Google project for TidyRows. Set `EMAIL_LOGIN` to `off` and a `CRON_SECRET`, and check after a day that the daily job ran. Test a real upload at the limit. Add a rule to the bucket that cancels unfinished uploads after a day, which the test bucket does not have yet. Make the image public on GitHub, set `/health` as Render's health check, and start a deploy there after each release.
 - [ ] 12. README with screenshots, a live link and a note about the wait on a first visit, in a second pull request
 
 Steps 1 and 2 include tests that only the owner can share a report and that a revoked link stops working.

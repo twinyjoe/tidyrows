@@ -419,8 +419,9 @@ mod tests {
 
     #[tokio::test]
     async fn deleting_a_file_before_or_during_cleaning_leaves_nothing() {
-        // Large enough to be deleted while it is being written.
-        let rows: String = (0..300_000).map(|n| format!(" {n},x  y\n")).collect();
+        // Two parts of 5 MB. The first one shows up while the other is still written.
+        let long = "x".repeat(100);
+        let rows: String = (0..100_000).map(|n| format!(" {n},{long}\n")).collect();
         let file = format!("a,b\n{rows}");
         for wait_for_file in [false, true] {
             let (folder, jobs) = jobs_with(&file).await;

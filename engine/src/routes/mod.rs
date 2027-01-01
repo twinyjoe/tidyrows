@@ -82,7 +82,7 @@ fn bearer_token(headers: &HeaderMap) -> Result<&str, EngineError> {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use std::{net::Ipv4Addr, sync::Arc};
 
     use axum::{Router, http::HeaderValue};
 
@@ -97,6 +97,7 @@ mod tests {
     /// The real routes, with the key that `auth::tests::sign` signs for.
     pub fn router() -> Router {
         super::router(Config {
+            host: Ipv4Addr::LOCALHOST.into(),
             port: 0,
             tokens: TokenChecker::new(PUBLIC_KEY).unwrap(),
             web_origin: HeaderValue::from_static(WEB_ORIGIN),
