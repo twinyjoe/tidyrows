@@ -3,6 +3,8 @@
 import * as React from "react";
 import { cn } from "cn";
 
+import { Card } from "@/components/ui/card";
+
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div
@@ -15,6 +17,15 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
         {...props}
       />
     </div>
+  );
+}
+
+/** A table on a card of its own. */
+function TableCard({ className, ...props }: React.ComponentProps<"table">) {
+  return (
+    <Card className="[&_thead]:bg-muted/50 w-full [&_tr>*:first-child]:pl-4 [&_tr>*:last-child]:pr-4">
+      <Table className={className} {...props} />
+    </Card>
   );
 }
 
@@ -105,6 +116,7 @@ function TableCaption({
 
 export {
   Table,
+  TableCard,
   TableHeader,
   TableBody,
   TableFooter,

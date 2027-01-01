@@ -26,9 +26,7 @@ export function ReportView({
   return (
     <div className="flex flex-col gap-12">
       <header>
-        <h1 className="text-3xl font-semibold tracking-tight break-words">
-          {fileName}
-        </h1>
+        <h1 className="text-title break-words">{fileName}</h1>
         <p className="text-muted-foreground mt-1">
           {plural(report.rowCount, "row")},{" "}
           {plural(report.columnCount, "column")}

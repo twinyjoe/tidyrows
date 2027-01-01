@@ -12,12 +12,13 @@ import { cn } from "@/lib/utils";
 export function ButtonLink({
   className,
   variant,
+  size = "lg",
   ...props
 }: ComponentProps<typeof Link> &
-  Pick<VariantProps<typeof buttonVariants>, "variant">) {
+  Pick<VariantProps<typeof buttonVariants>, "variant" | "size">) {
   return (
     <Link
-      className={cn(buttonVariants({ variant, size: "lg", className }))}
+      className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />
   );

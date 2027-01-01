@@ -12,6 +12,7 @@ import {
 import { DownloadButton } from "@/components/clean/download-button";
 import { columnName, typeNames } from "@/components/report/column-name";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   isSameAs,
   markersIn,
@@ -116,10 +117,10 @@ export function CleanForm({
         aria-label="Fixes"
       >
         <section aria-labelledby="whole-file">
-          <h2 id="whole-file" className="mb-4 text-xl font-semibold">
+          <h2 id="whole-file" className="mb-4 text-heading">
             Whole file
           </h2>
-          <div className="flex flex-col gap-4">
+          <Card className="flex flex-col gap-4 p-5">
             <Choice
               type="checkbox"
               label="Remove extra spaces"
@@ -138,19 +139,19 @@ export function CleanForm({
                 setForm({ ...form, duplicates: event.target.checked })
               }
             />
-          </div>
+          </Card>
         </section>
 
         {markers.length > 0 && (
           <section aria-labelledby="markers">
-            <h2 id="markers" className="mb-1 text-xl font-semibold">
+            <h2 id="markers" className="mb-1 text-heading">
               What counts as missing
             </h2>
             <p className="text-muted-foreground mb-4 text-sm">
               Blank cells always do. Untick a word that is real data in this
               file.
             </p>
-            <div className="flex flex-wrap gap-x-6 gap-y-3">
+            <Card className="flex flex-wrap gap-x-6 gap-y-3 p-5">
               {markers.map(({ marker, count }) => (
                 <Choice
                   key={marker}
@@ -169,18 +170,18 @@ export function CleanForm({
                   }}
                 />
               ))}
-            </div>
+            </Card>
           </section>
         )}
 
         <section aria-labelledby="column-fixes">
-          <h2 id="column-fixes" className="mb-1 text-xl font-semibold">
+          <h2 id="column-fixes" className="mb-1 text-heading">
             Columns
           </h2>
           <p className="text-muted-foreground mb-4 text-sm">
             Open a column to choose its fixes. All of them start turned off.
           </p>
-          <div className="divide-y rounded-lg border">
+          <Card className="divide-y">
             {report.columns.map((column, index) => {
               const isOpen = opened.has(index);
               const chosen = Object.keys(options.columns[index] ?? {}).length;
@@ -191,7 +192,7 @@ export function CleanForm({
                   open={isOpen}
                   onToggle={(event) => setOpen(index, event.currentTarget.open)}
                 >
-                  <summary className="hover:bg-muted/50 cursor-pointer px-4 py-3 break-words">
+                  <summary className="hover:bg-muted/50 -outline-offset-2 cursor-pointer px-4 py-3 break-words">
                     <span className="font-medium">
                       {columnName(column.name, index)}
                     </span>{" "}
@@ -226,7 +227,7 @@ export function CleanForm({
                 </details>
               );
             })}
-          </div>
+          </Card>
         </section>
       </fieldset>
 
@@ -262,7 +263,10 @@ export function CleanForm({
         </p>
         {status}
         {isReady && finishedOptions && !isUpToDate && (
-          <p role="status" className="rounded-lg border px-4 py-3 text-sm">
+          <p
+            role="status"
+            className="bg-card rounded-lg border px-4 py-3 text-sm"
+          >
             This preview is out of date, because the fixes are different now.
             Update it before you download the file.
           </p>

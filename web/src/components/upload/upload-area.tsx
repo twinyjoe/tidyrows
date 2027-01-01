@@ -89,7 +89,7 @@ export function UploadArea() {
       tabIndex={-1}
       role="group"
       aria-label="Upload a file"
-      className="flex w-full flex-col items-start gap-4 rounded-lg border border-input border-dashed p-6 outline-none"
+      className="flex w-full flex-col items-start bg-card gap-4 rounded-xl border border-input border-dashed p-6 outline-none"
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => {
         // Without this, the browser would open the file and leave the page.

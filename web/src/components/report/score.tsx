@@ -1,8 +1,9 @@
 import { CircleCheck, CircleX, TriangleAlert } from "lucide-react";
 
+import { Card } from "@/components/ui/card";
 import {
-  Table,
   TableBody,
+  TableCard,
   TableCell,
   TableHead,
   TableHeader,
@@ -32,53 +33,52 @@ export function Score({ score }: { score: Report["score"] }) {
     .reduce((sum, part) => sum + part.weight, 0);
 
   return (
-    <section
-      aria-labelledby="score"
-      className="grid items-start gap-6 md:grid-cols-[16rem_1fr] md:gap-10"
-    >
-      <div>
-        <h2 id="score" className="text-xl font-semibold">
-          Quality score
-        </h2>
-        <ScoreValue value={score.value} />
+    <section aria-labelledby="score">
+      <h2 id="score" className="text-heading">
+        Quality score
+      </h2>
+      <div className="mt-4 grid gap-4 md:grid-cols-[18rem_1fr]">
+        <Card className="flex flex-col justify-center p-6">
+          <ScoreValue value={score.value} />
+        </Card>
+        <TableCard>
+          <TableHeader>
+            <TableRow>
+              <TableHead>What counts</TableHead>
+              <TableHead className="text-right">Result</TableHead>
+              <TableHead className="text-right">Share of score</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {score.parts.map((part) => {
+              const [name, meaning] = partText[part.name];
+              return (
+                <TableRow key={part.name}>
+                  <TableHead
+                    scope="row"
+                    className="h-auto py-2 whitespace-normal"
+                  >
+                    {name}
+                    <span className="text-muted-foreground block font-normal">
+                      {meaning}
+                    </span>
+                  </TableHead>
+                  <TableCell className="text-right tabular-nums">
+                    {part.ratio === null
+                      ? "Nothing to check"
+                      : formatPercent(part.ratio)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {part.ratio === null
+                      ? "None"
+                      : formatPercent(part.weight / totalWeight)}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </TableCard>
       </div>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>What counts</TableHead>
-            <TableHead className="text-right">Result</TableHead>
-            <TableHead className="text-right">Share of score</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {score.parts.map((part) => {
-            const [name, meaning] = partText[part.name];
-            return (
-              <TableRow key={part.name}>
-                <TableHead
-                  scope="row"
-                  className="h-auto py-2 whitespace-normal"
-                >
-                  {name}
-                  <span className="text-muted-foreground block font-normal">
-                    {meaning}
-                  </span>
-                </TableHead>
-                <TableCell className="text-right tabular-nums">
-                  {part.ratio === null
-                    ? "Nothing to check"
-                    : formatPercent(part.ratio)}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {part.ratio === null
-                    ? "None"
-                    : formatPercent(part.weight / totalWeight)}
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
     </section>
   );
 }
@@ -86,7 +86,7 @@ export function Score({ score }: { score: Report["score"] }) {
 function ScoreValue({ value }: { value: number | null }) {
   if (value === null) {
     return (
-      <p className="text-muted-foreground mt-2">
+      <p className="text-muted-foreground">
         No score, because the file has no rows below the header.
       </p>
     );
@@ -95,14 +95,14 @@ function ScoreValue({ value }: { value: number | null }) {
   const { label, Icon } = scoreBand(value);
   return (
     <>
-      <p className="mt-2 text-6xl font-semibold tracking-tight tabular-nums">
+      <p className="text-6xl font-semibold tracking-[-0.05em] tabular-nums">
         {value}
         <span className="text-muted-foreground text-lg font-normal tracking-normal">
           {" "}
           out of 100
         </span>
       </p>
-      <p className="mt-2 flex items-center gap-2 font-medium">
+      <p className="mt-3 flex items-center gap-2 font-medium">
         <Icon aria-hidden className="size-5" />
         {label}
       </p>

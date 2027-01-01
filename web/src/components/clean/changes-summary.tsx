@@ -18,7 +18,7 @@ export function ChangesSummary({
   const { summary, fixes, notes } = describeChanges(changes, report, names);
   return (
     <section aria-labelledby="changes" className="w-full">
-      <h2 id="changes" className="text-xl font-semibold">
+      <h2 id="changes" className="text-heading">
         What changed in the whole file
       </h2>
       <p className="mt-2">{summary}</p>

@@ -7,8 +7,8 @@ import { ProblemChart } from "@/components/report/problem-chart";
 import { Problems } from "@/components/report/problems";
 import { Score } from "@/components/report/score";
 import {
-  Table,
   TableBody,
+  TableCard,
   TableCell,
   TableHead,
   TableHeader,
@@ -22,7 +22,7 @@ export function SharedReportView({ report }: { report: SharedReport }) {
   return (
     <div className="flex flex-col gap-12">
       <header>
-        <h1 className="text-3xl font-semibold tracking-tight">Shared report</h1>
+        <h1 className="text-title">Shared report</h1>
         <p className="text-muted-foreground mt-1 max-w-prose">
           {plural(report.rowCount, "row")},{" "}
           {plural(report.columnCount, "column")}. The owner shared how healthy
@@ -33,10 +33,10 @@ export function SharedReportView({ report }: { report: SharedReport }) {
       <Problems report={report} />
       <ProblemChart columns={report.columns} />
       <section aria-labelledby="columns">
-        <h2 id="columns" className="mb-2 text-xl font-semibold">
+        <h2 id="columns" className="text-heading mb-4">
           Columns
         </h2>
-        <Table>
+        <TableCard>
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
@@ -69,7 +69,7 @@ export function SharedReportView({ report }: { report: SharedReport }) {
               </TableRow>
             ))}
           </TableBody>
-        </Table>
+        </TableCard>
       </section>
     </div>
   );

@@ -52,8 +52,11 @@ export function ProblemChart({
   };
 
   return (
-    <section aria-labelledby="problem-chart">
-      <h2 id="problem-chart" className="text-xl font-semibold">
+    <section
+      aria-labelledby="problem-chart"
+      className="bg-card rounded-xl border p-5"
+    >
+      <h2 id="problem-chart" className="text-heading">
         Problems by column
       </h2>
       <p className="text-muted-foreground mt-1 text-sm">
@@ -114,7 +117,7 @@ export function ProblemChart({
               stackId="problems"
               fill={color}
               // The gap between two parts of a bar.
-              stroke="var(--background)"
+              stroke="var(--card)"
               strokeWidth={1}
               maxBarSize={20}
               isAnimationActive={false}

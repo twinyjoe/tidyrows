@@ -42,7 +42,7 @@ export function PreviewTable({
 
   return (
     <section aria-labelledby="preview" className="w-full min-w-0">
-      <h2 id="preview" className="text-xl font-semibold">
+      <h2 id="preview" className="text-heading">
         Preview
       </h2>
       <p className="text-muted-foreground mt-1 mb-3 text-sm">
@@ -81,14 +81,14 @@ export function PreviewTable({
         role="region"
         aria-label="Rows of the clean file"
         tabIndex={0}
-        className="focus-visible:ring-ring/50 max-h-[60vh] overflow-auto rounded-lg border outline-none focus-visible:ring-3"
+        className="focus-visible:ring-ring/50 bg-card max-h-[60vh] overflow-auto rounded-xl border outline-none focus-visible:ring-3"
       >
         <table className="w-max min-w-full border-separate border-spacing-0 text-sm">
           <thead>
             <tr>
               <th
                 scope="col"
-                className="bg-background sticky top-0 left-0 z-20 border-r border-b px-3 py-2 text-right font-medium"
+                className="bg-card sticky top-0 left-0 z-20 border-r border-b px-3 py-2 text-right font-medium"
               >
                 Row
               </th>
@@ -96,7 +96,7 @@ export function PreviewTable({
                 <th
                   key={start + index}
                   scope="col"
-                  className={`bg-background sticky top-0 z-10 border-b px-3 py-2 font-medium ${alignment(report, start + index)}`}
+                  className={`bg-card sticky top-0 z-10 border-b px-3 py-2 font-medium ${alignment(report, start + index)}`}
                 >
                   <div className="max-w-64 break-words">{name}</div>
                 </th>
@@ -108,7 +108,7 @@ export function PreviewTable({
               <tr key={row.row} className="[&:last-child>*]:border-b-0">
                 <th
                   scope="row"
-                  className="bg-background text-muted-foreground sticky left-0 z-10 border-r border-b px-3 py-1.5 text-right font-normal tabular-nums"
+                  className="bg-card text-muted-foreground sticky left-0 z-10 border-r border-b px-3 py-1.5 text-right font-normal tabular-nums"
                 >
                   {formatCount(row.row)}
                 </th>

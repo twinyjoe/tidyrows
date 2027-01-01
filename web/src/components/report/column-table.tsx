@@ -5,8 +5,8 @@ import {
 } from "@/components/report/column-name";
 import { SmallChart } from "@/components/report/small-chart";
 import {
-  Table,
   TableBody,
+  TableCard,
   TableCell,
   TableHead,
   TableHeader,
@@ -18,10 +18,10 @@ import type { Report } from "@/server/engine/report";
 export function ColumnTable({ columns }: { columns: Report["columns"] }) {
   return (
     <section aria-labelledby="columns">
-      <h2 id="columns" className="mb-2 text-xl font-semibold">
+      <h2 id="columns" className="text-heading mb-4">
         Columns
       </h2>
-      <Table>
+      <TableCard>
         <TableHeader>
           <TableRow>
             <TableHead>Name</TableHead>
@@ -61,7 +61,7 @@ export function ColumnTable({ columns }: { columns: Report["columns"] }) {
             </TableRow>
           ))}
         </TableBody>
-      </Table>
+      </TableCard>
     </section>
   );
 }

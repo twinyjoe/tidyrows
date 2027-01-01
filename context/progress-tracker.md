@@ -2,7 +2,7 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is done and merged.
 **Last updated:** 1 January 2027
-**Now:** milestone 5, step 4 is done. Step 5 waits for Joe.
+**Now:** the new look, part B.
 **Next:** milestone 5, step 5.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
@@ -90,6 +90,8 @@ Done when the downloaded file matches the preview and the original is untouched.
 - [x] 2. Public shared page at `/s/[token]`, hidden from search engines, without cell values or the file name
 - [x] 3. Login on the live site with Google and GitHub only. Email and password stay available for development.
 - [x] 4. Limits: login tries counted in the database, cleaning the sample per visitor, and stored files per account
+- [x] Extra: new look, part A. Joe added `context/design.md` and asked for this before step 5. All existing screens use it.
+- [ ] Extra: new look, part B. A fuller home page, with the real score of the sample.
 - [ ] 5. Daily job: delete files after 30 days, keep the report, and remove abandoned uploads
 - [ ] 6. Engine stores files in Backblaze B2. Local disk stays the default for development.
 - [ ] 7. A sleeping engine: pages wake it, say that it can take a minute, and continue by themselves
@@ -145,6 +147,8 @@ None right now.
 | 31 Dec 2026 | Files go to Backblaze B2 instead of Cloudflare R2, because it should not need a card | Joe |
 | 31 Dec 2026 | The live site offers only Google and GitHub logins. No emails, so no password reset and no domain. This replaces the decision of 30 December. | Joe |
 | 31 Dec 2026 | Each account can store up to 100 MB instead of 500 MB, because the free storage holds 10 GB in total | Joe |
+| 1 Jan 2027 | `design.md` decides the general look, and `ui-context.md` wins a conflict. No gradients. Problem colours, score bands, dark mode and accessibility rules stay. | Joe |
+| 1 Jan 2027 | The home page becomes a fuller landing page. Charts get a box with a title and description, and their bars stay grey instead of violet. | Joe |
 
 ## Known risks
 
@@ -170,4 +174,3 @@ None right now.
 ## Ideas for later
 
 - Splitting a file into related tables (from the brief)
-- A better look for the charts: one accent colour such as violet for all bars, a light card with a title and description, and a short opening animation that respects reduced motion. Joe wants this when the whole look and feel is improved.

@@ -5,6 +5,7 @@ import {
   columnName,
   typeNames,
 } from "@/components/report/column-name";
+import { Card } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -31,13 +32,13 @@ const problemNames = {
 export function ColumnDetails({ columns }: { columns: Report["columns"] }) {
   return (
     <section aria-labelledby="column-details">
-      <h2 id="column-details" className="mb-4 text-xl font-semibold">
+      <h2 id="column-details" className="mb-4 text-heading">
         Column details
       </h2>
-      <div className="divide-y rounded-lg border">
+      <Card className="divide-y">
         {columns.map((column, index) => (
           <details key={index}>
-            <summary className="hover:bg-muted/50 cursor-pointer px-4 py-3 font-medium break-all">
+            <summary className="hover:bg-muted/50 -outline-offset-2 cursor-pointer px-4 py-3 font-medium break-all">
               {columnName(column.name, index)}{" "}
               <span className="text-muted-foreground font-normal">
                 {typeNames[column.type]}
@@ -66,7 +67,7 @@ export function ColumnDetails({ columns }: { columns: Report["columns"] }) {
             </div>
           </details>
         ))}
-      </div>
+      </Card>
     </section>
   );
 }

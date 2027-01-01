@@ -2,7 +2,8 @@ import Link from "next/link";
 
 import { AccountForm } from "@/components/account/account-form";
 import { ProviderButtons } from "@/components/account/provider-buttons";
-import { SiteHeader } from "@/components/site-header";
+import { PageFrame } from "@/components/page-frame";
+import { Card } from "@/components/ui/card";
 import { emailLogin, loginProviders } from "@/server/auth";
 
 const text = {
@@ -33,10 +34,9 @@ export function AccountPage({
 }) {
   const { title, question, otherPage, otherTitle } = text[action];
   return (
-    <div className="mx-auto max-w-sm px-4 py-8">
-      <SiteHeader />
-      <main>
-        <h1 className="mb-6 text-3xl font-semibold tracking-tight">{title}</h1>
+    <PageFrame>
+      <Card className="mx-auto max-w-sm p-6">
+        <h1 className="text-title mb-6">{title}</h1>
         {problem && (
           <p role="alert" className="text-destructive mb-6 text-sm">
             {problem}
@@ -75,7 +75,7 @@ export function AccountPage({
             .
           </p>
         )}
-      </main>
-    </div>
+      </Card>
+    </PageFrame>
   );
 }

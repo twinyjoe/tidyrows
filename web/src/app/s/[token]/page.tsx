@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { SharedReportView } from "@/components/report/shared-report-view";
-import { SiteHeader } from "@/components/site-header";
+import { PageFrame } from "@/components/page-frame";
+import { HeaderLink } from "@/components/site-header";
 import { getSharedReport } from "@/server/data/share-links";
 
 export const metadata: Metadata = {
@@ -22,15 +22,8 @@ export default async function SharedReportPage({
   if (!report) notFound();
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
-      <SiteHeader>
-        <Link href="/demo" className="underline underline-offset-4">
-          Try the sample
-        </Link>
-      </SiteHeader>
-      <main>
-        <SharedReportView report={report} />
-      </main>
-    </div>
+    <PageFrame links={<HeaderLink href="/demo">Try the sample</HeaderLink>}>
+      <SharedReportView report={report} />
+    </PageFrame>
   );
 }

@@ -142,7 +142,7 @@ export function Problems({ report }: { report: ReportWithProblems }) {
 
   return (
     <section aria-labelledby="problems">
-      <h2 id="problems" className="text-xl font-semibold">
+      <h2 id="problems" className="text-heading">
         Problems
       </h2>
       {found.length === 0 ? (
@@ -152,7 +152,7 @@ export function Problems({ report }: { report: ReportWithProblems }) {
           {found.map((problem) => (
             <li
               key={problem.title}
-              className="bg-card flex flex-col gap-2 rounded-lg border p-4"
+              className="bg-card flex flex-col gap-3 rounded-xl border p-5"
             >
               <h3 className="flex items-baseline gap-2 font-medium">
                 <span

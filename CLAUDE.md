@@ -13,10 +13,13 @@ Read the file that fits the task. Do not load all of them every time.
 | Scope, definitions, quality score, cleaning options | `context/project-overview.md` |
 | Services, tokens, data model, storage, versions | `context/architecture.md` |
 | Any screen, chart or wording | `context/ui-context.md` |
+| The look of a screen: type, spacing, surfaces, buttons | `context/design.md`, after `ui-context.md` |
 | Any code or test | `context/code-standards.md` |
 | Starting or finishing a task, or unsure whether to ask | `context/ai-workflow-rules.md` |
 
 In these files, **Proposed** means a default Joe has not confirmed. **Open** means undecided, so ask Joe before settling it.
+
+Use `context/design.md` for general look: type, spacing, surfaces and buttons. If it conflicts with `context/ui-context.md`, `ui-context.md` wins. No gradients. Keep our problem colours, score bands, dark mode and accessibility rules.
 
 ## Stack
 

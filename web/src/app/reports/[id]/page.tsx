@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { z } from "zod";
@@ -11,7 +10,8 @@ import { RefreshWhileWaiting } from "@/components/report/refresh-while-waiting";
 import { ReportView } from "@/components/report/report-view";
 import { RetryButton } from "@/components/report/retry-button";
 import { ShareButton } from "@/components/report/share-button";
-import { SiteHeader } from "@/components/site-header";
+import { PageFrame } from "@/components/page-frame";
+import { HeaderLink } from "@/components/site-header";
 import { analysisProblem, errorDetailsSchema } from "@/lib/analysis";
 import { loadReport } from "@/server/analysis";
 import { getShareToken } from "@/server/data/share-links";
@@ -32,22 +32,21 @@ export default async function ReportPage({
     loaded.report && (await getShareToken(user.id, loaded.dataset.id));
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
-      <SiteHeader>
-        <Link href="/reports" className="underline underline-offset-4">
-          Your reports
-        </Link>
-        <LogoutButton />
-      </SiteHeader>
-      <main>
-        <Content
-          {...loaded}
-          shareAddress={
-            shareToken && new URL(`/s/${shareToken}`, env.BETTER_AUTH_URL).href
-          }
-        />
-      </main>
-    </div>
+    <PageFrame
+      links={
+        <>
+          <HeaderLink href="/reports">Your reports</HeaderLink>
+          <LogoutButton />
+        </>
+      }
+    >
+      <Content
+        {...loaded}
+        shareAddress={
+          shareToken && new URL(`/s/${shareToken}`, env.BETTER_AUTH_URL).href
+        }
+      />
+    </PageFrame>
   );
 }
 
@@ -130,9 +129,7 @@ function Content({
 function Message({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex max-w-prose flex-col items-start gap-4">
-      <h1 className="text-3xl font-semibold tracking-tight break-all">
-        {title}
-      </h1>
+      <h1 className="text-title break-all">{title}</h1>
       {children}
     </div>
   );

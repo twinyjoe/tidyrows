@@ -1,6 +1,6 @@
 # UI context
 
-The brief sets the tools: Tailwind, shadcn/ui and Recharts. It sets no visual style, so **everything about look and wording here is Proposed**.
+The brief sets the tools: Tailwind, shadcn/ui and Recharts. It sets no visual style. Joe chose the general look in [design.md](design.md). Everything else about look and wording here is **Proposed**. If the two files conflict, this one wins.
 
 ## Direction
 
@@ -67,15 +67,28 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 
 ## Theme
 
-Start from shadcn/ui's neutral theme and use its CSS variables. Add components with `npx shadcn@latest add <name>`. The `shadcn` and `tw-animate-css` packages are left out, because no component needs them yet. Do not put raw colours in components. Support light and dark mode, following the system setting.
+The look follows [design.md](design.md): near-black on near-white, thin borders and almost no shadow. The colours are in `web/src/app/globals.css`, under the names of shadcn/ui's CSS variables. Add components with `npx shadcn@latest add <name>`. The `shadcn` and `tw-animate-css` packages are left out, because no component needs them yet. Do not put raw colours in components. Support light and dark mode, following the system setting.
 
 | Item | Choice |
 |---|---|
+| Page | `#fafafa` with `#171717` text and `#4d4d4d` for secondary text. Dark: `#0a0a0a`, `#ededed` and `#a1a1a1`. |
+| Cards | White with a 1px border and 12px corners, and no shadow. Dark: `#171717`. Tables, charts, options and the upload area sit on one. |
+| Floating boxes | Dialogs and tooltips have a soft shadow |
 | Font | Geist Sans, with Geist Mono for cell values |
+| Headings | Weight 600 with tight letter spacing: 32px for a page (`text-title`), 20px for a part of it (`text-heading`) |
 | Numbers in tables | Right-aligned with `tabular-nums` |
-| Corners | 8px |
+| Corners | 6px for buttons and fields, 8px for boxes inside a card, 12px for cards |
 | Main button | Near-black in light mode, near-white in dark mode |
 | Page width | Up to 1200px. Preview tables scroll inside their own area. |
+
+### Where we differ from design.md
+
+- No gradient, and no accent colours. Colour is for data and status.
+- Blue means missing values. So links are underlined and the focus ring is grey. Only links in the top bar have no line.
+- Its light greys `#8f8f8f` and `#a1a1a1` are too faint for text on a light page. Text needs a contrast of 4.5.
+- The border of a field is darker than that of a card, with a contrast of at least 3, so people can see where to type.
+- Error text is `#c50000`, because `#ee0000` is too light on `#fafafa`.
+- It has no dark mode. Ours is described above.
 
 ### Problem colours
 
@@ -111,6 +124,7 @@ Always show the number, label and icon together. Never rely on colour alone.
 - The engine makes the groups: up to about 16 round ranges for numbers, and days, weeks, months or groups of years for dates. Text shows the 10 most common values.
 - Unusual values are not in the histogram, because one of them would squeeze the rest into one bar. The chart says how many are below and above it.
 - A report saved before there were charts says to upload the file again to see them.
+- A chart sits in a box with a title and a sentence that says what the bars mean.
 - One vertical axis per chart. No pie charts, 3D or dual axes.
 - A single-series chart has no legend. Its title says what it shows.
 - Every chart has a tooltip and a table with the same values.

@@ -6,8 +6,8 @@ import { DeleteButton } from "@/components/report/delete-button";
 import { scoreBand } from "@/components/report/score";
 import { UploadedAt } from "@/components/report/uploaded-at";
 import {
-  Table,
   TableBody,
+  TableCard,
   TableCell,
   TableHead,
   TableHeader,
@@ -21,7 +21,7 @@ type Item = Awaited<ReturnType<typeof loadReportList>>[number];
 /** One row for each file. A phone shows only the columns that matter most. */
 export function ReportList({ items }: { items: Item[] }) {
   return (
-    <Table>
+    <TableCard>
       <TableHeader>
         <TableRow>
           <TableHead>File</TableHead>
@@ -82,7 +82,7 @@ export function ReportList({ items }: { items: Item[] }) {
           </TableRow>
         ))}
       </TableBody>
-    </Table>
+    </TableCard>
   );
 }
 

@@ -29,7 +29,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-card p-4 text-sm text-card-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-md",
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-card p-6 text-sm text-card-foreground shadow-float ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-md",
           className,
         )}
         {...props}
@@ -37,7 +37,7 @@ function DialogContent({
         {children}
         <DialogPrimitive.Close
           data-slot="dialog-close"
-          className="absolute top-2 right-2"
+          className="absolute top-4 right-4"
           render={<Button variant="ghost" size="icon-lg" aria-label="Close" />}
         >
           <XIcon aria-hidden />
@@ -51,7 +51,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("pr-10 text-base font-medium", className)}
+      className={cn("pr-10 text-heading", className)}
       {...props}
     />
   );
