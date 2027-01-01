@@ -2,7 +2,7 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is done and merged.
 **Last updated:** 1 January 2027
-**Now:** milestone 5, step 6.
+**Now:** Joe reviews milestone 5, step 6. The storage test passed on the real Backblaze B2.
 **Next:** milestone 5, step 7.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
@@ -93,7 +93,7 @@ Done when the downloaded file matches the preview and the original is untouched.
 - [x] Extra: new look, part A. Joe added `context/design.md` and asked for this before step 5. All existing screens use it.
 - [x] Extra: new look, part B. A fuller home page, with the real score of the sample.
 - [x] 5. Daily job: delete files after 30 days, keep the report, and remove abandoned uploads
-- [ ] 6. Engine stores files in Backblaze B2. Local disk stays the default for development.
+- [x] 6. Engine stores files in Backblaze B2. Local disk stays the default for development.
 - [ ] 7. A sleeping engine: pages wake it, say that it can take a minute, and continue by themselves
 - [ ] 8. Measure an optimised build with 512 MB of memory and a tenth of a processor, for checking and for cleaning, and with 300 columns. Joe sees the results before the upload limit is set or code is changed.
 - [ ] 9. Dockerfile for the engine, built in CI
@@ -162,6 +162,7 @@ None right now.
 - **Daily job:** it runs only on the live site. It uses Vercel Schedules, which is still a beta version. Vercel does not promise that every run happens, so a file can stay a little longer than 30 days.
 - **Sleeping engine:** on Render's free plan, the first visitor after 15 quiet minutes waits about a minute. Requests give up after 10 seconds until step 7.
 - **Free plans:** Render has 512 MB of memory and a tenth of a processor, B2 holds 10 GB and Neon 1 GB. They can change, so check them again just before the launch. Whether B2 asks for a card shows only at sign-up.
+- **Deleted files in B2:** they stay hidden in the bucket for one to two days before they are really gone. They still count towards the 10 GB until then.
 - **Large files:** the whole file is held in memory. One of 104 MB needed 480 MB, and two can run at once. Render's free plan has 512 MB, so the upload limit has to go down (step 8).
 - **Cleaning speed:** cleaning 22.5 MB took 58 seconds in the development build. An optimised build is not measured yet. Do this in milestone 5, before setting the upload limit.
 - **Files with hundreds of columns:** the report page of a file with 300 columns is about 3 MB, and took 2.5 seconds on this computer in a production build. The development server takes much longer. Test this with the large files in milestone 5.

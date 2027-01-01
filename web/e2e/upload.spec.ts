@@ -63,7 +63,8 @@ test("an upload shows its progress and can be cancelled", async ({
     /^[1-9]\d?$/,
   );
   const id = await started;
-  expect(hasStoredFiles(id)).toBe(true);
+  // The engine writes the first part once it has 5 MB, about half of this file.
+  await expect.poll(() => hasStoredFiles(id)).toBe(true);
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByText("Drop a CSV file here")).toBeVisible();
   await expect(page).toHaveURL("/reports");

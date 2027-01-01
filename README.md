@@ -104,7 +104,21 @@ Each button appears once its two keys are in `web/.env`. Without them, people lo
 
 Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, then restart the web app. While the Google app is in testing, add your own address under **Audience**, **Test users**.
 
-### 7. Only on the live site: the daily cleanup
+### 7. Optional: store files in a bucket
+
+The engine keeps files in `engine/data`. The live site uses Backblaze B2 instead, because its host wipes the disk. Any service with the S3 API should work.
+
+1. Create a private bucket. Under **Lifecycle Settings**, choose **Keep only the last version of the file**, or deleted files stay forever.
+2. Create an application key for only this bucket, with read and write access. The master key does not work.
+3. Set `STORAGE_BACKEND="s3"` and the `S3_` lines in `engine/.env`, then restart the engine. Its log says whether the storage answers.
+
+This test stores a few files in the bucket, checks them and deletes them again. Run it in `engine/`:
+
+```bash
+cargo test real_bucket -- --ignored
+```
+
+### 8. Only on the live site: the daily cleanup
 
 Once a day, the live site deletes files uploaded more than 30 days ago and keeps their reports. `web/vercel.json` sets the time, and the request needs the secret `CRON_SECRET`. On your computer nothing starts it, so your files stay.
 

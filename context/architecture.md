@@ -92,7 +92,7 @@ Better Auth generates `User`, `Session`, `Account` and `Verification`. The token
 
 ## Storage
 
-Use the Rust `object_store` crate. It has one interface for local disk and S3-compatible storage such as Backblaze B2, so switching is mostly a configuration change.
+Use the Rust `object_store` crate. It has one interface for local disk and S3-compatible storage such as Backblaze B2, so switching is a configuration change.
 
 ```
 datasets/{datasetId}/original.csv        written once, never changed
@@ -102,15 +102,17 @@ datasets/{datasetId}/runs/{runId}.json   what changed, or why the run failed
 datasets/{datasetId}/runs/{runId}.preview.json   the first 100 rows with the old values
 ```
 
-- An upload goes to `datasets/{datasetId}/incoming-{number}` first. The engine moves it to `original.csv` only when it is complete and no original exists, and deletes it otherwise.
+- `STORAGE_BACKEND` chooses the place: `local` is a folder and the default, `s3` is a bucket with the `S3_` settings. At startup the engine checks that the storage answers and writes the result to its log.
+- An upload is written straight to `original.csv`, but nobody can see it before it is complete. Just before that, the engine checks under a lock that no original exists yet, and throws the upload away otherwise. This is safe with one engine. B2's documentation does not say that it can refuse to replace a file.
+- A file below 5 MB is written in one request, a larger one in parts of 5 MB.
 - Deleting a dataset removes its whole folder. The store does not list the half-written files that stay when the engine is killed, so listing and deleting them one by one would miss some.
 - The engine remembers in memory which datasets it deleted. An upload that is still arriving stops, a running analysis or cleaning stores nothing, and an unused upload token no longer works. A restart also ends uploads and analyses, but an unused upload token then works again until its 5 minutes are over.
 - A clean file is written in pieces and appears only when it is complete. The earlier run is deleted after that, and stays if the new one fails.
 - An engine that is killed while it writes a clean file leaves a half-written one, which goes when the report is deleted.
-- B2 keeps old versions of a deleted file by default. The bucket needs a rule that keeps only the last version and one that cancels unfinished uploads, or deleted files would stay (milestone 5).
-- B2 is reported to refuse a write that says "only if it does not exist yet". With B2, the engine checks this itself, which is safe with one engine (milestone 5).
+- B2 only hides a deleted file at first. With the setting "Keep only the last version", it is really gone one to two days later, and no rule is faster. Without that setting, deleted files would stay. Nobody can reach a hidden file through TidyRows.
+- An engine that is stopped during a large upload leaves parts in the bucket. They need a rule that cancels unfinished uploads after a day.
 - Keys use generated ids. The user's file name is stored in the database for display and never used in a path.
-- With B2, the engine copies a file to temporary local disk before Polars reads it, and removes the copy afterwards.
+- The engine reads a file from B2 straight into memory, as it does from a disk, so it needs no temporary copy.
 - Container disks are usually wiped on redeploy. The public deployment needs B2.
 
 ## Daily cleanup

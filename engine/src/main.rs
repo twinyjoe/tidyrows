@@ -1,4 +1,4 @@
-use std::{error::Error, net::Ipv4Addr, process::ExitCode};
+use std::{error::Error, net::Ipv4Addr, process::ExitCode, sync::Arc};
 
 use tidyrows_engine::{config::Config, routes};
 use tokio::net::TcpListener;
@@ -35,6 +35,16 @@ async fn run() -> Result<(), Box<dyn Error>> {
         "engine running, check http://{}/health",
         listener.local_addr()?
     );
+
+    // Names a wrong key or bucket in the log at once, not at the first upload. The
+    // engine runs anyway, because the sample needs no storage.
+    let storage = Arc::clone(&config.storage);
+    tokio::spawn(async move {
+        match storage.check().await {
+            Ok(()) => tracing::info!("the storage answers"),
+            Err(error) => error.log(),
+        }
+    });
 
     axum::serve(listener, routes::router(config)).await?;
     Ok(())

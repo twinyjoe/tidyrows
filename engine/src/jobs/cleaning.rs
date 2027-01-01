@@ -5,7 +5,7 @@ use std::{
 };
 
 use bytes::Bytes;
-use object_store::WriteMultipart;
+use object_store::buffered::BufWriter;
 use serde::Serialize;
 use tokio::{sync::mpsc, task::spawn_blocking};
 
@@ -136,7 +136,7 @@ impl Run {
     /// Cleans the original into a new file, piece by piece.
     async fn clean_into(
         &self,
-        file: &mut WriteMultipart,
+        file: &mut BufWriter,
         options: Options,
     ) -> Result<(Changes, Preview), EngineError> {
         let storage = &self.jobs.storage;

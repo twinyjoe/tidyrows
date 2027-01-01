@@ -32,7 +32,7 @@ struct AppState {
 }
 
 pub fn router(config: Config) -> Router {
-    let storage = Arc::new(config.storage);
+    let storage = config.storage;
     let state = AppState {
         tokens: config.tokens,
         sample_report: OnceCell::new(),
@@ -82,6 +82,8 @@ fn bearer_token(headers: &HeaderMap) -> Result<&str, EngineError> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use axum::{Router, http::HeaderValue};
 
     use crate::{
@@ -98,7 +100,7 @@ mod tests {
             port: 0,
             tokens: TokenChecker::new(PUBLIC_KEY).unwrap(),
             web_origin: HeaderValue::from_static(WEB_ORIGIN),
-            storage: Storage::in_memory(),
+            storage: Arc::new(Storage::in_memory()),
         })
     }
 }
