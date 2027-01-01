@@ -45,6 +45,8 @@ export function cleaningProblem(errorCode: string | null, column?: string) {
       return "Filling the missing values would make the file too large. Choose a shorter text, then try again.";
     case "INVALID_OPTIONS":
       return "One of the fixes does not fit its column. Turn off the fix you chose last, then try again.";
+    case "TOO_MANY_TRIES":
+      return "You cleaned the sample many times in a short time. Wait a minute, then try again.";
     case "INTERRUPTED":
       return "Cleaning stopped before the end. Try again.";
     default:

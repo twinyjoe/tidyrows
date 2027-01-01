@@ -71,6 +71,18 @@ model Verification {
   @@map("verification")
 }
 
+/// How often a visitor tried something, such as logging in. The key holds the
+/// visitor's address, so old rows are deleted.
+model RateLimit {
+  id          String @id @default(uuid())
+  key         String @unique
+  count       Int
+  /// In milliseconds since 1970, as Better Auth writes it.
+  lastRequest BigInt
+
+  @@map("rate_limit")
+}
+
 enum DatasetStatus {
   awaiting_upload
   uploaded
@@ -79,6 +91,15 @@ enum DatasetStatus {
   failed
   /// The user deleted it, but its stored files may still have to go.
   deleting
+}
+
+/// Whether the engine still has the file of a report. Files go after 30 days, and
+/// reports stay.
+enum FileState {
+  stored
+  /// Nobody can use the file any more, but it may still have to go.
+  deleting
+  deleted
 }
 
 /// One uploaded file. The file itself is stored by the engine, under the id.
@@ -91,6 +112,7 @@ model Dataset {
   originalName String
   sizeBytes    Int
   status       DatasetStatus @default(awaiting_upload)
+  fileState    FileState     @default(stored)
   errorCode    String?
   /// Where the problem is, such as a row number. Never cell values.
   errorDetails Json?
@@ -105,18 +127,33 @@ model Dataset {
 /// The result for one file. A few numbers are repeated outside `summary`, so
 /// that a list of reports does not have to read all of it.
 model Report {
-  id           String   @id @default(uuid())
-  datasetId    String   @unique
-  dataset      Dataset  @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  id           String      @id @default(uuid())
+  datasetId    String      @unique
+  dataset      Dataset     @relation(fields: [datasetId], references: [id], onDelete: Cascade)
   score        Int?
   scoreVersion Int
   rowCount     Int
   columnCount  Int
   /// The whole report, in the shape of contracts/report.json.
   summary      Json
-  createdAt    DateTime @default(now())
+  createdAt    DateTime    @default(now())
+  shareLinks   ShareLink[]
 
   @@map("report")
+}
+
+/// Lets anyone who has the token see a part of a report, until it is revoked.
+/// A report has at most one link that works. Revoked ones never work again.
+model ShareLink {
+  id        String    @id @default(uuid())
+  reportId  String
+  report    Report    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  token     String    @unique
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([reportId])
+  @@map("share_link")
 }
 
 enum CleanRunStatus {

@@ -5,11 +5,15 @@ import { useEffect, useRef, useState } from "react";
 
 import { cancelUpload, finishUpload, startUpload } from "@/app/reports/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { WakingUp } from "@/components/waking-up";
+import { EngineAsleepError, waitForEngine } from "@/lib/engine";
 import { formatBytes } from "@/lib/format";
 import {
   FILE_ENDINGS,
   fileProblem,
+  KEEP_FILES_DAYS,
   MAX_UPLOAD_BYTES,
+  noRoomText,
   sendFile,
   UploadError,
   uploadErrorText,
@@ -19,7 +23,7 @@ import { cn } from "@/lib/utils";
 
 type State =
   | { step: "choose"; problem?: string }
-  | { step: "sending"; file: File; sentBytes: number }
+  | { step: "sending"; file: File; sentBytes: number; isWaking?: boolean }
   | { step: "failed"; file: File; problem: string };
 
 export function UploadArea() {
@@ -51,7 +55,20 @@ export function UploadArea() {
     setState({ step: "sending", file, sentBytes: 0 });
     let datasetId: string | undefined;
     try {
+      // Before anything else, because a full minute of waiting would use up
+      // much of the time in which the upload has to start.
+      await waitForEngine({
+        onWaiting: () =>
+          setState({ step: "sending", file, sentBytes: 0, isWaking: true }),
+        signal: controller.signal,
+      });
+      setState({ step: "sending", file, sentBytes: 0 });
       const started = await startUpload({ name: file.name, size: file.size });
+      if ("freeBytes" in started) {
+        const problem = noRoomText(file.size, started.freeBytes);
+        setState({ step: "choose", problem: `${file.name}: ${problem}` });
+        return;
+      }
       const { url, token } = started;
       datasetId = started.datasetId;
       controller.signal.throwIfAborted();
@@ -72,7 +89,12 @@ export function UploadArea() {
         setState({ step: "choose" });
         return;
       }
-      const code = error instanceof UploadError ? error.code : null;
+      const code =
+        error instanceof EngineAsleepError
+          ? "ENGINE_ASLEEP"
+          : error instanceof UploadError
+            ? error.code
+            : null;
       setState({ step: "failed", file, problem: uploadErrorText(code) });
     }
   }
@@ -83,7 +105,7 @@ export function UploadArea() {
       tabIndex={-1}
       role="group"
       aria-label="Upload a file"
-      className="flex w-full flex-col items-start gap-4 rounded-lg border border-input border-dashed p-6 outline-none"
+      className="flex w-full flex-col items-start bg-card gap-4 rounded-xl border border-input border-dashed p-6 outline-none"
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => {
         // Without this, the browser would open the file and leave the page.
@@ -96,7 +118,8 @@ export function UploadArea() {
         <>
           <p>
             Drop a CSV file here, or choose one. It can be up to{" "}
-            {formatBytes(MAX_UPLOAD_BYTES)}.
+            {formatBytes(MAX_UPLOAD_BYTES)}. It is deleted after{" "}
+            {KEEP_FILES_DAYS} days, and its report stays.
           </p>
           <Problem text={state.problem} />
           <FilePicker label="Upload CSV" onFile={upload} />
@@ -106,6 +129,7 @@ export function UploadArea() {
         <Sending
           file={state.file}
           sentBytes={state.sentBytes}
+          isWaking={state.isWaking}
           onCancel={() => cancel.current?.abort()}
         />
       )}
@@ -176,10 +200,13 @@ function FilePicker({
 function Sending({
   file,
   sentBytes,
+  isWaking = false,
   onCancel,
 }: {
   file: File;
   sentBytes: number;
+  /** Nothing is sent before the engine is awake. */
+  isWaking?: boolean;
   onCancel: () => void;
 }) {
   const percent = Math.floor((sentBytes / file.size) * 100);
@@ -197,10 +224,17 @@ function Sending({
         >
           <div className="bg-primary h-full" style={{ width: `${percent}%` }} />
         </div>
-        <p className="text-muted-foreground text-sm tabular-nums">
-          {percent < 100
-            ? `${percent}%, ${formatBytes(sentBytes)} of ${formatBytes(file.size)}`
-            : "Sent. Saving the file…"}
+        <p
+          role={isWaking ? "status" : undefined}
+          className="text-muted-foreground text-sm tabular-nums"
+        >
+          {isWaking ? (
+            <WakingUp />
+          ) : percent < 100 ? (
+            `${percent}%, ${formatBytes(sentBytes)} of ${formatBytes(file.size)}`
+          ) : (
+            "Sent. Saving the file…"
+          )}
         </p>
       </div>
       <Button variant="outline" size="lg" onClick={onCancel}>

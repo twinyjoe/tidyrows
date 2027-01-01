@@ -22,7 +22,11 @@ const valid = {
 
 test("accepts valid settings", () => {
   const { ENGINE_TOKEN_PRIVATE_KEY, ...others } = parseEnv(valid);
-  expect(others).toEqual({ ...valid, ENGINE_TOKEN_PRIVATE_KEY: undefined });
+  expect(others).toEqual({
+    ...valid,
+    EMAIL_LOGIN: "on",
+    ENGINE_TOKEN_PRIVATE_KEY: undefined,
+  });
   expect(ENGINE_TOKEN_PRIVATE_KEY.asymmetricKeyType).toBe("ed25519");
 });
 
@@ -52,6 +56,15 @@ test("does not repeat wrong values in the error", () => {
   expect(parse).not.toThrow(/hunter2|short-secret|broken-key/);
 });
 
+test("the secret of the daily cleanup is optional, but never short", () => {
+  expect(parseEnv(valid).CRON_SECRET).toBeUndefined();
+  for (const CRON_SECRET of ["", "easy-to-guess"]) {
+    expect(() => parseEnv({ ...valid, CRON_SECRET })).toThrow(
+      "CRON_SECRET is too short",
+    );
+  }
+});
+
 test("needs both keys of a login provider, or neither", () => {
   const onlyId = { ...valid, GITHUB_CLIENT_ID: "some-id" };
   expect(() => parseEnv(onlyId)).toThrow("GITHUB_CLIENT_SECRET is missing");
@@ -62,4 +75,15 @@ test("needs both keys of a login provider, or neither", () => {
 
   const both = { ...onlyId, GITHUB_CLIENT_SECRET: "some-secret" };
   expect(parseEnv(both).GITHUB_CLIENT_ID).toBe("some-id");
+});
+
+test("the email login can be off only when there is another way in", () => {
+  const off = { ...valid, EMAIL_LOGIN: "off" };
+  expect(() => parseEnv(off)).toThrow("EMAIL_LOGIN can be off only with");
+  const keys = { GITHUB_CLIENT_ID: "id", GITHUB_CLIENT_SECRET: "some-secret" };
+  expect(parseEnv({ ...off, ...keys }).EMAIL_LOGIN).toBe("off");
+  // A typing mistake must not leave it on by accident.
+  expect(() => parseEnv({ ...valid, EMAIL_LOGIN: "Off" })).toThrow(
+    "EMAIL_LOGIN must be on or off",
+  );
 });

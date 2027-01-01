@@ -6,7 +6,7 @@ Rules for any AI assistant working on TidyRows. They are **Proposed**, except th
 
 1. Read [progress-tracker.md](progress-tracker.md) to see what is current.
 2. Read [project-overview.md](project-overview.md) for scope.
-3. Read the file that fits the task: [architecture.md](architecture.md) for services, data and tokens, [ui-context.md](ui-context.md) for screens, and [code-standards.md](code-standards.md) for any code.
+3. Read the file that fits the task: [architecture.md](architecture.md) for services, data and tokens, [ui-context.md](ui-context.md) for screens, [design.md](design.md) for their general look, and [code-standards.md](code-standards.md) for any code.
 4. Look at the existing code before adding to it.
 
 If these files and the code disagree, say so. Do not silently pick one.
@@ -56,7 +56,7 @@ If a task seems to need breaking one of these, stop and ask Joe.
 |---|---|
 | Scope, definitions or the score | `project-overview.md` |
 | Services, data model, tokens or versions | `architecture.md` |
-| Screens, colours or wording | `ui-context.md` |
+| Screens, colours or wording | `ui-context.md`. `design.md` describes the look we borrow from, so leave it as it is. |
 | Conventions | `code-standards.md` |
 | Task status, decisions or open questions | `progress-tracker.md` |
 

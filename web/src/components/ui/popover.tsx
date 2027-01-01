@@ -14,7 +14,7 @@ function PopoverContent({ className, ...props }: PopoverPrimitive.Popup.Props) {
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            "bg-card text-card-foreground max-w-xs rounded-lg border p-3 text-sm shadow-md outline-none",
+            "bg-card text-card-foreground max-w-xs shadow-float rounded-lg border p-3 text-sm outline-none",
             className,
           )}
           {...props}

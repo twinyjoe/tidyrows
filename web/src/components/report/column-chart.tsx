@@ -65,6 +65,7 @@ function NumberChart({
   return (
     <Chart
       title={title}
+      about="How many cells fall into each range."
       note={
         left.length > 0 &&
         `Unusual values are not in the chart: ${left.join(" and ")}.`
@@ -102,6 +103,7 @@ function DateChart({ column: { statistics } }: { column: ColumnOf<"date"> }) {
   return (
     <Chart
       title={`Cells per ${timelineUnit(timeline)}`}
+      about={`How many dates fall into each ${timelineUnit(timeline)}.`}
       note={
         ambiguousCount > 0 &&
         `${plural(ambiguousCount, "date")} with two readings ${ambiguousCount === 1 ? "is" : "are"} not in the chart.`
@@ -123,6 +125,7 @@ function TextChart({ column }: { column: ColumnOf<"text"> }) {
   const chart = (note: ReactNode, children?: ReactNode) => (
     <Chart
       title="Most common values"
+      about="How many cells have each value."
       note={note}
       table={table}
       tableHead="Value"
@@ -150,24 +153,29 @@ function TextChart({ column }: { column: ColumnOf<"text"> }) {
 
 function Chart({
   title,
+  about,
   note,
   table,
   tableHead,
   children,
 }: {
   title: string;
+  /** What the bars mean. Left out when there are none. */
+  about?: string;
   note?: ReactNode;
   table?: { name: ReactNode; count: number }[];
   tableHead?: string;
   children?: ReactNode;
 }) {
   return (
-    <div>
-      <h3 className="mb-2 text-sm font-medium">{title}</h3>
-      {children}
-      {note && <p className="text-muted-foreground mt-2 text-sm">{note}</p>}
+    <div className="rounded-lg border p-4">
+      <h3 className="text-sm font-medium">{title}</h3>
+      <p className="text-muted-foreground mt-1 text-sm empty:hidden">
+        {children && about} {note}
+      </p>
+      {children && <div className="mt-4">{children}</div>}
       {table && (
-        <details className="mt-2 text-sm">
+        <details className="mt-3 text-sm">
           <summary className="w-fit cursor-pointer underline underline-offset-4">
             Show as a table
           </summary>

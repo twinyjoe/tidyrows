@@ -46,6 +46,14 @@ export function analysisProblem(
       return fixFile(
         `This file has ${plural(found, "column")}. The limit is ${formatCount(limit)}.`,
       );
+    case "TOO_MANY_ROWS":
+      return fixFile(
+        `This file has ${plural(found, "row")}. The limit is ${formatCount(limit)}. Split it into smaller files, then upload those.`,
+      );
+    case "TOO_MANY_CELLS":
+      return fixFile(
+        `This file has ${plural(found, "cell")}, counting blank ones. The limit is ${formatCount(limit)}. Remove columns you do not need, or split the file, then upload it again.`,
+      );
     case "UNREADABLE_TEXT":
       return fixFile(
         "This file is not readable text. It may be a spreadsheet with a .csv name, or it may be damaged. Open it in a spreadsheet app, save it as CSV with UTF-8, then upload it again.",

@@ -28,6 +28,8 @@ export default defineConfig({
       env: {
         PORT: new URL(engineUrl).port,
         WEB_ORIGIN: webUrl,
+        // Never the bucket that engine/.env may name.
+        STORAGE_BACKEND: "local",
         // e2e/database.ts removes files from here.
         STORAGE_LOCAL_PATH: "data/e2e",
       },

@@ -5,7 +5,7 @@ use std::{
 };
 
 use bytes::Bytes;
-use object_store::WriteMultipart;
+use object_store::buffered::BufWriter;
 use serde::Serialize;
 use tokio::{sync::mpsc, task::spawn_blocking};
 
@@ -136,7 +136,7 @@ impl Run {
     /// Cleans the original into a new file, piece by piece.
     async fn clean_into(
         &self,
-        file: &mut WriteMultipart,
+        file: &mut BufWriter,
         options: Options,
     ) -> Result<(Changes, Preview), EngineError> {
         let storage = &self.jobs.storage;
@@ -301,7 +301,7 @@ mod tests {
 
     /// Waits until every job has let go of its slot.
     async fn all_done(jobs: &Jobs) {
-        drop(jobs.slots.acquire_many(2).await.unwrap());
+        drop(jobs.slots.acquire().await.unwrap());
     }
 
     #[tokio::test]
@@ -309,8 +309,8 @@ mod tests {
         let (_folder, jobs) = jobs_with(SMALL_FILE).await;
         assert_eq!(status(&jobs, "run").await, contract()["none"]);
 
-        // The run cannot get past this until the slots are free again.
-        let busy = jobs.slots.acquire_many(2).await.unwrap();
+        // The run cannot get past this until the slot is free again.
+        let busy = jobs.slots.acquire().await.unwrap();
         for _ in 0..2 {
             jobs.start_cleaning("id", "run", options()).await.unwrap();
         }
@@ -389,7 +389,7 @@ mod tests {
     #[tokio::test]
     async fn an_earlier_run_that_is_still_going_gives_up() {
         let (folder, jobs) = jobs_with(SMALL_FILE).await;
-        let busy = jobs.slots.acquire_many(2).await.unwrap();
+        let busy = jobs.slots.acquire().await.unwrap();
         for run in ["a", "b"] {
             jobs.start_cleaning("id", run, Options::default())
                 .await
@@ -419,12 +419,13 @@ mod tests {
 
     #[tokio::test]
     async fn deleting_a_file_before_or_during_cleaning_leaves_nothing() {
-        // Large enough to be deleted while it is being written.
-        let rows: String = (0..300_000).map(|n| format!(" {n},x  y\n")).collect();
+        // Two parts of 5 MB. The first one shows up while the other is still written.
+        let long = "x".repeat(100);
+        let rows: String = (0..100_000).map(|n| format!(" {n},{long}\n")).collect();
         let file = format!("a,b\n{rows}");
         for wait_for_file in [false, true] {
             let (folder, jobs) = jobs_with(&file).await;
-            let busy = jobs.slots.acquire_many(2).await.unwrap();
+            let busy = jobs.slots.acquire().await.unwrap();
             jobs.start_cleaning("id", "run", Options::default())
                 .await
                 .unwrap();

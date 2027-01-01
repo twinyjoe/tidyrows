@@ -8,9 +8,15 @@ import {
   getDataset,
   markUploaded,
 } from "@/server/data/datasets";
+import { isEngineUp } from "@/server/engine/health";
 
 import states from "../../../contracts/analysis.json";
 import report from "../../../contracts/report.json";
+
+// The engine is awake, except where a test says otherwise.
+vi.mock("@/server/engine/health", () => ({
+  isEngineUp: vi.fn(async () => true),
+}));
 
 const ana = `test-ana-${randomUUID()}`;
 const ben = `test-ben-${randomUUID()}`;
@@ -147,4 +153,21 @@ test("another user reaches neither the report nor the engine", async () => {
   await startAnalysis(ben, id);
   expect(await loadReport(ben, id)).toBeNull();
   expect(engine).not.toHaveBeenCalled();
+});
+
+test("asks a sleeping engine nothing, and waits for it", async () => {
+  const id = await runningAnalysis();
+  const engine = engineAnswers({ status: "done", report });
+  vi.mocked(isEngineUp).mockResolvedValueOnce(false);
+  expect(await loadReport(ana, id)).toMatchObject({
+    dataset: { status: "analyzing" },
+    engineAnswers: false,
+  });
+  vi.mocked(isEngineUp).mockResolvedValueOnce(false);
+  const list = await loadReportList(ana);
+  expect(list.find((item) => item.id === id)?.status).toBe("analyzing");
+  expect(engine).not.toHaveBeenCalled();
+
+  // Awake again, so the next load finds the result.
+  expect((await loadReport(ana, id))?.report).toEqual(report);
 });

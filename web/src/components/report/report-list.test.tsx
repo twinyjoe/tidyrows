@@ -11,6 +11,7 @@ const ready: Item = {
   originalName: "orders.csv",
   sizeBytes: 1536,
   status: "ready",
+  fileState: "stored",
   createdAt: new Date("2026-12-29T15:04:00Z"),
   report: { score: 85, rowCount: 1200 },
 };
@@ -42,6 +43,15 @@ test("says so when a file has no score or no report", () => {
   expect(status("analyzing")).toContain("Checking the file");
   expect(status("failed")).toContain("Could not be checked");
   expect(status("uploaded")).toContain("Not checked yet");
+});
+
+test("says when the file behind a report is gone, and still links to it", () => {
+  const { html, text } = render({ fileState: "deleted" });
+  expect(text).toContain("85 Needs some cleaning 1,200 File deleted");
+  expect(html).toContain(`href="/reports/${ready.id}"`);
+  expect(render({ fileState: "deleting" }).text).toContain(
+    "File being deleted",
+  );
 });
 
 test("a file that is being deleted cannot be opened or deleted again", () => {

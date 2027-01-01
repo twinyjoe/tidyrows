@@ -1,7 +1,9 @@
+import { PageFrame } from "@/components/page-frame";
+
 export default function Loading() {
   return (
-    <main className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
+    <PageFrame>
       <p role="status">Checking the sample file…</p>
-    </main>
+    </PageFrame>
   );
 }

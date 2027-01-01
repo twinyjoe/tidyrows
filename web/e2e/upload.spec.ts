@@ -1,10 +1,11 @@
 import { expect } from "@playwright/test";
 
-import { hasRecord, hasStoredFiles } from "./database";
+import { hasRecord, hasStoredFiles, makeLarger } from "./database";
 import {
   bigFile,
   choose,
   nextUpload,
+  sleepingEngine,
   smallOrders,
   test,
   uploadLimiter,
@@ -63,7 +64,8 @@ test("an upload shows its progress and can be cancelled", async ({
     /^[1-9]\d?$/,
   );
   const id = await started;
-  expect(hasStoredFiles(id)).toBe(true);
+  // The engine writes the first part once it has 5 MB, about half of this file.
+  await expect.poll(() => hasStoredFiles(id)).toBe(true);
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByText("Drop a CSV file here")).toBeVisible();
   await expect(page).toHaveURL("/reports");
@@ -90,6 +92,28 @@ test("a lost connection can be tried again", async ({ newUser }) => {
   await expect(page.getByText("85 out of 100")).toBeVisible();
 });
 
+test("an upload waits for a sleeping engine, and can be cancelled", async ({
+  newUser,
+}) => {
+  const page = await newUser();
+  let uploads = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/original")) uploads += 1;
+  });
+  const wakeUp = await sleepingEngine(page);
+
+  await choose(page, smallOrders);
+  await expect(page.getByText("Waking up the checker.")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await choose(page, smallOrders);
+  await expect(page.getByText("Waking up the checker.")).toBeVisible();
+  expect(uploads).toBe(0);
+  await wakeUp();
+  await expect(page.getByText("85 out of 100")).toBeVisible();
+  expect(uploads).toBeGreaterThan(0);
+});
+
 test("a file that cannot be used gets a reason", async ({ newUser }) => {
   const page = await newUser();
   await choose(page, { name: "orders.xlsx", text: "not a table" });
@@ -102,4 +126,37 @@ test("a file that cannot be used gets a reason", async ({ newUser }) => {
 
   await page.getByRole("link", { name: "Upload another file" }).click();
   await expect(page.getByLabel("Upload CSV")).toBeAttached();
+});
+
+test("a file with too many rows gets a reason", async ({ newUser }) => {
+  const page = await newUser();
+  // Only 4 MB, but more rows than the engine has memory for.
+  const text = "a\n" + "1\n".repeat(2_000_001);
+  await choose(page, { name: "long.csv", text });
+  await expect(
+    page.getByText("This file has 2,000,001 rows. The limit is 2,000,000."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeHidden();
+});
+
+test("a full account says so before anything is sent", async ({ newUser }) => {
+  const page = await newUser();
+  const upload = nextUpload(page);
+  await choose(page, smallOrders);
+  const datasetId = await upload;
+  await expect(page.getByText("85 out of 100")).toBeVisible();
+  await makeLarger(datasetId, 95 * 1024 * 1024);
+
+  await page.goto("/reports");
+  let isSent = false;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/original")) isSent = true;
+  });
+  await choose(page, bigFile);
+  await expect(page.getByText("your account has 5 MB left")).toBeVisible();
+  expect(isSent).toBe(false);
+
+  // A file that fits is still welcome.
+  await choose(page, smallOrders);
+  await expect(page.getByText("85 out of 100")).toBeVisible();
 });

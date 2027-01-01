@@ -128,3 +128,38 @@ jobs:
       - run: npm run db:deploy
       - run: npm run build
       - run: npm run test:e2e
+
+  # Packs the engine for the live site. Every push builds and starts the image,
+  # and only main publishes it.
+  image:
+    needs: [engine, web, browser]
+    runs-on: ubuntu-24.04
+    # The first build compiles Polars with optimisations. Later ones reuse it.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/twinyjoe/tidyrows-engine
+      # The example key printed in RFC 8410, so it protects nothing.
+      ENGINE_TOKEN_PUBLIC_KEY: MCowBQYDK2VwAyEAGb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE=
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/build-push-action@v7.4.0
+        with:
+          context: engine
+          load: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: engine/check-image.sh "$IMAGE:$GITHUB_SHA"
+      - name: Publish the image
+        if: github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:latest"
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"

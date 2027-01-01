@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
+import { MAX_STORED_BYTES } from "@/lib/upload";
 import { prisma } from "@/server/data/client";
 import {
   createDataset,
@@ -12,6 +13,7 @@ import {
   markFailed,
   markUnfinishedDeleting,
   markUploaded,
+  NoRoomError,
   removeDataset,
   saveReport,
 } from "@/server/data/datasets";
@@ -240,4 +242,25 @@ test("only the owner's unfinished uploads can be marked as such", async () => {
 test("a user with files cannot be deleted, which would lose track of them", async () => {
   await createDataset(ana, file);
   await expect(prisma.user.delete({ where: { id: ana } })).rejects.toThrow();
+});
+
+test("uploads that start together cannot take the same room", async () => {
+  const cleo = `test-cleo-${randomUUID()}`;
+  users.push(cleo);
+  await addUsers([cleo]);
+
+  const third = { ...file, sizeBytes: Math.floor(MAX_STORED_BYTES / 3) };
+  const results = await Promise.allSettled(
+    Array.from({ length: 5 }, () => createDataset(cleo, third)),
+  );
+  const refused = results.filter((result) => result.status === "rejected");
+  expect(refused).toHaveLength(2);
+  for (const { reason } of refused) expect(reason).toBeInstanceOf(NoRoomError);
+
+  // Exactly what is left still fits.
+  const freeBytes = MAX_STORED_BYTES - 3 * third.sizeBytes;
+  await createDataset(cleo, { ...file, sizeBytes: freeBytes });
+  await expect(createDataset(cleo, { ...file, sizeBytes: 1 })).rejects.toThrow(
+    NoRoomError,
+  );
 });

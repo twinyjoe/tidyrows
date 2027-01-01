@@ -2,29 +2,15 @@ import { Prisma } from "@/generated/prisma/client";
 import type { ErrorDetails } from "@/lib/analysis";
 import { cleanOptionsSchema, type CleanOptions } from "@/lib/cleaning";
 import { prisma } from "@/server/data/client";
+import { lockDataset } from "@/server/data/datasets";
 import { changesSchema, type Changes } from "@/server/engine/cleaning";
 
 // Every function takes the signed-in user's id first and puts it in the query.
 // Someone else's record looks exactly like one that does not exist.
 
 /**
- * Makes other changes to the runs of this file wait until the transaction ends.
- * Gives false if the user has no such file, or it has no report.
- */
-async function lockDataset(
-  transaction: Prisma.TransactionClient,
-  userId: string,
-  datasetId: string,
-) {
-  const { count } = await transaction.dataset.updateMany({
-    where: { id: datasetId, userId, status: "ready" },
-    data: { status: "ready" },
-  });
-  return count === 1;
-}
-
-/**
- * Adds a run and gives its id, or null if the user has no such file. It takes
+ * Adds a run and gives its id, or null if the user has no such file or it was
+ * deleted after 30 days. It takes
  * the place of a run that is still going or failed. The last finished one stays,
  * because its clean file stays until the new one is finished.
  */
@@ -35,6 +21,10 @@ export function createCleanRun(
 ) {
   return prisma.$transaction(async (transaction) => {
     if (!(await lockDataset(transaction, userId, datasetId))) return null;
+    const stored = await transaction.dataset.count({
+      where: { id: datasetId, fileState: "stored" },
+    });
+    if (stored === 0) return null;
     await transaction.cleanRun.deleteMany({
       where: { datasetId, status: { not: "done" } },
     });

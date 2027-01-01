@@ -62,6 +62,24 @@ export async function nextUpload(page: Page) {
   return new URL(request.url()).pathname.split("/")[2]!;
 }
 
+const waking = "Waking up the checker. This can take a minute.";
+
+/**
+ * Lets the web app say that the engine is asleep. Gives a function that waits
+ * until the page says so, and then lets the engine wake up.
+ */
+export async function sleepingEngine(page: Page) {
+  let engine = "down";
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ status: 503, json: { engine } }),
+  );
+  return async () => {
+    await expect(page.getByText(waking)).toBeVisible();
+    engine = "up";
+    await expect(page.getByText(waking)).toBeHidden();
+  };
+}
+
 /** At 500 KB a second, this takes about 20 seconds to send. */
 export const bigFile = {
   name: "big.csv",

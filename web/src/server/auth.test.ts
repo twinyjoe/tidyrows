@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, test } from "vitest";
 
-import { auth } from "@/server/auth";
+import { auth, createAuth, visitorAddress } from "@/server/auth";
 import { prisma } from "@/server/data/client";
 import { env } from "@/server/env";
 
@@ -111,4 +111,45 @@ describe("an account", () => {
     });
     expect(await short.json()).toMatchObject({ code: "PASSWORD_TOO_SHORT" });
   });
+});
+
+test("login tries count together in every process, per address", async () => {
+  // Each process of the live site has its own copy.
+  const processes = [createAuth(env), createAuth(env)];
+  for (const { $context } of processes) {
+    (await $context).rateLimit.enabled = true;
+  }
+  const guess = async (process: number, address: string) => {
+    const response = await processes[process]!.handler(
+      new Request(`${env.BETTER_AUTH_URL}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: env.BETTER_AUTH_URL,
+          "x-forwarded-for": address,
+        },
+        body: JSON.stringify({ email: "nobody@example.com", password: "no" }),
+      }),
+    );
+    return response.status;
+  };
+  const network = `2001:db8:${randomUUID().slice(0, 4)}`;
+  const first = `${network}:1::1`;
+  const second = `${network}:2::1`;
+
+  try {
+    for (const process of [0, 1, 0]) {
+      expect(await guess(process, first)).toBe(401);
+    }
+    expect(await guess(1, first)).toBe(429);
+    expect(await guess(1, second)).toBe(401);
+  } finally {
+    const addresses = [first, second].map((address) =>
+      visitorAddress(new Headers({ "x-forwarded-for": address })),
+    );
+    const { count } = await prisma.rateLimit.deleteMany({
+      where: { key: { in: addresses.map((ip) => `${ip}|/sign-in/email`) } },
+    });
+    expect(count).toBe(2);
+  }
 });

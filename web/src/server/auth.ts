@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { getIP } from "better-auth/api";
 
 import { MIN_PASSWORD_LENGTH, type LoginProvider } from "@/lib/account";
 import { prisma } from "@/server/data/client";
@@ -11,7 +12,7 @@ export function createAuth(settings: Env) {
     secret: settings.BETTER_AUTH_SECRET,
     database: prismaAdapter(prisma, { provider: "postgresql" }),
     emailAndPassword: {
-      enabled: true,
+      enabled: settings.EMAIL_LOGIN === "on",
       minPasswordLength: MIN_PASSWORD_LENGTH,
     },
     socialProviders: providerKeys(settings),
@@ -32,6 +33,11 @@ export function createAuth(settings: Env) {
         },
       },
     },
+    // The live site runs in several processes, which must count together. This
+    // is off in development.
+    rateLimit: { storage: "database" },
+    // Vercel replaces this header, so visitors cannot make up an address.
+    advanced: { ipAddress: { ipAddressHeaders: ["x-forwarded-for"] } },
     // A failed Google or GitHub login comes back here with "?error=".
     onAPIError: { errorURL: `${settings.BETTER_AUTH_URL}/login` },
   });
@@ -66,6 +72,14 @@ function providerKeys(settings: Env) {
 }
 
 export const auth = createAuth(env);
+
+/** Says who a visitor is, for limits. All without an address count as one. */
+export function visitorAddress(headers: Headers) {
+  return getIP(headers, auth.options) ?? "unknown";
+}
+
+/** Whether people can use an email and password here. */
+export const emailLogin = env.EMAIL_LOGIN === "on";
 
 /** The buttons to show on the login and sign-up pages. */
 export const loginProviders = Object.keys(providerKeys(env)) as LoginProvider[];

@@ -38,6 +38,7 @@ This is the most important rule in the web app.
 - Every function there that touches private data takes `userId` first and includes it in the query.
 - `userId` comes from the session on the server, never from the request.
 - If the record belongs to someone else, return the same 404 as for a missing one.
+- The daily cleanup uses one separate function that finds old files of all accounts and gives only ids and statuses. Everything after it uses the owner's id as usual.
 - Shared reports use one separate function that takes a share token and returns only the shared fields.
 
 ```ts

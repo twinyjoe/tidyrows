@@ -1,21 +1,14 @@
-use std::{
-    collections::HashSet,
-    io::ErrorKind,
-    sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
-    },
-    time::Duration,
-};
+use std::{collections::HashSet, io::ErrorKind, sync::Arc, time::Duration};
 
 use bytes::Bytes;
 use futures_util::{Stream, StreamExt, TryStreamExt, stream::BoxStream};
 use object_store::{
-    Error as StoreError, ObjectStore, ObjectStoreExt, WriteMultipart, local::LocalFileSystem,
-    path::Path,
+    ClientOptions, Error as StoreError, ObjectStore, ObjectStoreExt, aws::AmazonS3Builder,
+    buffered::BufWriter, local::LocalFileSystem, path::Path,
 };
 use tokio::{
-    sync::{RwLock, RwLockReadGuard},
+    io::AsyncWriteExt,
+    sync::{Mutex, RwLock, RwLockReadGuard},
     task::spawn_blocking,
     time::timeout,
 };
@@ -25,8 +18,25 @@ use crate::error::EngineError;
 /// How long an upload may send nothing before it is given up.
 const STALLED_AFTER: Duration = Duration::from_secs(30);
 
-/// Parts of 5 MB that may wait to be written. More would only use more memory.
+/// A smaller file is written in one go, a larger one in parts of this size. S3
+/// allows no smaller parts.
+const PART_BYTES: usize = 5 * 1024 * 1024;
+
+/// Parts that may wait to be written. More would only use more memory.
 const WAITING_PARTS: usize = 2;
+
+/// How long a bucket may send nothing before the request counts as failed.
+const SILENT_FOR: Duration = Duration::from_secs(60);
+
+/// Where files go when they are not on this computer. Works with every service
+/// that understands the S3 API, such as Backblaze B2.
+pub struct Bucket {
+    pub endpoint: String,
+    pub region: String,
+    pub name: String,
+    pub key_id: String,
+    pub secret_key: String,
+}
 
 /// The only place that builds file keys. Keys use the dataset's id and never
 /// the user's file name.
@@ -34,7 +44,9 @@ pub struct Storage {
     store: Arc<dyn ObjectStore>,
     /// The same store again when files are on this computer. See `delete`.
     local: Option<Arc<LocalFileSystem>>,
-    uploads: AtomicU64,
+    /// Held while an original is made visible, so only one can win. B2 does not
+    /// say that it can check this itself. It is enough with one engine.
+    finishing: Mutex<()>,
     /// Datasets deleted since the engine started. Whatever is still working on
     /// one of them must not write its files again. Ids are never reused.
     deleted: RwLock<HashSet<String>>,
@@ -54,11 +66,40 @@ impl Storage {
         })
     }
 
+    /// Keeps files in a bucket. Does not connect yet, see `check`.
+    pub fn bucket(bucket: Bucket) -> Result<Self, String> {
+        // The usual limit is 30 seconds for a whole answer. A clean file goes to
+        // the browser while it is read, which takes longer on a slow connection.
+        let client = ClientOptions::new()
+            .with_allow_http(bucket.endpoint.starts_with("http://"))
+            .with_timeout_disabled()
+            .with_read_timeout(SILENT_FOR);
+        let store = AmazonS3Builder::new()
+            .with_endpoint(bucket.endpoint)
+            .with_region(bucket.region)
+            .with_bucket_name(bucket.name)
+            .with_access_key_id(bucket.key_id)
+            .with_secret_access_key(bucket.secret_key)
+            .with_client_options(client)
+            .build()
+            .map_err(|error| format!("cannot use the bucket: {error}"))?;
+        Ok(Self::new(Arc::new(store)))
+    }
+
+    /// Fails if the storage cannot be used, such as with a wrong key or bucket.
+    pub async fn check(&self) -> Result<(), EngineError> {
+        // Asking for one file would not do: a missing bucket gives the same
+        // answer as a missing file.
+        let nothing = Path::from("startup-check");
+        self.store.list(Some(&nothing)).try_next().await?;
+        Ok(())
+    }
+
     fn new(store: Arc<dyn ObjectStore>) -> Self {
         Self {
             store,
             local: None,
-            uploads: AtomicU64::new(0),
+            finishing: Mutex::default(),
             deleted: RwLock::default(),
         }
     }
@@ -102,42 +143,41 @@ impl Storage {
         body: impl Stream<Item = Result<Bytes, E>> + Unpin,
         max_bytes: u64,
     ) -> Result<(), EngineError> {
-        let original = key(dataset_id, "original.csv");
-        let kept = self.unless_deleted(dataset_id).await?;
+        drop(self.unless_deleted(dataset_id).await?);
         if self.has_original(dataset_id).await? {
             return Err(EngineError::AlreadyUploaded);
         }
 
-        // Two uploads for one dataset at the same time need different names.
-        let number = self.uploads.fetch_add(1, Ordering::Relaxed);
-        let incoming = key(dataset_id, &format!("incoming-{number}"));
+        // Nobody can see the file before `finish`, or after `abort`.
+        let mut upload = self.writer(key(dataset_id, "original.csv"));
+        let mut received = self.receive(dataset_id, &mut upload, body, max_bytes).await;
 
-        let mut upload = WriteMultipart::new(self.store.put_multipart(&incoming).await?);
-        // An upload can take long, and a deletion must not wait for it.
-        drop(kept);
-        let received = self.receive(dataset_id, &mut upload, body, max_bytes).await;
-
-        // Held until the end. A deletion waits for the final file, then takes it.
-        let Ok(_kept) = self.unless_deleted(dataset_id).await else {
-            // Fails if the deletion already took the half-written file.
-            let _ = upload.abort().await;
-            return Err(EngineError::FileNotFound);
-        };
+        // Both are held until the end. Another upload then finds this original,
+        // and a deletion waits for it, then takes it.
+        let _only_one = self.finishing.lock().await;
+        let kept = self.unless_deleted(dataset_id).await;
+        if received.is_ok() {
+            received = match &kept {
+                Err(_) => Err(EngineError::FileNotFound),
+                // It was not there at the start, but an upload can take long.
+                Ok(_) => match self.has_original(dataset_id).await {
+                    Ok(false) => Ok(()),
+                    Ok(true) => Err(EngineError::AlreadyUploaded),
+                    Err(error) => Err(error),
+                },
+            };
+        }
         if let Err(error) = received {
-            upload.abort().await?;
+            // Fails if a deletion already took the half-written file.
+            let _ = upload.abort().await;
             return Err(error);
         }
-        upload.finish().await?;
+        finish(upload).await
+    }
 
-        let moved = self.store.rename_if_not_exists(&incoming, &original).await;
-        if let Err(error) = moved {
-            self.store.delete(&incoming).await?;
-            return Err(match error {
-                StoreError::AlreadyExists { .. } => EngineError::AlreadyUploaded,
-                other => other.into(),
-            });
-        }
-        Ok(())
+    fn writer(&self, key: Path) -> BufWriter {
+        BufWriter::with_capacity(Arc::clone(&self.store), key, PART_BYTES)
+            .with_max_concurrency(WAITING_PARTS)
     }
 
     /// Starts a clean file. It cannot be seen before `finish_clean`.
@@ -145,23 +185,20 @@ impl Storage {
         &self,
         dataset_id: &str,
         run_id: &str,
-    ) -> Result<WriteMultipart, EngineError> {
-        let key = run_key(dataset_id, run_id, "csv");
-        let _kept = self.unless_deleted(dataset_id).await?;
-        let file = self.store.put_multipart(&key).await?;
-        Ok(WriteMultipart::new(file))
+    ) -> Result<BufWriter, EngineError> {
+        drop(self.unless_deleted(dataset_id).await?);
+        Ok(self.writer(run_key(dataset_id, run_id, "csv")))
     }
 
     /// Adds a piece to a clean file. Stops if the dataset was deleted.
     pub async fn add_to_clean(
         &self,
         dataset_id: &str,
-        file: &mut WriteMultipart,
+        file: &mut BufWriter,
         piece: Bytes,
     ) -> Result<(), EngineError> {
         drop(self.unless_deleted(dataset_id).await?);
-        file.wait_for_capacity(WAITING_PARTS).await?;
-        file.put(piece);
+        file.put(piece).await?;
         Ok(())
     }
 
@@ -171,7 +208,7 @@ impl Storage {
         &self,
         dataset_id: &str,
         run_id: &str,
-        file: WriteMultipart,
+        mut file: BufWriter,
         preview: Vec<u8>,
         result: Vec<u8>,
     ) -> Result<(), EngineError> {
@@ -180,7 +217,7 @@ impl Storage {
             let _ = file.abort().await;
             return Err(EngineError::FileNotFound);
         };
-        file.finish().await?;
+        finish(file).await?;
         let new = ["csv", "preview.json", "json"].map(|kind| run_key(dataset_id, run_id, kind));
         self.store.put(&new[1], preview.into()).await?;
         // The result comes last, because it says that the rest is there.
@@ -312,7 +349,7 @@ impl Storage {
     async fn receive<E>(
         &self,
         dataset_id: &str,
-        upload: &mut WriteMultipart,
+        upload: &mut BufWriter,
         mut body: impl Stream<Item = Result<Bytes, E>> + Unpin,
         max_bytes: u64,
     ) -> Result<(), EngineError> {
@@ -328,8 +365,7 @@ impl Storage {
             }
             // Stops at once instead of receiving the rest for nothing.
             drop(self.unless_deleted(dataset_id).await?);
-            upload.wait_for_capacity(WAITING_PARTS).await?;
-            upload.put(piece);
+            upload.put(piece).await?;
         }
 
         if received == 0 {
@@ -337,6 +373,15 @@ impl Storage {
         }
         Ok(())
     }
+}
+
+/// Writes the rest of a file and makes it visible.
+async fn finish(mut file: BufWriter) -> Result<(), EngineError> {
+    // The writer wraps the storage's error in a general one.
+    file.shutdown().await.map_err(|error| {
+        let error = error.downcast::<StoreError>();
+        error.map_or(EngineError::Internal, EngineError::Storage)
+    })
 }
 
 /// Ids with characters such as `/` are escaped, so a key cannot leave its folder.
@@ -390,6 +435,27 @@ mod tests {
 
         let file = folder.path().join("datasets/id/original.csv");
         assert_eq!(fs::read(file).unwrap(), b"a,b\n1,2\n");
+        assert_eq!(files(&folder.path().join("datasets/id")).len(), 1);
+    }
+
+    #[tokio::test]
+    async fn joins_the_parts_of_a_large_file() {
+        let (folder, storage) = storage();
+        // Every line is different, so a part in the wrong place would show.
+        let text: String = (0..1_500_000).map(|n| format!("{n},x\n")).collect();
+        let text = Bytes::from(text);
+        assert!(text.len() > 2 * PART_BYTES);
+        let chunks: Vec<_> = (0..text.len())
+            .step_by(70_000)
+            .map(|at| Ok::<_, Infallible>(text.slice(at..text.len().min(at + 70_000))))
+            .collect();
+        let size = text.len() as u64;
+        storage
+            .store_original("id", stream::iter(chunks), size)
+            .await
+            .unwrap();
+
+        assert!(storage.read_original("id").await.unwrap() == text);
         assert_eq!(files(&folder.path().join("datasets/id")).len(), 1);
     }
 
@@ -484,7 +550,7 @@ mod tests {
         }
         // What an engine that is killed during an upload leaves behind.
         let datasets = folder.path().join("datasets");
-        fs::write(datasets.join("id/incoming-0#1"), "half").unwrap();
+        fs::write(datasets.join("id/original.csv#1"), "half").unwrap();
 
         storage.delete("id").await.unwrap();
         assert!(!datasets.join("id").exists());
@@ -505,6 +571,82 @@ mod tests {
         storage.delete("id").await.unwrap();
         assert!(!storage.has_original("id").await.unwrap());
         assert!(storage.has_original("id-2").await.unwrap());
+    }
+
+    /// Needs a bucket, so it runs only when asked for:
+    /// `cargo test real_bucket -- --ignored`. It uses the `S3_` settings from
+    /// engine/.env and removes what it stores.
+    #[tokio::test]
+    #[ignore = "needs the settings of a bucket"]
+    async fn works_with_a_real_bucket() {
+        let _ = dotenvy::from_path(".env");
+        let storage = crate::config::open_storage(|name| match name {
+            "STORAGE_BACKEND" => Some("s3".to_string()),
+            _ => std::env::var(name).ok(),
+        })
+        .unwrap();
+        storage.check().await.unwrap();
+
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap();
+        let id = &format!("test-{}", now.as_nanos());
+        let other = &format!("{id}-2");
+        // One that fits into a single request, and one of three parts.
+        let small = Bytes::from("a,b\n1,2\n");
+        let large: String = (0..1_500_000).map(|n| format!("{n},x\n")).collect();
+        let large = Bytes::from(large);
+        let upload = async |id: &str, text: &Bytes| {
+            let pieces = (0..text.len())
+                .step_by(70_000)
+                .map(|at| Ok::<_, Infallible>(text.slice(at..text.len().min(at + 70_000))));
+            let body = stream::iter(pieces.collect::<Vec<_>>());
+            storage.store_original(id, body, 20_000_000).await
+        };
+
+        upload(other, &small).await.unwrap();
+        upload(id, &large).await.unwrap();
+        let second = upload(id, &small).await;
+        assert!(matches!(second, Err(EngineError::AlreadyUploaded)));
+        assert!(storage.read_original(id).await.unwrap() == large);
+        assert!(storage.read_original(other).await.unwrap() == small);
+
+        // Given up after the first part was already sent.
+        let half = format!("{id}-half");
+        let body = stream::iter([Ok(large.slice(..6_000_000)), Err("connection lost")]);
+        let stopped = storage.store_original(&half, body, 20_000_000).await;
+        assert!(matches!(stopped, Err(EngineError::UploadInterrupted)));
+        assert!(!storage.has_original(&half).await.unwrap());
+
+        assert_eq!(storage.read_analysis(id).await.unwrap(), None);
+        storage.write_analysis(id, b"{}".to_vec()).await.unwrap();
+        for (run, text) in [("first", &small), ("second", &large)] {
+            let mut file = storage.start_clean(id, run).await.unwrap();
+            for at in (0..text.len()).step_by(70_000) {
+                let piece = text.slice(at..text.len().min(at + 70_000));
+                storage.add_to_clean(id, &mut file, piece).await.unwrap();
+            }
+            let (preview, result) = (b"[]".to_vec(), b"{}".to_vec());
+            storage
+                .finish_clean(id, run, file, preview, result)
+                .await
+                .unwrap();
+            let (size, file) = storage.open_clean(id, run).await.unwrap();
+            let pieces: Vec<Bytes> = file.try_collect().await.unwrap();
+            assert_eq!(size, text.len() as u64);
+            assert!(pieces.concat() == text[..]);
+        }
+        // Only the newest clean file stays.
+        assert!(storage.open_clean(id, "first").await.is_err());
+
+        for _ in 0..2 {
+            storage.delete(id).await.unwrap();
+        }
+        assert!(!storage.has_original(id).await.unwrap());
+        assert!(storage.open_clean(id, "second").await.is_err());
+        // Its name starts the same way.
+        assert!(storage.has_original(other).await.unwrap());
+        storage.delete(other).await.unwrap();
     }
 
     #[tokio::test]
@@ -531,15 +673,19 @@ mod tests {
                 stream::iter(later.into_iter().map(|t| Ok::<_, Infallible>(t.into())))
             })
             .flatten();
-            let body = pieces(&["first"]).chain(rest);
+            // Large enough to be written before the rest arrives.
+            let first = Bytes::from(vec![b'x'; PART_BYTES + 1]);
+            let body = stream::iter([Ok(first)]).chain(rest);
 
-            let (upload, ()) =
-                tokio::join!(storage.store_original("id", Box::pin(body), 100), async {
+            let (upload, ()) = tokio::join!(
+                storage.store_original("id", Box::pin(body), 10_000_000),
+                async {
                     barrier.wait().await;
                     assert_eq!(files(folder.path()).len(), 1);
                     storage.delete("id").await.unwrap();
                     barrier.wait().await;
-                });
+                }
+            );
             assert!(matches!(upload, Err(EngineError::FileNotFound)));
             assert_eq!(files(folder.path()), Vec::<PathBuf>::new());
         }

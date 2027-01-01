@@ -1,6 +1,12 @@
 import { CellValue, ExtraSpacesNote } from "@/components/report/cell-value";
 import { ColumnChart } from "@/components/report/column-chart";
 import {
+  columnId,
+  columnName,
+  typeNames,
+} from "@/components/report/column-name";
+import { Card } from "@/components/ui/card";
+import {
   Table,
   TableBody,
   TableCell,
@@ -13,13 +19,6 @@ import type { Report } from "@/server/engine/report";
 
 type Column = Report["columns"][number];
 
-export const typeNames = {
-  number: "Number",
-  date: "Date",
-  text: "Text",
-  empty: "Empty",
-} as const;
-
 const problemNames = {
   missing: "Missing",
   outlier: "Unusual value",
@@ -30,26 +29,16 @@ const problemNames = {
   footnote: "Footnote mark",
 } as const;
 
-/** Column names can repeat or hold any character, so links use the position. */
-export function columnId(index: number) {
-  return `column-${index + 1}`;
-}
-
-/** A link without words cannot be seen or read out. */
-export function columnName(name: string, index: number) {
-  return name.trim() === "" ? `Column ${index + 1} (no name)` : name;
-}
-
 export function ColumnDetails({ columns }: { columns: Report["columns"] }) {
   return (
     <section aria-labelledby="column-details">
-      <h2 id="column-details" className="mb-4 text-xl font-semibold">
+      <h2 id="column-details" className="mb-4 text-heading">
         Column details
       </h2>
-      <div className="divide-y rounded-lg border">
+      <Card className="divide-y">
         {columns.map((column, index) => (
           <details key={index}>
-            <summary className="hover:bg-muted/50 cursor-pointer px-4 py-3 font-medium break-all">
+            <summary className="hover:bg-muted/50 -outline-offset-2 cursor-pointer px-4 py-3 font-medium break-all">
               {columnName(column.name, index)}{" "}
               <span className="text-muted-foreground font-normal">
                 {typeNames[column.type]}
@@ -78,7 +67,7 @@ export function ColumnDetails({ columns }: { columns: Report["columns"] }) {
             </div>
           </details>
         ))}
-      </div>
+      </Card>
     </section>
   );
 }

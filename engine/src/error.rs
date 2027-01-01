@@ -23,6 +23,10 @@ pub enum EngineError {
     NoHeader,
     #[error("The file has {found} columns, the limit is {limit}.")]
     TooManyColumns { found: usize, limit: usize },
+    #[error("The file has {found} rows, the limit is {limit}.")]
+    TooManyRows { found: usize, limit: usize },
+    #[error("The file has {found} cells, the limit is {limit}.")]
+    TooManyCells { found: usize, limit: usize },
     #[error("Row {row} has {found} values, expected {expected}.")]
     RowLengthMismatch {
         row: usize,
@@ -68,6 +72,8 @@ impl EngineError {
             Self::UnreadableText => (BAD_FILE, "UNREADABLE_TEXT"),
             Self::NoHeader => (BAD_FILE, "NO_HEADER"),
             Self::TooManyColumns { .. } => (BAD_FILE, "TOO_MANY_COLUMNS"),
+            Self::TooManyRows { .. } => (BAD_FILE, "TOO_MANY_ROWS"),
+            Self::TooManyCells { .. } => (BAD_FILE, "TOO_MANY_CELLS"),
             Self::RowLengthMismatch { .. } => (BAD_FILE, "ROW_LENGTH_MISMATCH"),
             Self::BadQuotes { .. } => (BAD_FILE, "BAD_QUOTES"),
             Self::InvalidOptions => (BAD_FILE, "INVALID_OPTIONS"),
@@ -87,7 +93,9 @@ impl EngineError {
     /// Numbers that help the user find the problem. Never cell values.
     fn details(&self) -> Option<Value> {
         match self {
-            Self::TooManyColumns { found, limit } => {
+            Self::TooManyColumns { found, limit }
+            | Self::TooManyRows { found, limit }
+            | Self::TooManyCells { found, limit } => {
                 Some(json!({ "found": found, "limit": limit }))
             }
             Self::RowLengthMismatch {

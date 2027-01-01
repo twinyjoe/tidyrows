@@ -1,7 +1,16 @@
 import { formatBytes } from "@/lib/format";
 
-/** The engine enforces this too, through the upload token. */
-export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+/**
+ * The engine enforces this too, through the upload token. Larger files can need
+ * more memory than its free host has.
+ */
+export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
+/** All files of one account together, without their clean copies. */
+export const MAX_STORED_BYTES = 100 * 1024 * 1024;
+
+/** After this, the daily cleanup deletes a file and keeps its report. */
+export const KEEP_FILES_DAYS = 30;
 
 export const FILE_ENDINGS = [".csv", ".tsv", ".txt"];
 
@@ -21,6 +30,11 @@ export function fileProblem(file: { name: string; size: number }) {
   return null;
 }
 
+/** For a file that is fine by itself, but too large for what is left. */
+export function noRoomText(size: number, freeBytes: number) {
+  return `This file is ${formatBytes(size)}, but your account has ${formatBytes(freeBytes)} left of ${formatBytes(MAX_STORED_BYTES)}. Delete a report you no longer need, or wait an hour if an upload was interrupted. Then try again.`;
+}
+
 /** Turns the engine's error code into words that say what to do next. */
 export function uploadErrorText(code: string | null) {
   switch (code) {
@@ -28,6 +42,8 @@ export function uploadErrorText(code: string | null) {
       return "This file is empty.";
     case "FILE_TOO_LARGE":
       return "The file is larger than when you chose it. Choose it again.";
+    case "ENGINE_ASLEEP":
+      return "The checker did not wake up. Wait a moment, then try again.";
     default:
       return "The upload stopped before the end. Check your connection, then try again.";
   }

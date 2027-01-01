@@ -51,12 +51,44 @@ export async function countCleanRuns(datasetId: string) {
   return count;
 }
 
+/** The links to a report, oldest first, with whether each one still works. */
+export async function listShareLinks(datasetId: string) {
+  const prisma = connect();
+  const links = await prisma.shareLink.findMany({
+    where: { report: { datasetId } },
+    orderBy: { createdAt: "asc" },
+  });
+  await prisma.$disconnect();
+  return links.map(({ token, revokedAt }) => ({ token, works: !revokedAt }));
+}
+
 /** Makes an upload look as if it started some hours earlier. */
 export async function makeOlder(datasetId: string, hours: number) {
   const prisma = connect();
   await prisma.dataset.update({
     where: { id: datasetId },
     data: { createdAt: new Date(Date.now() - hours * 3_600_000) },
+  });
+  await prisma.$disconnect();
+}
+
+/** Notes that the daily cleanup deleted a file, and deletes it. */
+export async function expireFile(datasetId: string) {
+  await rm(join(storedFiles, datasetId), { recursive: true });
+  const prisma = connect();
+  await prisma.dataset.update({
+    where: { id: datasetId },
+    data: { fileState: "deleted" },
+  });
+  await prisma.$disconnect();
+}
+
+/** Makes a file count as larger, without storing that much. */
+export async function makeLarger(datasetId: string, sizeBytes: number) {
+  const prisma = connect();
+  await prisma.dataset.update({
+    where: { id: datasetId },
+    data: { sizeBytes },
   });
   await prisma.$disconnect();
 }

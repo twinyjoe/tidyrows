@@ -1,22 +1,45 @@
 import { Prisma } from "@/generated/prisma/client";
 import type { ErrorDetails } from "@/lib/analysis";
+import { MAX_STORED_BYTES } from "@/lib/upload";
 import { prisma } from "@/server/data/client";
 import { reportSchema, type Report } from "@/server/engine/report";
 
 // Every function takes the signed-in user's id first and puts it in the query.
 // Someone else's record looks exactly like one that does not exist.
 
-/** Adds a record for a file that the browser is about to upload. */
+/** The files of this user leave too little room for another one. */
+export class NoRoomError extends Error {
+  constructor(readonly freeBytes: number) {
+    super("The account has no room for this file.");
+  }
+}
+
+/**
+ * Adds a record for a file that the browser is about to upload. Every record
+ * takes room until its file is surely gone, because it may already be stored.
+ */
 export function createDataset(
   userId: string,
   file: { originalName: string; sizeBytes: number },
 ) {
-  return prisma.dataset.create({
-    data: {
-      userId,
-      originalName: file.originalName,
-      sizeBytes: file.sizeBytes,
-    },
+  return prisma.$transaction(async (transaction) => {
+    // Uploads that start at the same moment wait here for each other. Without
+    // this, each of them would see the same free room.
+    await transaction.$queryRaw`SELECT id FROM "user" WHERE id = ${userId} FOR NO KEY UPDATE`;
+    const { _sum } = await transaction.dataset.aggregate({
+      where: { userId, fileState: { not: "deleted" } },
+      _sum: { sizeBytes: true },
+    });
+    const freeBytes = Math.max(0, MAX_STORED_BYTES - (_sum.sizeBytes ?? 0));
+    if (file.sizeBytes > freeBytes) throw new NoRoomError(freeBytes);
+
+    return transaction.dataset.create({
+      data: {
+        userId,
+        originalName: file.originalName,
+        sizeBytes: file.sizeBytes,
+      },
+    });
   });
 }
 
@@ -41,6 +64,7 @@ export function listDatasets(userId: string) {
       originalName: true,
       sizeBytes: true,
       status: true,
+      fileState: true,
       createdAt: true,
       report: { select: { score: true, rowCount: true } },
     },
@@ -119,6 +143,23 @@ export async function saveReport(
   });
 }
 
+/**
+ * Makes other changes to the runs and links of this file wait until the
+ * transaction ends. Gives false if the user has no such file, or it has no
+ * report.
+ */
+export async function lockDataset(
+  transaction: Prisma.TransactionClient,
+  userId: string,
+  datasetId: string,
+) {
+  const { count } = await transaction.dataset.updateMany({
+    where: { id: datasetId, userId, status: "ready" },
+    data: { status: "ready" },
+  });
+  return count === 1;
+}
+
 export async function getReport(userId: string, datasetId: string) {
   const report = await prisma.report.findFirst({
     where: { datasetId, dataset: { userId, status: "ready" } },
@@ -158,6 +199,36 @@ export async function markUnfinishedDeleting(
     data: { status: "deleting" },
   });
   return count;
+}
+
+/**
+ * Notes that the file of a report has to go, while the report stays. From here
+ * on nobody can clean it, and its cleaning runs are gone. Gives false if the user
+ * has no such report, or its file is already gone.
+ */
+export function markFileDeleting(userId: string, datasetId: string) {
+  return prisma.$transaction(async (transaction) => {
+    const { count } = await transaction.dataset.updateMany({
+      where: {
+        id: datasetId,
+        userId,
+        status: "ready",
+        fileState: { not: "deleted" },
+      },
+      data: { fileState: "deleting" },
+    });
+    if (count === 0) return false;
+    await transaction.cleanRun.deleteMany({ where: { datasetId } });
+    return true;
+  });
+}
+
+/** Notes that the file is gone, so it takes no more room in the account. */
+export async function markFileDeleted(userId: string, datasetId: string) {
+  await prisma.dataset.updateMany({
+    where: { id: datasetId, userId, fileState: "deleting" },
+    data: { fileState: "deleted" },
+  });
 }
 
 /**

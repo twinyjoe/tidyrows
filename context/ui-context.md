@@ -1,6 +1,6 @@
 # UI context
 
-The brief sets the tools: Tailwind, shadcn/ui and Recharts. It sets no visual style, so **everything about look and wording here is Proposed**.
+The brief sets the tools: Tailwind, shadcn/ui and Recharts. It sets no visual style. Joe chose the general look in [design.md](design.md). Everything else about look and wording here is **Proposed**. If the two files conflict, this one wins.
 
 ## Direction
 
@@ -23,6 +23,16 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 | `/reports/[id]/clean` | Owner | Choose fixes, preview, download |
 | `/s/[token]` | Anyone with the link | Shared read-only report |
 
+## Home page, top to bottom
+
+1. The top bar with "Log in" and "Sign up".
+2. A headline, one sentence, and the round buttons "Try the sample" and "Sign up". Next to them, the main results of the sample.
+3. Three cards: check, fix, download.
+4. A closing line with "Try the sample", and a footer with a link to the code.
+
+- The results of the sample are written into the page, so it opens at once while the engine sleeps. A browser test compares them with `/demo`.
+- No invented customers, logos or numbers.
+
 ## Report page, top to bottom
 
 1. File name, row and column counts, date, and the actions "Clean this file" and "Share".
@@ -31,11 +41,25 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 4. Column table: name, type, missing, distinct, and a small distribution.
 5. Column details, opened from the table: statistics, chart and examples.
 
+## Share dialog
+
+- "Share" on the report page opens it. Opening it shares nothing.
+- It says what others will see and asks the owner to check the column names first. "Create link" then shows the address with "Copy link" and "Turn off link".
+- Turning a link off takes effect at once, without a second question, because a new link can be created at any time.
+
+## Shared page
+
+- The heading is "Shared report", because the file name stays private.
+- It shows the score, the problems, a chart and the columns. A link in the problems leads to the column's row in the table.
+- The chart "Problems by column" stacks missing, unusual and format problems for the 10 columns with the most. It uses the problem colours in their fixed order, with a legend and a tooltip. The column table has the same numbers.
+- It is left out when fewer than two columns have problems.
+
 ## Report list
 
 - One row for each file, newest first: name, result, rows, size and upload time in the reader's own time zone. A phone shows the name, result and time.
 - The result is the score with its label and icon, or words such as "Checking the file".
 - An upload that never finished is left out.
+- When the file was deleted after 30 days, its size becomes "File deleted". The report still opens, says so, and offers "Upload it again" in place of "Clean this file".
 - Each row has a delete button, and so has the report page. A dialog asks first and says that it cannot be undone. While the stored files cannot be deleted, the row stays and says "Being deleted".
 
 ## Clean page
@@ -54,15 +78,29 @@ TidyRows should feel like a clear lab report: calm, neutral and easy to scan. Th
 
 ## Theme
 
-Start from shadcn/ui's neutral theme and use its CSS variables. Add components with `npx shadcn@latest add <name>`. The `shadcn` and `tw-animate-css` packages are left out, because no component needs them yet. Do not put raw colours in components. Support light and dark mode, following the system setting.
+The look follows [design.md](design.md): near-black on near-white, thin borders and almost no shadow. The colours are in `web/src/app/globals.css`, under the names of shadcn/ui's CSS variables. Add components with `npx shadcn@latest add <name>`. The `shadcn` and `tw-animate-css` packages are left out, because no component needs them yet. Do not put raw colours in components. Support light and dark mode, following the system setting.
 
 | Item | Choice |
 |---|---|
+| Page | `#fafafa` with `#171717` text and `#4d4d4d` for secondary text. Dark: `#0a0a0a`, `#ededed` and `#a1a1a1`. |
+| Cards | White with a 1px border and 12px corners, and no shadow. Dark: `#171717`. Tables, charts, options and the upload area sit on one. |
+| Floating boxes | Dialogs and tooltips have a soft shadow |
 | Font | Geist Sans, with Geist Mono for cell values |
+| Headings | Weight 600 with tight letter spacing: 48px on the home page and 36px there on a phone, 32px for a page (`text-title`), 20px for a part of it (`text-heading`) |
+| Small labels | Geist Mono in capital letters, 12px, only on the home page (`text-eyebrow`) |
 | Numbers in tables | Right-aligned with `tabular-nums` |
-| Corners | 8px |
+| Corners | Round buttons on the home page only. 6px for other buttons and fields, 8px for boxes inside a card, 12px for cards |
 | Main button | Near-black in light mode, near-white in dark mode |
 | Page width | Up to 1200px. Preview tables scroll inside their own area. |
+
+### Where we differ from design.md
+
+- No gradient, and no accent colours. Colour is for data and status.
+- Blue means missing values. So links are underlined and the focus ring is grey. Only links in the top bar have no line.
+- Its light greys `#8f8f8f` and `#a1a1a1` are too faint for text on a light page. Text needs a contrast of 4.5.
+- The border of a field is darker than that of a card, with a contrast of at least 3, so people can see where to type.
+- Error text is `#c50000`, because `#ee0000` is too light on `#fafafa`.
+- It has no dark mode. Ours is described above.
 
 ### Problem colours
 
@@ -98,11 +136,12 @@ Always show the number, label and icon together. Never rely on colour alone.
 - The engine makes the groups: up to about 16 round ranges for numbers, and days, weeks, months or groups of years for dates. Text shows the 10 most common values.
 - Unusual values are not in the histogram, because one of them would squeeze the rest into one bar. The chart says how many are below and above it.
 - A report saved before there were charts says to upload the file again to see them.
+- A chart sits in a box with a title and a sentence that says what the bars mean.
 - One vertical axis per chart. No pie charts, 3D or dual axes.
 - A single-series chart has no legend. Its title says what it shows.
 - Every chart has a tooltip and a table with the same values.
 - Send grouped data to the browser, never the raw column.
-- All bars use one grey, `--chart`, because each colour stands for a kind of problem.
+- Bars that count values use one grey, `--chart`, because each colour stands for a kind of problem. Only the chart of a shared report uses the problem colours.
 - A chart is drawn only when its column is open and in view, because a file can have hundreds of columns.
 - When there would be only one bar, or every text value appears once, a sentence says so instead.
 - Extra spaces in a label or an example show as dots, so ` Rome` and `Rome` differ. A note explains the dots.
@@ -115,9 +154,10 @@ Always show the number, label and icon together. Never rely on colour alone.
 | Empty history | One sentence, an upload button and the sample link |
 | Uploading | File name, percentage, amount sent and a cancel button |
 | Analysing | The current step in words. No invented percentage. |
+| Engine asleep | "Waking up the checker. This can take a minute. The page then continues by itself." After 2 minutes, that it still does not answer. |
 | Failed | What went wrong, what to do next, and a retry when it can help |
 | No problems | "No problems found", with the column summary still visible |
-| Shared link turned off | "This report is not available." Nothing about the owner. |
+| Shared link turned off | "This report is not available", with a link to the sample. Nothing about the owner, and the same for a link that never existed. |
 
 ## Wording
 

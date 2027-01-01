@@ -102,7 +102,7 @@ test("says how the cleaning goes", () => {
   expect(status(null)).toContain("Choose the fixes");
   expect(status({ status: "running" })).toContain("Cleaning a copy");
   expect(status({ status: "running" }, { engineAnswers: false })).toContain(
-    "does not answer",
+    "Waking up the checker",
   );
   const done = { status: "done", changes: states.done.changes };
   expect(status(done)).toContain("The clean file is ready.");
