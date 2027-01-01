@@ -7,6 +7,7 @@ import { RefreshWhileWaiting } from "@/components/report/refresh-while-waiting";
 import { ReportList } from "@/components/report/report-list";
 import { PageFrame } from "@/components/page-frame";
 import { UploadArea } from "@/components/upload/upload-area";
+import { WakeEngine } from "@/components/wake-engine";
 import { loadReportList } from "@/server/analysis";
 import { requireUser } from "@/server/session";
 
@@ -47,8 +48,12 @@ export default async function ReportsPage() {
       ) : (
         <ReportList items={items} />
       )}
-      {items.some(({ status }) => status === "analyzing") && (
+      {items.some(
+        ({ status }) => status === "analyzing" || status === "deleting",
+      ) ? (
         <RefreshWhileWaiting />
+      ) : (
+        <WakeEngine />
       )}
     </PageFrame>
   );

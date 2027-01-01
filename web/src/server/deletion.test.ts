@@ -15,8 +15,14 @@ import {
   deleteDataset,
   discardUpload,
 } from "@/server/deletion";
+import { isEngineUp } from "@/server/engine/health";
 
 import report from "../../../contracts/report.json";
+
+// The engine is awake, except where a test says otherwise.
+vi.mock("@/server/engine/health", () => ({
+  isEngineUp: vi.fn(async () => true),
+}));
 
 const ana = `test-ana-${randomUUID()}`;
 const ben = `test-ben-${randomUUID()}`;
@@ -202,4 +208,19 @@ test("a full account first loses uploads that stopped over an hour ago", async (
   await expect(createDatasetWithRoom(cleo, quarter)).rejects.toThrow(
     NoRoomError,
   );
+});
+
+test("deleting does not wait for a sleeping engine, and is finished later", async () => {
+  const id = await finishedReport();
+  const engine = engineAnswers(204);
+  vi.mocked(isEngineUp).mockResolvedValueOnce(false);
+  await deleteDataset(ana, id);
+  expect(engine).not.toHaveBeenCalled();
+  expect(await prisma.dataset.findUnique({ where: { id } })).toMatchObject({
+    status: "deleting",
+  });
+
+  // The list, once the engine is awake.
+  expect(await inList(id)).toBeUndefined();
+  expect(engine).toHaveBeenCalledTimes(1);
 });

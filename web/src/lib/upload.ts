@@ -39,6 +39,8 @@ export function uploadErrorText(code: string | null) {
       return "This file is empty.";
     case "FILE_TOO_LARGE":
       return "The file is larger than when you chose it. Choose it again.";
+    case "ENGINE_ASLEEP":
+      return "The checker did not wake up. Wait a moment, then try again.";
     default:
       return "The upload stopped before the end. Check your connection, then try again.";
   }

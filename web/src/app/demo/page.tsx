@@ -4,7 +4,7 @@ import { ButtonLink } from "@/components/button-link";
 import { ReportView } from "@/components/report/report-view";
 import { PageFrame } from "@/components/page-frame";
 import { SampleUnavailable } from "@/components/report/sample-unavailable";
-import { getSampleReport } from "@/server/engine/report";
+import { loadSample } from "@/server/sample";
 
 export const metadata: Metadata = { title: "Sample report - TidyRows" };
 
@@ -12,10 +12,7 @@ export const metadata: Metadata = { title: "Sample report - TidyRows" };
 export const dynamic = "force-dynamic";
 
 export default async function DemoPage() {
-  const report = await getSampleReport().catch((error: unknown) => {
-    console.error("The sample report failed:", error);
-    return null;
-  });
+  const { engineAnswers, report } = await loadSample();
 
   return (
     <PageFrame
@@ -33,7 +30,7 @@ export default async function DemoPage() {
           actions={<ButtonLink href="/demo/clean">Clean this file</ButtonLink>}
         />
       ) : (
-        <SampleUnavailable retry="/demo" />
+        <SampleUnavailable retry="/demo" engineAnswers={engineAnswers} />
       )}
     </PageFrame>
   );

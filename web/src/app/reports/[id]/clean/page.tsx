@@ -10,7 +10,10 @@ import { CleanStatus } from "@/components/clean/clean-status";
 import { CleanUpload } from "@/components/clean/clean-upload";
 import { PreviewTable } from "@/components/clean/preview-table";
 import { PageFrame } from "@/components/page-frame";
+import { RefreshWhileWaiting } from "@/components/report/refresh-while-waiting";
 import { HeaderLink } from "@/components/site-header";
+import { WakeEngine } from "@/components/wake-engine";
+import { WakingUp } from "@/components/waking-up";
 import { plural } from "@/lib/format";
 import { KEEP_FILES_DAYS } from "@/lib/upload";
 import { loadCleaning, loadPreview } from "@/server/cleaning";
@@ -29,12 +32,15 @@ export default async function CleanPage({
   const { dataset, report, newestRun, finishedRun } = cleaning;
   const preview =
     finishedRun &&
-    (await loadPreview(user.id, dataset.id, finishedRun.id).catch(
-      (error: unknown) => {
-        console.error("A preview could not be loaded:", error);
-        return "unavailable" as const;
-      },
-    ));
+    (cleaning.engineAnswers
+      ? await loadPreview(user.id, dataset.id, finishedRun.id).catch(
+          (error: unknown) => {
+            console.error("A preview could not be loaded:", error);
+            return "unavailable" as const;
+          },
+        )
+      : "asleep");
+  const isPreview = preview && typeof preview === "object";
 
   return (
     <PageFrame
@@ -69,8 +75,17 @@ export default async function CleanPage({
           finished={(preview && finishedRun) || undefined}
           status={<CleanStatus {...cleaning} />}
         >
+          <WakeEngine />
           {preview && finishedRun?.changes && (
             <ChangesSummary changes={finishedRun.changes} report={report} />
+          )}
+          {preview === "asleep" && newestRun?.status !== "running" && (
+            <>
+              <p role="status">
+                <WakingUp />
+              </p>
+              <RefreshWhileWaiting />
+            </>
           )}
           {preview === "unavailable" && (
             <p>The preview could not be loaded. Load this page again.</p>
@@ -78,7 +93,7 @@ export default async function CleanPage({
           {preview === null && finishedRun && newestRun?.status === "done" && (
             <p>This clean file is no longer there. Update the preview.</p>
           )}
-          {preview && preview !== "unavailable" && finishedRun?.changes && (
+          {isPreview && finishedRun?.changes && (
             <PreviewTable
               key={finishedRun.id}
               preview={preview}

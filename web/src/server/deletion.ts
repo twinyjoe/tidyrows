@@ -9,6 +9,7 @@ import {
   removeDataset,
 } from "@/server/data/datasets";
 import { deleteEngineFiles } from "@/server/engine/files";
+import { isEngineUp } from "@/server/engine/health";
 
 /**
  * Deletes a file with everything that belongs to it. Changes nothing for a
@@ -16,7 +17,9 @@ import { deleteEngineFiles } from "@/server/engine/files";
  */
 export async function deleteDataset(userId: string, datasetId: string) {
   const exists = await markDeleting(userId, datasetId);
-  if (exists) await finishDeletion(userId, datasetId);
+  // Nobody has to wait until a sleeping engine is awake. The list, which opens
+  // next, tries again.
+  if (exists && (await isEngineUp())) await finishDeletion(userId, datasetId);
 }
 
 /**

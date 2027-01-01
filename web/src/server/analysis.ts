@@ -11,6 +11,7 @@ import {
   getEngineAnalysis,
   startEngineAnalysis,
 } from "@/server/engine/analysis";
+import { isEngineUp } from "@/server/engine/health";
 
 /** Asks the engine to check a file, for the first time or after a failure. */
 export async function startAnalysis(userId: string, datasetId: string) {
@@ -33,7 +34,8 @@ export async function loadReport(userId: string, datasetId: string) {
 
   let engineAnswers = true;
   if (dataset.status === "analyzing") {
-    engineAnswers = await saveResult(userId, datasetId);
+    engineAnswers =
+      (await isEngineUp()) && (await saveResult(userId, datasetId));
     dataset = (await getDataset(userId, datasetId)) ?? dataset;
   }
   return {
@@ -54,6 +56,8 @@ export async function loadReportList(userId: string) {
   const running = datasets.filter(({ status }) => status === "analyzing");
   const deleting = datasets.filter(({ status }) => status === "deleting");
   if (running.length + deleting.length === 0) return datasets;
+  // Otherwise the list would open only after every request has given up.
+  if (!(await isEngineUp())) return datasets;
 
   await Promise.all([
     ...running.map(({ id }) => saveResult(userId, id)),

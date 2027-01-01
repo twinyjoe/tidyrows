@@ -1,5 +1,6 @@
 import { columnName } from "@/components/report/column-name";
 import { RefreshWhileWaiting } from "@/components/report/refresh-while-waiting";
+import { WakingUp } from "@/components/waking-up";
 import { errorDetailsSchema } from "@/lib/analysis";
 import { cleaningProblem } from "@/lib/cleaning";
 import type { loadCleaning } from "@/server/cleaning";
@@ -31,9 +32,11 @@ export function CleanStatus({
       case "running":
         return (
           <p>
-            {engineAnswers
-              ? "Cleaning a copy of the file. The result appears here when it is ready."
-              : "The part of TidyRows that cleans files does not answer. This page keeps trying."}
+            {engineAnswers ? (
+              "Cleaning a copy of the file. The result appears here when it is ready."
+            ) : (
+              <WakingUp />
+            )}
           </p>
         );
       case "failed": {

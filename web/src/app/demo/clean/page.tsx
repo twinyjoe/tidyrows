@@ -6,7 +6,7 @@ import { CleanSample } from "@/components/clean/clean-sample";
 import { SampleUnavailable } from "@/components/report/sample-unavailable";
 import { PageFrame } from "@/components/page-frame";
 import { plural } from "@/lib/format";
-import { getSampleReport } from "@/server/engine/report";
+import { loadSample } from "@/server/sample";
 
 export const metadata: Metadata = { title: "Clean the sample - TidyRows" };
 
@@ -14,10 +14,7 @@ export const metadata: Metadata = { title: "Clean the sample - TidyRows" };
 export const dynamic = "force-dynamic";
 
 export default async function CleanSamplePage() {
-  const report = await getSampleReport().catch((error: unknown) => {
-    console.error("The sample report failed:", error);
-    return null;
-  });
+  const { engineAnswers, report } = await loadSample();
 
   return (
     <PageFrame
@@ -47,7 +44,7 @@ export default async function CleanSamplePage() {
           <CleanSample fileName="orders.csv" report={report} />
         </>
       ) : (
-        <SampleUnavailable retry="/demo/clean" />
+        <SampleUnavailable retry="/demo/clean" engineAnswers={engineAnswers} />
       )}
     </PageFrame>
   );

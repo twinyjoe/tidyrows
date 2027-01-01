@@ -6,8 +6,10 @@ import { cleanSample } from "@/app/demo/actions";
 import { ChangesSummary } from "@/components/clean/changes-summary";
 import { CleanForm } from "@/components/clean/clean-form";
 import { PreviewTable } from "@/components/clean/preview-table";
+import { WakingUp } from "@/components/waking-up";
 import { cleaningProblem, type CleanOptions } from "@/lib/cleaning";
 import { cleanFileName, saveFile } from "@/lib/download";
+import { useWakeUp } from "@/lib/use-wake-up";
 import type { CleanSample as Result } from "@/server/engine/cleaning";
 import type { Report } from "@/server/engine/report";
 
@@ -24,6 +26,7 @@ export function CleanSample({
 }) {
   const [clean, setClean] = useState<Result & { options: CleanOptions }>();
   const [errorCode, setErrorCode] = useState<string>();
+  const { isWaking, wakeUp } = useWakeUp();
 
   return (
     <CleanForm
@@ -31,6 +34,7 @@ export function CleanSample({
       earlierOptions={clean?.options}
       finishedOptions={clean?.options}
       onStart={async (options) => {
+        await wakeUp();
         const answer = await cleanSample(options);
         if ("errorCode" in answer) {
           setErrorCode(answer.errorCode);
@@ -46,7 +50,11 @@ export function CleanSample({
       }}
       status={
         <div role="status" className="max-w-prose">
-          {errorCode ? (
+          {isWaking ? (
+            <p>
+              <WakingUp />
+            </p>
+          ) : errorCode ? (
             <p className="text-destructive">{cleaningProblem(errorCode)}</p>
           ) : (
             <p>

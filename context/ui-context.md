@@ -154,6 +154,7 @@ Always show the number, label and icon together. Never rely on colour alone.
 | Empty history | One sentence, an upload button and the sample link |
 | Uploading | File name, percentage, amount sent and a cancel button |
 | Analysing | The current step in words. No invented percentage. |
+| Engine asleep | "Waking up the checker. This can take a minute. The page then continues by itself." After 2 minutes, that it still does not answer. |
 | Failed | What went wrong, what to do next, and a retry when it can help |
 | No problems | "No problems found", with the column summary still visible |
 | Shared link turned off | "This report is not available", with a link to the sample. Nothing about the owner, and the same for a link that never existed. |

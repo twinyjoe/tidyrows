@@ -41,7 +41,10 @@ vi.mock("@/server/data/cleanup", async (importOriginal) => {
       ),
   };
 });
-vi.mock("@/server/engine/health", () => ({ wakeEngine: vi.fn() }));
+vi.mock("@/server/engine/health", () => ({
+  isEngineUp: async () => true,
+  wakeEngine: vi.fn(),
+}));
 
 beforeAll(() =>
   prisma.user.createMany({

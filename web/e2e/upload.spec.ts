@@ -5,6 +5,7 @@ import {
   bigFile,
   choose,
   nextUpload,
+  sleepingEngine,
   smallOrders,
   test,
   uploadLimiter,
@@ -89,6 +90,28 @@ test("a lost connection can be tried again", async ({ newUser }) => {
   await page.unroute("**/datasets/*/original");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("85 out of 100")).toBeVisible();
+});
+
+test("an upload waits for a sleeping engine, and can be cancelled", async ({
+  newUser,
+}) => {
+  const page = await newUser();
+  let uploads = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/original")) uploads += 1;
+  });
+  const wakeUp = await sleepingEngine(page);
+
+  await choose(page, smallOrders);
+  await expect(page.getByText("Waking up the checker.")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await choose(page, smallOrders);
+  await expect(page.getByText("Waking up the checker.")).toBeVisible();
+  expect(uploads).toBe(0);
+  await wakeUp();
+  await expect(page.getByText("85 out of 100")).toBeVisible();
+  expect(uploads).toBeGreaterThan(0);
 });
 
 test("a file that cannot be used gets a reason", async ({ newUser }) => {

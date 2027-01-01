@@ -115,6 +115,16 @@ datasets/{datasetId}/runs/{runId}.preview.json   the first 100 rows with the old
 - The engine reads a file from B2 straight into memory, as it does from a disk, so it needs no temporary copy.
 - Container disks are usually wiped on redeploy. The public deployment needs B2.
 
+## A sleeping engine
+
+On its free host, the engine sleeps when nobody uses it. Any request wakes it, which takes about a minute.
+
+- `GET /api/health` asks the engine whether it is awake, for at most 3 seconds, and so wakes it too.
+- The home page, the list of reports and the page for cleaning a file call it once when they open, so that the engine is often awake before it is needed.
+- Pages that need the engine ask it first. If it is asleep, they say so and load their data again every few seconds. That includes the list while a file is being deleted.
+- Buttons that need the engine wait in the browser, for up to 3 minutes, and then go on. Only after that does the web app make a token or a record, so nothing runs out or stays behind during the wait.
+- Deleting a report does not wait. The report is marked at once, and the list finishes the deletion when the engine is awake.
+
 ## Daily cleanup
 
 Once a day, Vercel sends `POST /api/daily-cleanup` with the secret `CRON_SECRET`. `web/vercel.json` holds the time, 03:00 UTC. Without a secret in the settings, nobody can start it.
@@ -259,7 +269,7 @@ The app connects as its own database role, also called `tidyrows`. The role need
 Everything runs on free plans, and no service gets a payment card. If one asks for it, ask Joe.
 
 - Render's free plan has 512 MB of memory and a tenth of a processor. Measure large files under those limits, then lower the upload limit.
-- The engine sleeps after 15 minutes without a request and needs about a minute to wake up. Pages have to wait for it and say so.
+- The engine sleeps after 15 minutes without a request and needs about a minute to wake up. See [A sleeping engine](#a-sleeping-engine).
 - Render does not say whether it limits the size or time of an upload. Test a real one at the limit before launch.
 - The daily cleanup uses Vercel Schedules, which replaces Cron Jobs. It is a beta version, and free accounts can use it. One run may take up to 5 minutes.
 

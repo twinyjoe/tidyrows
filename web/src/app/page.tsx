@@ -2,6 +2,7 @@ import { ButtonLink } from "@/components/button-link";
 import { SampleCard } from "@/components/home/sample-card";
 import { PageFrame } from "@/components/page-frame";
 import { HeaderLink } from "@/components/site-header";
+import { WakeEngine } from "@/components/wake-engine";
 
 const steps = [
   {
@@ -24,6 +25,7 @@ const steps = [
 export default function HomePage() {
   return (
     <>
+      <WakeEngine />
       <PageFrame
         links={
           <>

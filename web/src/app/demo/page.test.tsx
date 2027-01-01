@@ -7,6 +7,7 @@ import CleanSamplePage from "@/app/demo/clean/page";
 import DemoPage from "@/app/demo/page";
 import { visitorAddress } from "@/server/auth";
 import { prisma } from "@/server/data/client";
+import { isEngineUp } from "@/server/engine/health";
 
 import clean from "../../../../contracts/clean-sample.json";
 import contract from "../../../../contracts/report.json";
@@ -27,6 +28,12 @@ const ownTries = (...numbers: number[]) => ({
   },
 });
 
+// The engine is awake, except where a test says otherwise.
+vi.mock("@/server/engine/health", () => ({
+  isEngineUp: vi.fn(async () => true),
+}));
+// The pages ask for news with the router, which only runs in a browser.
+vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 // It works only inside a running Next.js server.
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-forwarded-for": visitor.address }),
@@ -58,7 +65,7 @@ test("offers the fixes for the sample, and no way to upload a file", async () =>
   expect(html).not.toContain('type="file"');
 });
 
-test("offers another try when the engine is down", async () => {
+test("offers another try when the engine has a problem", async () => {
   vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("no answer"));
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -69,6 +76,17 @@ test("offers another try when the engine is down", async () => {
     expect(html).not.toContain("no answer");
   }
   expect(log).toHaveBeenCalledTimes(2);
+});
+
+test("says that a sleeping engine is waking up, and asks it nothing", async () => {
+  const engine = vi.spyOn(globalThis, "fetch");
+  for (const page of [DemoPage, CleanSamplePage]) {
+    vi.mocked(isEngineUp).mockResolvedValueOnce(false);
+    const html = renderToStaticMarkup(await page());
+    expect(html).toContain("Waking up the checker. This can take a minute.");
+    expect(html).not.toContain("Try again");
+  }
+  expect(engine).not.toHaveBeenCalled();
 });
 
 const fixes = { spaces: true, duplicates: true, markers: [], columns: {} };

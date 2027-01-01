@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is done and merged.
 **Last updated:** 1 January 2027
-**Now:** Joe reviews milestone 5, step 6. The storage test passed on the real Backblaze B2.
-**Next:** milestone 5, step 7.
+**Now:** Joe reviews milestone 5, step 7.
+**Next:** milestone 5, step 8.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -94,11 +94,11 @@ Done when the downloaded file matches the preview and the original is untouched.
 - [x] Extra: new look, part B. A fuller home page, with the real score of the sample.
 - [x] 5. Daily job: delete files after 30 days, keep the report, and remove abandoned uploads
 - [x] 6. Engine stores files in Backblaze B2. Local disk stays the default for development.
-- [ ] 7. A sleeping engine: pages wake it, say that it can take a minute, and continue by themselves
+- [x] 7. A sleeping engine: pages wake it, say that it can take a minute, and continue by themselves
 - [ ] 8. Measure an optimised build with 512 MB of memory and a tenth of a processor, for checking and for cleaning, and with 300 columns. Joe sees the results before the upload limit is set or code is changed.
 - [ ] 9. Dockerfile for the engine, built in CI
 - [ ] 10. Browser tests, CI and pull request. Check the Prisma, ESLint and npm audit warnings again.
-- [ ] 11. After the merge, deploy: Neon on PostgreSQL 16, B2, Render, Vercel, and login keys for the live address, with a Google project for TidyRows. Set `EMAIL_LOGIN` to `off` and a `CRON_SECRET`, and check after a day that the daily job ran. Test a real upload at the limit.
+- [ ] 11. After the merge, deploy: Neon on PostgreSQL 16, B2, Render, Vercel, and login keys for the live address, with a Google project for TidyRows. Set `EMAIL_LOGIN` to `off` and a `CRON_SECRET`, and check after a day that the daily job ran. Test a real upload at the limit. Add a rule to the bucket that cancels unfinished uploads after a day, which the test bucket does not have yet.
 - [ ] 12. README with screenshots, a live link and a note about the wait on a first visit, in a second pull request
 
 Steps 1 and 2 include tests that only the owner can share a report and that a revoked link stops working.
@@ -160,7 +160,7 @@ None right now.
 - **Google login name:** Google's page shows the app name of the Google Cloud project that holds the keys, now `n8n-local`. Create a separate project for TidyRows before launch.
 - **Unconfirmed emails:** where the email login is on, anyone can sign up with an address that is not theirs. The live site must set `EMAIL_LOGIN` to `off`. Such an account is never joined to a Google or GitHub login with the same address.
 - **Daily job:** it runs only on the live site. It uses Vercel Schedules, which is still a beta version. Vercel does not promise that every run happens, so a file can stay a little longer than 30 days.
-- **Sleeping engine:** on Render's free plan, the first visitor after 15 quiet minutes waits about a minute. Requests give up after 10 seconds until step 7.
+- **Sleeping engine:** on Render's free plan, the first visitor after 15 quiet minutes waits about a minute. This was tested with an engine that was stopped and started on this computer. Check it on Render after the launch. A very busy engine could take longer than 3 seconds to answer and look asleep, so watch for that in step 8.
 - **Free plans:** Render has 512 MB of memory and a tenth of a processor, B2 holds 10 GB and Neon 1 GB. They can change, so check them again just before the launch. Whether B2 asks for a card shows only at sign-up.
 - **Deleted files in B2:** they stay hidden in the bucket for one to two days before they are really gone. They still count towards the 10 GB until then.
 - **Large files:** the whole file is held in memory. One of 104 MB needed 480 MB, and two can run at once. Render's free plan has 512 MB, so the upload limit has to go down (step 8).

@@ -36,6 +36,8 @@ import report from "../../../../contracts/report.json";
 
 const session = vi.hoisted(() => ({ userId: null as string | null }));
 
+// The engine is always awake here.
+vi.mock("@/server/engine/health", () => ({ isEngineUp: async () => true }));
 vi.mock("@/server/session", () => ({
   requireUser: async () => {
     if (!session.userId) throw new Error("sent to the login page");

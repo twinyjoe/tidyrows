@@ -12,6 +12,7 @@ import { RetryButton } from "@/components/report/retry-button";
 import { ShareButton } from "@/components/report/share-button";
 import { PageFrame } from "@/components/page-frame";
 import { HeaderLink } from "@/components/site-header";
+import { WakingUp } from "@/components/waking-up";
 import { analysisProblem, errorDetailsSchema } from "@/lib/analysis";
 import { KEEP_FILES_DAYS } from "@/lib/upload";
 import { loadReport } from "@/server/analysis";
@@ -96,9 +97,11 @@ function Content({
     return (
       <Message title={fileName}>
         <p role="status">
-          {engineAnswers
-            ? "Checking the file for problems. The report appears here when it is ready."
-            : "The part of TidyRows that checks files does not answer. This page keeps trying."}
+          {engineAnswers ? (
+            "Checking the file for problems. The report appears here when it is ready."
+          ) : (
+            <WakingUp />
+          )}
         </p>
         <RefreshWhileWaiting />
       </Message>

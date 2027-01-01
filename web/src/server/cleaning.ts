@@ -13,6 +13,7 @@ import {
   getEnginePreview,
   startEngineCleaning,
 } from "@/server/engine/cleaning";
+import { isEngineUp } from "@/server/engine/health";
 import { EngineRefusal, ENGINE_TIMEOUT_MS } from "@/server/engine/request";
 import type { Report } from "@/server/engine/report";
 
@@ -82,13 +83,17 @@ export async function loadCleaning(userId: string, datasetId: string) {
   };
 }
 
-/** The first rows of a clean file. Null if this user has no such file. */
+/**
+ * The first rows of a clean file, or "asleep" if the engine has to wake up first.
+ * Null if this user has no such file.
+ */
 export async function loadPreview(
   userId: string,
   datasetId: string,
   runId: string,
 ) {
   if (!(await hasCleanFile(userId, datasetId, runId))) return null;
+  if (!(await isEngineUp())) return "asleep";
   try {
     return await getEnginePreview(datasetId, runId);
   } catch (error) {
@@ -121,6 +126,7 @@ async function settleRuns(userId: string, datasetId: string) {
   const runs = await listCleanRuns(userId, datasetId);
   const run = runs.find(({ status }) => status === "running");
   if (!run) return true;
+  if (!(await isEngineUp())) return false;
 
   const state = await getEngineCleanRun(datasetId, run.id).catch(
     (error: unknown) => {

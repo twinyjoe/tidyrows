@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { downloadWithPreview } from "./fixtures";
+import { downloadWithPreview, sleepingEngine } from "./fixtures";
 
 test("a visitor opens the sample report and looks into a problem", async ({
   page,
@@ -115,4 +115,18 @@ test("a visitor cleans the sample and downloads it", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Download clean file" }),
   ).toBeDisabled();
+});
+
+test("the home page wakes the engine before it is needed", async ({ page }) => {
+  const asked = page.waitForRequest("**/api/health");
+  await page.goto("/");
+  await asked;
+});
+
+test("cleaning the sample waits for a sleeping engine", async ({ page }) => {
+  await page.goto("/demo/clean");
+  const wakeUp = await sleepingEngine(page);
+  await page.getByRole("button", { name: "Preview the result" }).click();
+  await wakeUp();
+  await expect(page.getByText("The clean file is ready.")).toBeVisible();
 });

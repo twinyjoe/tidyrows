@@ -22,11 +22,17 @@ import {
   saveReport,
 } from "@/server/data/datasets";
 import { changesSchema } from "@/server/engine/cleaning";
+import { isEngineUp } from "@/server/engine/health";
 import { reportSchema } from "@/server/engine/report";
 
 import states from "../../../contracts/clean-run.json";
 import preview from "../../../contracts/preview.json";
 import report from "../../../contracts/report.json";
+
+// The engine is awake, except where a test says otherwise.
+vi.mock("@/server/engine/health", () => ({
+  isEngineUp: vi.fn(async () => true),
+}));
 
 const ana = `test-ana-${randomUUID()}`;
 const ben = `test-ben-${randomUUID()}`;
@@ -298,4 +304,23 @@ test("a run that the engine does not know is lost, but not at once", async () =>
   expect(await loadCleaning(ana, id)).toMatchObject({
     newestRun: { status: "failed", errorCode: "INTERRUPTED" },
   });
+});
+
+test("asks a sleeping engine nothing, and waits for it", async () => {
+  const id = await readyFile();
+  const first = await finishedRun(id);
+  await startedRun(id);
+
+  const engine = engineAnswers(states.done);
+  vi.mocked(isEngineUp).mockResolvedValueOnce(false);
+  expect(await loadCleaning(ana, id)).toMatchObject({
+    engineAnswers: false,
+    newestRun: { status: "running" },
+    finishedRun: { id: first },
+  });
+  vi.mocked(isEngineUp).mockResolvedValueOnce(false);
+  expect(await loadPreview(ana, id, first)).toBe("asleep");
+  // Someone else does not even learn that.
+  expect(await loadPreview(ben, id, first)).toBeNull();
+  expect(engine).not.toHaveBeenCalled();
 });

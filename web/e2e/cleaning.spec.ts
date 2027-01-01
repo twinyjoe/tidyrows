@@ -11,6 +11,7 @@ import {
   catchNextAction,
   choose,
   downloadWithPreview,
+  sleepingEngine,
   smallOrders,
   test,
 } from "./fixtures";
@@ -87,6 +88,23 @@ test("the owner chooses fixes and answers the question about dates", async ({
   const fixes = owner.getByRole("group", { name: "Fixes" });
   await fixes.getByText("ordered_on").click();
   await expect(question.getByLabel("Day first")).toBeChecked();
+});
+
+test("the preview and the download wait for a sleeping engine", async ({
+  newUser,
+}) => {
+  const page = await newUser();
+  await openCleaning(page);
+
+  const wakeForPreview = await sleepingEngine(page);
+  await page.getByRole("button", { name: "Preview the result" }).click();
+  await wakeForPreview();
+  await expect(page.getByText(ready)).toBeVisible();
+
+  const wakeForDownload = await sleepingEngine(page);
+  const downloaded = downloadWithPreview(page);
+  await wakeForDownload();
+  expect((await downloaded).name).toBe("small-orders-clean.csv");
 });
 
 test("dates in mixed orders follow the answer of the user", async ({
