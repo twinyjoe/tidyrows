@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is done and merged.
 **Last updated:** 1 January 2027
-**Now:** Joe reviews milestone 5, step 9.
-**Next:** milestone 5, step 10.
+**Now:** Joe reviews and merges the pull request of milestone 5.
+**Next:** milestone 5, step 11, after the merge.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -97,7 +97,7 @@ Done when the downloaded file matches the preview and the original is untouched.
 - [x] 7. A sleeping engine: pages wake it, say that it can take a minute, and continue by themselves
 - [x] 8. Measure an optimised build with 512 MB of memory and a tenth of a processor, for checking and for cleaning, and with 300 columns. Uploads may now be up to 25 MB, 10 million cells and 2 million rows, and the engine works on one file at a time.
 - [x] 9. Dockerfile for the engine, built in CI. It sets `MALLOC_MMAP_THRESHOLD_=131072` and `MALLOC_ARENA_MAX=2` and uses a Debian image, because step 8 showed that the engine otherwise keeps memory it no longer needs.
-- [ ] 10. Browser tests, CI and pull request. Check the Prisma, ESLint and npm audit warnings again.
+- [x] 10. Browser tests, CI and pull request. The Prisma, ESLint and npm audit warnings are still there, see the known risks.
 - [ ] 11. After the merge, deploy: Neon on PostgreSQL 16, B2, Render, Vercel, and login keys for the live address, with a Google project for TidyRows. Set `EMAIL_LOGIN` to `off` and a `CRON_SECRET`, and check after a day that the daily job ran. Test a real upload at the limit. Add a rule to the bucket that cancels unfinished uploads after a day, which the test bucket does not have yet. Make the image public on GitHub, set `/health` as Render's health check, and start a deploy there after each release.
 - [ ] 12. README with screenshots, a live link and a note about the wait on a first visit, in a second pull request
 
@@ -159,15 +159,15 @@ Done when a stranger can use the live demo and open a shared report.
 
 ## Known risks
 
-- **Prisma versions:** npm installs Prisma 8 by default, and Better Auth does not support it yet. Install 7.10.1 explicitly.
-- **ESLint 9:** no longer supported by its authors, but the Next.js lint plugins do not accept 10 yet. Check again before launch.
-- **npm audit warnings:** Prisma 7.10.1's command-line tool brings in `effect` 3.20.0 and `mysql2` 3.24.4, both with high-severity warnings. The client the app uses does not depend on them. npm's fix is Prisma 8, which Better Auth does not support. Check again before launch.
+- **Prisma versions:** npm installs Prisma 8 by default, and Better Auth does not support it yet. Install 7.10.1 explicitly. On 1 January 2027 it was still the newest finished version 7.
+- **ESLint 9:** no longer supported by its authors, but the Next.js lint plugins do not accept 10 yet. Checked again on 1 January 2027: the React, import and accessibility plugins still stop at 9.
+- **npm audit warnings:** Prisma 7.10.1's command-line tool brings in `effect` 3.20.0 and `mysql2` 3.24.4, both with high-severity warnings. The client the app uses does not depend on them. npm's fix is Prisma 8, which Better Auth does not support. Checked again on 1 January 2027: the same two warnings, and no Prisma 7 without them.
 - **Visitor addresses:** the limits trust `X-Forwarded-For`, which Vercel replaces. On the live site, check once that a made-up address does not get around the login limit.
 - **Clean copies:** they do not count towards the 100 MB per account, so one account can take up to about twice that. The free storage holds 10 GB.
 - **Google login name:** Google's page shows the app name of the Google Cloud project that holds the keys, now `n8n-local`. Create a separate project for TidyRows before launch.
 - **Unconfirmed emails:** where the email login is on, anyone can sign up with an address that is not theirs. The live site must set `EMAIL_LOGIN` to `off`. Such an account is never joined to a Google or GitHub login with the same address.
 - **Daily job:** it runs only on the live site. It uses Vercel Schedules, which is still a beta version. Vercel does not promise that every run happens, so a file can stay a little longer than 30 days.
-- **Sleeping engine:** on Render's free plan, the first visitor after 15 quiet minutes waits about a minute. This was tested with an engine that was stopped and started on this computer. Check it on Render after the launch. A very busy engine could take longer than 3 seconds to answer and look asleep, so watch for that in step 8.
+- **Sleeping engine:** on Render's free plan, the first visitor after 15 quiet minutes waits about a minute. This was tested with an engine that was stopped and started on this computer. Check it on Render after the launch. A very busy engine could take longer than 3 seconds to answer and look asleep. In step 8 it took at most 2.3.
 - **Free plans:** Render has 512 MB of memory and a tenth of a processor, B2 holds 10 GB and Neon 1 GB. They can change, so check them again just before the launch. Whether B2 asks for a card shows only at sign-up.
 - **Deleted files in B2:** they stay hidden in the bucket for one to two days before they are really gone. They still count towards the 10 GB until then.
 - **Large files:** the whole file is held in memory, and the number of cells and rows matters more than the size. With 512 MB, a typical 25 MB file needed up to 164 MB. The hardest files that the limits allow needed 416 MB, with the memory settings from step 9. Each upload that arrives meanwhile needs about 15 MB more, so many at the same moment could still stop the engine.
