@@ -148,7 +148,7 @@ Once a day, Vercel sends `POST /api/daily-cleanup` with the secret `CRON_SECRET`
 **Proposed:** the engine runs jobs inside its own process, with no separate queue.
 
 - Polars work runs through `tokio::task::spawn_blocking`, so it does not block web requests.
-- A semaphore limits how many jobs run at once. Start with 2.
+- A semaphore lets one job run at a time, because the free host has memory for one file. Others wait their turn.
 - The engine keeps the list of running jobs in memory and writes only results to storage. After a restart it answers `none` for a job it lost, so Next.js marks that job failed at once and offers a retry.
 - If the engine does not answer, the job may still be running, so Next.js keeps the status and asks again.
 - Starting a job that is running or done changes nothing. A failed one starts again.
@@ -161,7 +161,7 @@ Once a day, Vercel sends `POST /api/daily-cleanup` with the secret `CRON_SECRET`
 1. Turn the file into UTF-8 text. The engine reads UTF-8, UTF-16 with a byte order mark, and Windows-1252. The original stays as uploaded. For now the text is converted in memory, not in a temporary file.
 2. Windows-1252 is a guess, because almost any bytes fit it. The report says so, and the engine refuses files that look like damaged UTF-8 or are not text.
 3. Find the separator (comma, semicolon or tab) and the line ends (Windows, Unix or old Mac) from the header.
-4. Check every row before Polars reads the file, because Polars quietly fills short rows with blanks. Reject an empty file, a blank first row, a misplaced quotation mark, a row with the wrong number of values, or more than 1,000 columns (**Proposed**). Name the first bad row.
+4. Check every row before Polars reads the file, because Polars quietly fills short rows with blanks. Reject an empty file, a blank first row, a misplaced quotation mark, a row with the wrong number of values, more than 1,000 columns (**Proposed**), 2 million rows or 10 million cells. Name the first bad row.
 5. Read every column as text, then detect types. Otherwise values such as `00123` lose their zeros. If Polars finds another size than the check did, stop instead of reporting something wrong.
 
 A blank line between two rows counts as a blank row, as in a spreadsheet. Blank lines at the end are ignored.
@@ -175,7 +175,7 @@ A blank line between two rows counts as a blank row, as in a spreadsheet. Blank 
 | Duplicate detection | Grows with the number of distinct rows |
 | Exact quartiles, medians and distinct counts | Can grow with the column size |
 
-Use the Polars lazy API with its streaming engine. Polars quietly falls back to in-memory work for operations that cannot stream, so measure peak memory on a large file. Set the public upload limit from that measurement. The limit starts at 100 MB. One file of 104 MB with 2.2 million rows needed 480 MB at its peak on 29 December 2026, and two files can be checked at once.
+Use the Polars lazy API with its streaming engine. Polars quietly falls back to in-memory work for operations that cannot stream, so measure peak memory on a large file. The upload limit of 25 MB comes from such a measurement on 1 January 2027, with the 512 MB of the free host. The tracker lists the numbers under its known risks.
 
 ## Order of cleaning steps
 
@@ -268,7 +268,8 @@ The app connects as its own database role, also called `tidyrows`. The role need
 
 Everything runs on free plans, and no service gets a payment card. If one asks for it, ask Joe.
 
-- Render's free plan has 512 MB of memory and a tenth of a processor. Measure large files under those limits, then lower the upload limit.
+- Render's free plan has 512 MB of memory and a tenth of a processor. The limits of 25 MB, 2 million rows and 10 million cells come from measurements under them.
+- The engine needs `MALLOC_MMAP_THRESHOLD_=131072` and `MALLOC_ARENA_MAX=2` there. Without them it keeps the memory of a finished job, and a second large job can then stop it. They work only with glibc, so not on Alpine Linux.
 - The engine sleeps after 15 minutes without a request and needs about a minute to wake up. See [A sleeping engine](#a-sleeping-engine).
 - Render does not say whether it limits the size or time of an upload. Test a real one at the limit before launch.
 - The daily cleanup uses Vercel Schedules, which replaces Cron Jobs. It is a beta version, and free accounts can use it. One run may take up to 5 minutes.

@@ -2,8 +2,8 @@
 
 **Status:** milestone 0 is done and merged. Milestone 1 is done and merged. Milestone 2 is done and merged. Milestone 3 is done and merged. Milestone 4 is done and merged.
 **Last updated:** 1 January 2027
-**Now:** Joe reviews milestone 5, step 7.
-**Next:** milestone 5, step 8.
+**Now:** Joe reviews milestone 5, step 8.
+**Next:** milestone 5, step 9.
 
 The brief estimates about 4–5 weeks part-time and calls that a rough guess. The split below is **Proposed** and adds up to 5 weeks, with no spare time. If it runs over, ask Joe what to cut.
 
@@ -95,8 +95,8 @@ Done when the downloaded file matches the preview and the original is untouched.
 - [x] 5. Daily job: delete files after 30 days, keep the report, and remove abandoned uploads
 - [x] 6. Engine stores files in Backblaze B2. Local disk stays the default for development.
 - [x] 7. A sleeping engine: pages wake it, say that it can take a minute, and continue by themselves
-- [ ] 8. Measure an optimised build with 512 MB of memory and a tenth of a processor, for checking and for cleaning, and with 300 columns. Joe sees the results before the upload limit is set or code is changed.
-- [ ] 9. Dockerfile for the engine, built in CI
+- [x] 8. Measure an optimised build with 512 MB of memory and a tenth of a processor, for checking and for cleaning, and with 300 columns. Uploads may now be up to 25 MB, 10 million cells and 2 million rows, and the engine works on one file at a time.
+- [ ] 9. Dockerfile for the engine, built in CI. It sets `MALLOC_MMAP_THRESHOLD_=131072` and `MALLOC_ARENA_MAX=2` and uses a Debian image, because step 8 showed that the engine otherwise keeps memory it no longer needs.
 - [ ] 10. Browser tests, CI and pull request. Check the Prisma, ESLint and npm audit warnings again.
 - [ ] 11. After the merge, deploy: Neon on PostgreSQL 16, B2, Render, Vercel, and login keys for the live address, with a Google project for TidyRows. Set `EMAIL_LOGIN` to `off` and a `CRON_SECRET`, and check after a day that the daily job ran. Test a real upload at the limit. Add a rule to the bucket that cancels unfinished uploads after a day, which the test bucket does not have yet.
 - [ ] 12. README with screenshots, a live link and a note about the wait on a first visit, in a second pull request
@@ -107,7 +107,12 @@ Done when a stranger can use the live demo and open a shared report.
 
 ## Open questions
 
-None right now.
+- **How can the engine handle larger files?** It now refuses more than 25 MB, 10 million cells or 2 million rows, because the free host has 512 MB of memory and a tenth of a processor. Ideas, none chosen yet:
+  - Cleaning keeps the original table and the clean copy in memory together. Cleaning in parts, column by column or in blocks of rows, would need less.
+  - Every cell takes 16 bytes as text, even a blank one. Columns with few different values could be stored once per value.
+  - Finding duplicates needs memory for every row. Comparing short fingerprints that are written to disk would need less.
+  - Filling, capping and scaling many columns is slow. A hard file at the limit needed about 45 seconds of a full processor, which is many minutes on the free host. Find out where that time goes first.
+  - A paid host with more memory would be the simplest way, but TidyRows should cost nothing.
 
 ## Decision log
 
@@ -149,6 +154,8 @@ None right now.
 | 31 Dec 2026 | Each account can store up to 100 MB instead of 500 MB, because the free storage holds 10 GB in total | Joe |
 | 1 Jan 2027 | `design.md` decides the general look, and `ui-context.md` wins a conflict. No gradients. Problem colours, score bands, dark mode and accessibility rules stay. | Joe |
 | 1 Jan 2027 | The home page becomes a fuller landing page. Charts get a box with a title and description, and their bars stay grey instead of violet. | Joe |
+| 1 Jan 2027 | Uploads may be up to 25 MB, and the engine works on one file at a time. This replaces the 100 MB of 28 December. | Joe |
+| 1 Jan 2027 | A file may have at most 10 million cells and 2 million rows, because those fill the memory and not the size alone | Joe |
 
 ## Known risks
 
@@ -163,9 +170,9 @@ None right now.
 - **Sleeping engine:** on Render's free plan, the first visitor after 15 quiet minutes waits about a minute. This was tested with an engine that was stopped and started on this computer. Check it on Render after the launch. A very busy engine could take longer than 3 seconds to answer and look asleep, so watch for that in step 8.
 - **Free plans:** Render has 512 MB of memory and a tenth of a processor, B2 holds 10 GB and Neon 1 GB. They can change, so check them again just before the launch. Whether B2 asks for a card shows only at sign-up.
 - **Deleted files in B2:** they stay hidden in the bucket for one to two days before they are really gone. They still count towards the 10 GB until then.
-- **Large files:** the whole file is held in memory. One of 104 MB needed 480 MB, and two can run at once. Render's free plan has 512 MB, so the upload limit has to go down (step 8).
-- **Cleaning speed:** cleaning 22.5 MB took 58 seconds in the development build. An optimised build is not measured yet. Do this in milestone 5, before setting the upload limit.
-- **Files with hundreds of columns:** the report page of a file with 300 columns is about 3 MB, and took 2.5 seconds on this computer in a production build. The development server takes much longer. Test this with the large files in milestone 5.
+- **Large files:** the whole file is held in memory, and the number of cells and rows matters more than the size. With 512 MB, a typical 25 MB file needed up to 164 MB. The hardest files that the limits allow needed 416 MB, with the memory settings from step 9. Each upload that arrives meanwhile needs about 15 MB more, so many at the same moment could still stop the engine.
+- **Speed:** with a tenth of this computer's processor, a typical 25 MB file took about a minute to check and a minute to clean. Hard files take longer: one at the limit needed 3 minutes to check, and filling and scaling ten columns of another needs 45 seconds of a full processor, so many minutes. Everyone else waits meanwhile. Render's processor may be faster or slower. The engine always said that it was awake within 2.3 seconds, and pages wait 3.
+- **Files with hundreds of columns:** the report page of a 10 MB file with 300 columns is 5.2 MB and took 2.3 seconds on this computer in a production build. Vercel limits answers to 4.5 MB, but not pages that arrive in pieces, as these do. Open one on the live site to be sure.
 - **Quotation marks inside values:** a file with a value such as `5" pipe` without quotes around it is refused, although Excel accepts it.
 - **Star ratings:** `5*` looks like a number with a footnote mark, so a column of these is reported as format problems.
 - **Polars changes:** its Rust API changes between minor versions. Keep it pinned.

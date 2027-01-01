@@ -16,8 +16,8 @@ use crate::{
     storage::Storage,
 };
 
-/// Each job holds a whole file in memory, so only a few may run at once.
-const JOBS_AT_ONCE: usize = 2;
+/// Each job holds a whole file in memory, and the free host has room for one.
+const JOBS_AT_ONCE: usize = 1;
 
 /// Runs analysis and cleaning in the background.
 ///
@@ -184,8 +184,8 @@ mod tests {
         let jobs = jobs_with(SMALL_FILE).await;
         assert_eq!(status(&jobs).await, contract()["none"]);
 
-        // The job cannot get past this until the slots are free again.
-        let busy = jobs.slots.acquire_many(2).await.unwrap();
+        // The job cannot get past this until the slot is free again.
+        let busy = jobs.slots.acquire().await.unwrap();
         jobs.start("id").await.unwrap();
         jobs.start("id").await.unwrap();
         assert_eq!(status(&jobs).await, contract()["running"]);
@@ -234,7 +234,7 @@ mod tests {
     #[tokio::test]
     async fn deleting_a_file_during_its_analysis_leaves_no_result() {
         let jobs = jobs_with(SMALL_FILE).await;
-        let busy = jobs.slots.acquire_many(2).await.unwrap();
+        let busy = jobs.slots.acquire().await.unwrap();
         jobs.start("id").await.unwrap();
         jobs.storage.delete("id").await.unwrap();
         drop(busy);

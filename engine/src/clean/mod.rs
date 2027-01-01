@@ -30,7 +30,7 @@ use crate::{
     error::EngineError,
 };
 
-/// How much text filling may add to a file. Uploads have the same limit.
+/// How much text filling may add to a file.
 const MAX_ADDED_BYTES: usize = 100 * 1024 * 1024;
 
 /// The fixes to apply. The default is what the page suggests.

@@ -118,18 +118,18 @@ test("refuses files that the form would refuse", async () => {
 });
 
 test("says how much room is left when a file does not fit", async () => {
-  const half = { name: "half.csv", size: MAX_STORED_BYTES / 2 };
+  // One file may not be as large as all files together.
+  const quarter = { name: "quarter.csv", size: MAX_STORED_BYTES / 4 };
   session.userId = cleo;
-  const first = await startUpload(half);
-  expect(first).toHaveProperty("token");
-  expect(await startUpload({ ...half, size: half.size + 1 })).toEqual({
-    freeBytes: half.size,
-  });
-  expect(await prisma.dataset.count({ where: { userId: cleo } })).toBe(1);
+  for (const size of [1, quarter.size, quarter.size, quarter.size]) {
+    expect(await startUpload({ ...quarter, size })).toHaveProperty("token");
+  }
+  expect(await startUpload(quarter)).toEqual({ freeBytes: quarter.size - 1 });
+  expect(await prisma.dataset.count({ where: { userId: cleo } })).toBe(4);
 
   // The files of one person take no room from another.
   session.userId = ben;
-  expect(await startUpload(half)).toHaveProperty("token");
+  expect(await startUpload(quarter)).toHaveProperty("token");
 });
 
 test("only the owner can finish an upload, and only once", async () => {

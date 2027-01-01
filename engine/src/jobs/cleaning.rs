@@ -301,7 +301,7 @@ mod tests {
 
     /// Waits until every job has let go of its slot.
     async fn all_done(jobs: &Jobs) {
-        drop(jobs.slots.acquire_many(2).await.unwrap());
+        drop(jobs.slots.acquire().await.unwrap());
     }
 
     #[tokio::test]
@@ -309,8 +309,8 @@ mod tests {
         let (_folder, jobs) = jobs_with(SMALL_FILE).await;
         assert_eq!(status(&jobs, "run").await, contract()["none"]);
 
-        // The run cannot get past this until the slots are free again.
-        let busy = jobs.slots.acquire_many(2).await.unwrap();
+        // The run cannot get past this until the slot is free again.
+        let busy = jobs.slots.acquire().await.unwrap();
         for _ in 0..2 {
             jobs.start_cleaning("id", "run", options()).await.unwrap();
         }
@@ -389,7 +389,7 @@ mod tests {
     #[tokio::test]
     async fn an_earlier_run_that_is_still_going_gives_up() {
         let (folder, jobs) = jobs_with(SMALL_FILE).await;
-        let busy = jobs.slots.acquire_many(2).await.unwrap();
+        let busy = jobs.slots.acquire().await.unwrap();
         for run in ["a", "b"] {
             jobs.start_cleaning("id", run, Options::default())
                 .await
@@ -424,7 +424,7 @@ mod tests {
         let file = format!("a,b\n{rows}");
         for wait_for_file in [false, true] {
             let (folder, jobs) = jobs_with(&file).await;
-            let busy = jobs.slots.acquire_many(2).await.unwrap();
+            let busy = jobs.slots.acquire().await.unwrap();
             jobs.start_cleaning("id", "run", Options::default())
                 .await
                 .unwrap();

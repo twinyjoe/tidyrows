@@ -3,6 +3,11 @@ use crate::error::EngineError;
 /// More would make a report that no browser can show.
 const MAX_COLUMNS: usize = 1000;
 
+/// Rows and cells fill the memory long before the text of a file does. A small
+/// file of mostly blank cells can hold so many that the engine would be stopped.
+const MAX_ROWS: usize = 2_000_000;
+const MAX_CELLS: usize = 10_000_000;
+
 /// How a file is built up. Polars fills short rows with blanks and says little
 /// about bad ones, so this checks every row first.
 #[derive(Debug)]
@@ -70,6 +75,20 @@ impl<'a> Layout<'a> {
                 end = row.end;
             }
             start = layout.next_line(row.end);
+        }
+
+        if layout.row_count > MAX_ROWS {
+            return Err(EngineError::TooManyRows {
+                found: layout.row_count,
+                limit: MAX_ROWS,
+            });
+        }
+        let cell_count = layout.row_count * names.len();
+        if cell_count > MAX_CELLS {
+            return Err(EngineError::TooManyCells {
+                found: cell_count,
+                limit: MAX_CELLS,
+            });
         }
 
         layout.names = names;
@@ -232,6 +251,25 @@ mod tests {
             result,
             Err(EngineError::TooManyColumns { found: 1001, .. })
         ));
+    }
+
+    #[test]
+    fn limits_the_number_of_rows() {
+        let file = |rows: usize| format!("a\n{}", "1\n".repeat(rows));
+        // Blank lines at the end are not rows.
+        let largest = file(MAX_ROWS) + "\n\n";
+        assert_eq!(Layout::check(&largest).unwrap().row_count, MAX_ROWS);
+        let message = "The file has 2000001 rows, the limit is 2000000.";
+        assert_eq!(error(&file(MAX_ROWS + 1)), message);
+    }
+
+    #[test]
+    fn limits_the_number_of_cells() {
+        let row = ",".repeat(99) + "\n";
+        let file = |rows: usize| format!("a{row}{}", row.repeat(rows));
+        assert_eq!(Layout::check(&file(100_000)).unwrap().row_count, 100_000);
+        let message = "The file has 10000100 cells, the limit is 10000000.";
+        assert_eq!(error(&file(100_001)), message);
     }
 
     #[test]

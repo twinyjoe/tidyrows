@@ -128,6 +128,17 @@ test("a file that cannot be used gets a reason", async ({ newUser }) => {
   await expect(page.getByLabel("Upload CSV")).toBeAttached();
 });
 
+test("a file with too many rows gets a reason", async ({ newUser }) => {
+  const page = await newUser();
+  // Only 4 MB, but more rows than the engine has memory for.
+  const text = "a\n" + "1\n".repeat(2_000_001);
+  await choose(page, { name: "long.csv", text });
+  await expect(
+    page.getByText("This file has 2,000,001 rows. The limit is 2,000,000."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeHidden();
+});
+
 test("a full account says so before anything is sent", async ({ newUser }) => {
   const page = await newUser();
   const upload = nextUpload(page);

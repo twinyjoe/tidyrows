@@ -32,6 +32,14 @@ test("names the row to fix and guesses the cause", () => {
   expect(text("TOO_MANY_COLUMNS", { found: 1200, limit: 1000 })).toBe(
     "This file has 1,200 columns. The limit is 1,000.",
   );
+  expect(text("TOO_MANY_ROWS", { found: 2000001, limit: 2000000 })).toContain(
+    "This file has 2,000,001 rows. The limit is 2,000,000.",
+  );
+  expect(
+    text("TOO_MANY_CELLS", { found: 16626570, limit: 10000000 }),
+  ).toContain(
+    "This file has 16,626,570 cells, counting blank ones. The limit is 10,000,000.",
+  );
 });
 
 test("a file that has to change is not worth another try", () => {
@@ -41,6 +49,8 @@ test("a file that has to change is not worth another try", () => {
     "ROW_LENGTH_MISMATCH",
     "BAD_QUOTES",
     "TOO_MANY_COLUMNS",
+    "TOO_MANY_ROWS",
+    "TOO_MANY_CELLS",
     "UNREADABLE_TEXT",
   ]) {
     expect(analysisProblem(code).canRetry).toBe(false);

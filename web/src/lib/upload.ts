@@ -1,7 +1,10 @@
 import { formatBytes } from "@/lib/format";
 
-/** The engine enforces this too, through the upload token. */
-export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+/**
+ * The engine enforces this too, through the upload token. Larger files can need
+ * more memory than its free host has.
+ */
+export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 /** All files of one account together, without their clean copies. */
 export const MAX_STORED_BYTES = 100 * 1024 * 1024;
