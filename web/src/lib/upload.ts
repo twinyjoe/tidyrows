@@ -6,6 +6,9 @@ export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 /** All files of one account together, without their clean copies. */
 export const MAX_STORED_BYTES = 100 * 1024 * 1024;
 
+/** After this, the daily cleanup deletes a file and keeps its report. */
+export const KEEP_FILES_DAYS = 30;
+
 export const FILE_ENDINGS = [".csv", ".tsv", ".txt"];
 
 /** Says why a file cannot be uploaded, or gives null if it can. */

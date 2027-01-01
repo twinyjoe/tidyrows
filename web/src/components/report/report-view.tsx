@@ -13,12 +13,15 @@ export function ReportView({
   fileName,
   note,
   uploadedAt,
+  fileNote,
   report,
   actions,
 }: {
   fileName: string;
   note?: string;
   uploadedAt?: Date;
+  /** How long the uploaded file is kept, or that it is gone. */
+  fileNote?: string;
   report: Report;
   /** What the owner can do with this report. */
   actions?: ReactNode;
@@ -37,6 +40,11 @@ export function ReportView({
             </>
           )}
         </p>
+        {fileNote && (
+          <p className="text-muted-foreground mt-1 max-w-prose text-sm">
+            {fileNote}
+          </p>
+        )}
         {report.encoding === "windows-1252" && (
           <p className="text-muted-foreground mt-1 max-w-prose text-sm">
             This file uses an older kind of text, read as Windows-1252. If

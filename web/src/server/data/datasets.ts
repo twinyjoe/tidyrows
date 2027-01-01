@@ -16,7 +16,7 @@ export class NoRoomError extends Error {
 
 /**
  * Adds a record for a file that the browser is about to upload. Every record
- * takes room until it is removed, because its file may already be stored.
+ * takes room until its file is surely gone, because it may already be stored.
  */
 export function createDataset(
   userId: string,
@@ -27,7 +27,7 @@ export function createDataset(
     // this, each of them would see the same free room.
     await transaction.$queryRaw`SELECT id FROM "user" WHERE id = ${userId} FOR NO KEY UPDATE`;
     const { _sum } = await transaction.dataset.aggregate({
-      where: { userId },
+      where: { userId, fileState: { not: "deleted" } },
       _sum: { sizeBytes: true },
     });
     const freeBytes = Math.max(0, MAX_STORED_BYTES - (_sum.sizeBytes ?? 0));
@@ -64,6 +64,7 @@ export function listDatasets(userId: string) {
       originalName: true,
       sizeBytes: true,
       status: true,
+      fileState: true,
       createdAt: true,
       report: { select: { score: true, rowCount: true } },
     },
@@ -198,6 +199,36 @@ export async function markUnfinishedDeleting(
     data: { status: "deleting" },
   });
   return count;
+}
+
+/**
+ * Notes that the file of a report has to go, while the report stays. From here
+ * on nobody can clean it, and its cleaning runs are gone. Gives false if the user
+ * has no such report, or its file is already gone.
+ */
+export function markFileDeleting(userId: string, datasetId: string) {
+  return prisma.$transaction(async (transaction) => {
+    const { count } = await transaction.dataset.updateMany({
+      where: {
+        id: datasetId,
+        userId,
+        status: "ready",
+        fileState: { not: "deleted" },
+      },
+      data: { fileState: "deleting" },
+    });
+    if (count === 0) return false;
+    await transaction.cleanRun.deleteMany({ where: { datasetId } });
+    return true;
+  });
+}
+
+/** Notes that the file is gone, so it takes no more room in the account. */
+export async function markFileDeleted(userId: string, datasetId: string) {
+  await prisma.dataset.updateMany({
+    where: { id: datasetId, userId, fileState: "deleting" },
+    data: { fileState: "deleted" },
+  });
 }
 
 /**

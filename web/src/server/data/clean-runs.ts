@@ -9,7 +9,8 @@ import { changesSchema, type Changes } from "@/server/engine/cleaning";
 // Someone else's record looks exactly like one that does not exist.
 
 /**
- * Adds a run and gives its id, or null if the user has no such file. It takes
+ * Adds a run and gives its id, or null if the user has no such file or it was
+ * deleted after 30 days. It takes
  * the place of a run that is still going or failed. The last finished one stays,
  * because its clean file stays until the new one is finished.
  */
@@ -20,6 +21,10 @@ export function createCleanRun(
 ) {
   return prisma.$transaction(async (transaction) => {
     if (!(await lockDataset(transaction, userId, datasetId))) return null;
+    const stored = await transaction.dataset.count({
+      where: { id: datasetId, fileState: "stored" },
+    });
+    if (stored === 0) return null;
     await transaction.cleanRun.deleteMany({
       where: { datasetId, status: { not: "done" } },
     });

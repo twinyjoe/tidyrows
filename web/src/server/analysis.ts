@@ -62,8 +62,11 @@ export async function loadReportList(userId: string) {
   return listDatasets(userId);
 }
 
-/** Gives false if the engine did not answer. The job may still be running. */
-async function saveResult(userId: string, datasetId: string) {
+/**
+ * Asks the engine how an analysis went and saves the result. Gives false if it
+ * did not answer. The job may still be running.
+ */
+export async function saveResult(userId: string, datasetId: string) {
   const analysis = await getEngineAnalysis(datasetId).catch(
     (error: unknown) => {
       console.error("The engine did not say how an analysis went:", error);

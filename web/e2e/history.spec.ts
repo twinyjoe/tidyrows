@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import {
+  expireFile,
   hasRecord,
   hasStoredFiles,
   lockStoredFiles,
@@ -153,6 +154,52 @@ test("an upload that ended with its tab is removed after a day", async ({
   await expect(later.getByText(noReports)).toBeVisible();
   expect(await hasRecord(id)).toBe(false);
   expect(hasStoredFiles(id)).toBe(false);
+});
+
+// The cleanup itself looks at the files of every account, and this database also
+// holds those of your own server. So no browser test may ever start it.
+test("a stranger cannot start the daily cleanup", async ({ request }) => {
+  const address = "/api/daily-cleanup";
+  expect((await request.post(address)).status()).toBe(401);
+  const headers = { authorization: "Bearer a-wrong-guess" };
+  expect((await request.post(address, { headers })).status()).toBe(401);
+});
+
+test("a report stays after its file was deleted", async ({ newUser }) => {
+  const page = await newUser();
+  const id = await uploadReport(page);
+  const clean = page.getByRole("link", { name: "Clean this file" });
+  const again = page.getByRole("link", { name: "Upload it again" });
+  await expect(page.getByText("is deleted 30 days after")).toBeVisible();
+  await expect(clean).toBeVisible();
+
+  await page.getByRole("button", { name: "Share" }).click();
+  await page.getByRole("button", { name: "Create link" }).click();
+  const link = page.getByLabel("Link to this report");
+  const shared = await link.inputValue();
+
+  await expireFile(id);
+  await page.reload();
+  await expect(page.getByText("85 out of 100")).toBeVisible();
+  await expect(page.getByText("The file is no longer here")).toBeVisible();
+  await expect(clean).toHaveCount(0);
+  await page.goto(shared);
+  await expect(page.getByText("85 out of 100")).toBeVisible();
+
+  await page.goto(`/reports/${id}/clean`);
+  await expect(page.getByText("This file is no longer here")).toBeVisible();
+  await expect(page.getByRole("button", { name: /preview/i })).toHaveCount(0);
+  await again.click();
+
+  const row = page.getByRole("row").filter({ hasText: "small-orders.csv" });
+  await expect(row).toContainText("85");
+  await row.getByRole("button", { name: "Delete small-orders.csv" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete report" })
+    .click();
+  await expect(page.getByText(noReports)).toBeVisible();
+  expect(await hasRecord(id)).toBe(false);
 });
 
 test("the list and an open chart fit the screen", async ({ newUser }) => {

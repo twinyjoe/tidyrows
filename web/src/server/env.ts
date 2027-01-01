@@ -32,6 +32,8 @@ const envSchema = z
     BETTER_AUTH_URL: webAddress,
     ENGINE_URL: webAddress,
     ENGINE_TOKEN_PRIVATE_KEY: ed25519PrivateKey,
+    // Vercel sends it when it starts the daily cleanup. Missing: nobody can.
+    CRON_SECRET: z.string().min(32, "is too short").optional(),
     // Off on the live site: without emails, nobody can confirm an address or
     // reset a password there.
     EMAIL_LOGIN: z.enum(["on", "off"], "must be on or off").default("on"),

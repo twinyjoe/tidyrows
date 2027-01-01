@@ -93,6 +93,15 @@ enum DatasetStatus {
   deleting
 }
 
+/// Whether the engine still has the file of a report. Files go after 30 days, and
+/// reports stay.
+enum FileState {
+  stored
+  /// Nobody can use the file any more, but it may still have to go.
+  deleting
+  deleted
+}
+
 /// One uploaded file. The file itself is stored by the engine, under the id.
 model Dataset {
   id           String        @id @default(uuid())
@@ -103,6 +112,7 @@ model Dataset {
   originalName String
   sizeBytes    Int
   status       DatasetStatus @default(awaiting_upload)
+  fileState    FileState     @default(stored)
   errorCode    String?
   /// Where the problem is, such as a row number. Never cell values.
   errorDetails Json?

@@ -9,6 +9,7 @@ import { formatBytes } from "@/lib/format";
 import {
   FILE_ENDINGS,
   fileProblem,
+  KEEP_FILES_DAYS,
   MAX_UPLOAD_BYTES,
   noRoomText,
   sendFile,
@@ -102,7 +103,8 @@ export function UploadArea() {
         <>
           <p>
             Drop a CSV file here, or choose one. It can be up to{" "}
-            {formatBytes(MAX_UPLOAD_BYTES)}.
+            {formatBytes(MAX_UPLOAD_BYTES)}. It is deleted after{" "}
+            {KEEP_FILES_DAYS} days, and its report stays.
           </p>
           <Problem text={state.problem} />
           <FilePicker label="Upload CSV" onFile={upload} />

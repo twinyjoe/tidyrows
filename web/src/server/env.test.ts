@@ -56,6 +56,15 @@ test("does not repeat wrong values in the error", () => {
   expect(parse).not.toThrow(/hunter2|short-secret|broken-key/);
 });
 
+test("the secret of the daily cleanup is optional, but never short", () => {
+  expect(parseEnv(valid).CRON_SECRET).toBeUndefined();
+  for (const CRON_SECRET of ["", "easy-to-guess"]) {
+    expect(() => parseEnv({ ...valid, CRON_SECRET })).toThrow(
+      "CRON_SECRET is too short",
+    );
+  }
+});
+
 test("needs both keys of a login provider, or neither", () => {
   const onlyId = { ...valid, GITHUB_CLIENT_ID: "some-id" };
   expect(() => parseEnv(onlyId)).toThrow("GITHUB_CLIENT_SECRET is missing");

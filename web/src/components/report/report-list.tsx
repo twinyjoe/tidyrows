@@ -65,7 +65,7 @@ export function ReportList({ items }: { items: Item[] }) {
               {item.report && formatCount(item.report.rowCount)}
             </TableCell>
             <TableCell className="hidden text-right tabular-nums md:table-cell">
-              {formatBytes(item.sizeBytes)}
+              <Size item={item} />
             </TableCell>
             <TableCell className="hidden text-right tabular-nums sm:table-cell">
               <UploadedAt date={item.createdAt} />
@@ -84,6 +84,17 @@ export function ReportList({ items }: { items: Item[] }) {
       </TableBody>
     </TableCard>
   );
+}
+
+function Size({ item }: { item: Item }) {
+  switch (item.fileState) {
+    case "stored":
+      return formatBytes(item.sizeBytes);
+    case "deleting":
+      return "File being deleted";
+    case "deleted":
+      return "File deleted";
+  }
 }
 
 function Result({ item }: { item: Item }) {

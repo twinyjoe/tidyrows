@@ -13,6 +13,7 @@ import { ShareButton } from "@/components/report/share-button";
 import { PageFrame } from "@/components/page-frame";
 import { HeaderLink } from "@/components/site-header";
 import { analysisProblem, errorDetailsSchema } from "@/lib/analysis";
+import { KEEP_FILES_DAYS } from "@/lib/upload";
 import { loadReport } from "@/server/analysis";
 import { getShareToken } from "@/server/data/share-links";
 import { env } from "@/server/env";
@@ -63,16 +64,26 @@ function Content({
     <DeleteButton datasetId={dataset.id} fileName={fileName} />
   );
   if (report) {
+    const isStored = dataset.fileState === "stored";
     return (
       <ReportView
         fileName={fileName}
         uploadedAt={dataset.createdAt}
+        fileNote={
+          isStored
+            ? `The file is deleted ${KEEP_FILES_DAYS} days after the upload. This report stays.`
+            : `The file is no longer here, because files are deleted ${KEEP_FILES_DAYS} days after the upload. To clean it, upload it again.`
+        }
         report={report}
         actions={
           <>
-            <ButtonLink href={`/reports/${dataset.id}/clean`}>
-              Clean this file
-            </ButtonLink>
+            {isStored ? (
+              <ButtonLink href={`/reports/${dataset.id}/clean`}>
+                Clean this file
+              </ButtonLink>
+            ) : (
+              <ButtonLink href="/reports">Upload it again</ButtonLink>
+            )}
             <ShareButton datasetId={dataset.id} address={shareAddress} />
             {deleteButton}
           </>

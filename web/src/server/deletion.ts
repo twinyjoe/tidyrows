@@ -2,6 +2,8 @@ import {
   createDataset,
   listDatasets,
   markDeleting,
+  markFileDeleted,
+  markFileDeleting,
   markUnfinishedDeleting,
   NoRoomError,
   removeDataset,
@@ -18,6 +20,22 @@ export async function deleteDataset(userId: string, datasetId: string) {
 }
 
 /**
+ * Deletes the stored file but keeps its report. If the engine does not answer,
+ * the file stays marked, and the next daily cleanup tries again.
+ */
+export async function deleteOnlyFile(userId: string, datasetId: string) {
+  const exists = await markFileDeleting(userId, datasetId);
+  if (!exists) return;
+  try {
+    await deleteEngineFiles(datasetId);
+  } catch (error) {
+    console.error("A stored file could not be deleted yet:", error);
+    return;
+  }
+  await markFileDeleted(userId, datasetId);
+}
+
+/**
  * Deletes what a cancelled or failed upload left behind. Changes nothing if the
  * file did arrive, so a late call cannot delete a good upload.
  */
@@ -27,7 +45,7 @@ export async function discardUpload(userId: string, datasetId: string) {
 }
 
 /** Longer than any upload takes, so one that is still running is safe. */
-const UNFINISHED_FOR_MS = 24 * 60 * 60 * 1000;
+export const UNFINISHED_FOR_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Marks old uploads that never finished, such as after a closed tab or a crash.
@@ -64,7 +82,8 @@ export async function createDatasetWithRoom(
 
 /**
  * Deletes the stored files, then the record. If the engine does not answer, the
- * record stays marked, and the next visit to the list tries again.
+ * record stays marked. The next visit to the list or the next daily cleanup tries
+ * again.
  */
 export async function finishDeletion(userId: string, datasetId: string) {
   try {

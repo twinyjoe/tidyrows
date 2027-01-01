@@ -73,12 +73,14 @@ Better Auth generates `User`, `Session`, `Account` and `Verification`. The token
 
 | Model | Main fields |
 |---|---|
-| `Dataset` | `id`, `userId`, `originalName`, `sizeBytes`, `status`, `errorCode`, `errorDetails` (JSON), `createdAt` |
+| `Dataset` | `id`, `userId`, `originalName`, `sizeBytes`, `status`, `fileState`, `errorCode`, `errorDetails` (JSON), `createdAt` |
 | `Report` | `id`, `datasetId`, `score`, `scoreVersion`, `rowCount`, `columnCount`, `summary` (JSON), `createdAt` |
 | `CleanRun` | `id`, `datasetId`, `options` (JSON), `status`, `changes` (JSON), `errorCode`, `errorDetails` (JSON), `createdAt` |
 | `ShareLink` | `id`, `reportId`, `token` (unique), `revokedAt`, `createdAt` |
 
-`Dataset.status` moves through `awaiting_upload → uploaded → analyzing → ready`, or to `failed`. Deleting a dataset deletes its report, runs, links and stored files. It first gets the status `deleting`, which nothing can change back, then its files go, then the record. If the engine does not answer, the record stays and the next visit to the list tries again. A cancelled or failed upload is deleted the same way at once. One that never finished for another reason, such as a closed tab or a crash, goes when its owner opens the list more than 24 hours after it started. The database refuses to delete a user who still has datasets, because their stored files would be left behind.
+`Dataset.status` moves through `awaiting_upload → uploaded → analyzing → ready`, or to `failed`. Deleting a dataset deletes its report, runs, links and stored files. It first gets the status `deleting`, which nothing can change back, then its files go, then the record. If the engine does not answer, the record stays, and the next visit to the list or the daily cleanup tries again. A cancelled or failed upload is deleted the same way at once. One that never finished for another reason, such as a closed tab or a crash, goes more than 24 hours after it started, when its owner opens the list or at the next daily cleanup. The database refuses to delete a user who still has datasets, because their stored files would be left behind.
+
+`Dataset.fileState` says whether the file of a report is still there: `stored → deleting → deleted`. Only the daily cleanup changes it. From `deleting` on nobody can clean the file, and its runs are gone. The report and its share link stay.
 
 `CleanRun.status` moves from `running` to `done` or `failed`. The `id` is also the engine's `run_id`.
 
@@ -110,6 +112,24 @@ datasets/{datasetId}/runs/{runId}.preview.json   the first 100 rows with the old
 - Keys use generated ids. The user's file name is stored in the database for display and never used in a path.
 - With B2, the engine copies a file to temporary local disk before Polars reads it, and removes the copy afterwards.
 - Container disks are usually wiped on redeploy. The public deployment needs B2.
+
+## Daily cleanup
+
+Once a day, Vercel sends `POST /api/daily-cleanup` with the secret `CRON_SECRET`. `web/vercel.json` holds the time, 03:00 UTC. Without a secret in the settings, nobody can start it.
+
+| What it finds | What it does |
+|---|---|
+| A report whose file was uploaded over 30 days ago | Deletes the file and its clean copy, keeps the report |
+| A file that old without a report | Deletes the file and its record, because there is nothing to keep |
+| A file that old whose check was never looked at | Asks the engine for the result first, then does one of the two above |
+| An upload that did not finish within 24 hours | Deletes it |
+| A deletion that did not work earlier | Tries again |
+
+- It wakes the engine only when there is something to do, and waits up to 2 minutes for it. If the engine stays silent, nothing changes.
+- It finds work by what the database says, not by what an earlier run did. So a run that is missed, repeated or cut off does no harm, and the next one goes on.
+- It looks at every account, so one function without a `userId` exists for it: `listLeftovers` in `web/src/server/data/cleanup.ts`. It gives only ids and statuses.
+- An answer of 503 means that something is left. The log holds only numbers.
+- Never run it in a test against the local database, which also holds real files. The unit tests let it see only their own accounts.
 
 ## Jobs
 
@@ -188,7 +208,7 @@ About scaling:
 
 - Tries are counted in the table `rate_limit`, because the live site runs in several processes. Better Auth uses it for logins, and `web/src/server/data/tries.ts` for the sample. Rows older than a minute are deleted at the next try, because they hold addresses.
 - The address comes from `X-Forwarded-For`. Vercel replaces that header, so a visitor cannot make one up. Another host must do the same.
-- Every record takes room until it is removed, also for an upload that has not finished, because its file may already be stored. Uploads that start together wait for each other, so they cannot take the same room.
+- Every record takes room until its file is gone, also for an upload that has not finished, because its file may already be stored. Uploads that start together wait for each other, so they cannot take the same room.
 - A full account first loses its uploads that stopped over an hour ago, then the new file gets another try.
 
 ## Sharing
@@ -239,7 +259,7 @@ Everything runs on free plans, and no service gets a payment card. If one asks f
 - Render's free plan has 512 MB of memory and a tenth of a processor. Measure large files under those limits, then lower the upload limit.
 - The engine sleeps after 15 minutes without a request and needs about a minute to wake up. Pages have to wait for it and say so.
 - Render does not say whether it limits the size or time of an upload. Test a real one at the limit before launch.
-- Vercel's free plan runs a scheduled job at most once a day, which is enough for the daily job.
+- The daily cleanup uses Vercel Schedules, which replaces Cron Jobs. It is a beta version, and free accounts can use it. One run may take up to 5 minutes.
 
 ## Versions
 
@@ -304,6 +324,7 @@ Checked against the npm, crates.io, Node.js and Rust release lists on 28 Decembe
 - [Vercel: request headers](https://vercel.com/docs/headers/request-headers)
 - [Render: free plan](https://render.com/docs/free)
 - [Backblaze B2: prices](https://www.backblaze.com/cloud-storage/pricing)
-- [Vercel: limits of scheduled jobs](https://vercel.com/docs/cron-jobs/usage-and-pricing)
+- [Vercel: limits of schedules](https://vercel.com/docs/schedules/limits)
+- [Vercel: from Cron Jobs to Schedules](https://vercel.com/docs/schedules/migrate-from-cron-jobs)
 - [Next.js 16 upgrade guide](https://nextjs.org/docs/app/guides/upgrading/version-16)
 - [Polars streaming](https://docs.polars.io/user-guide/concepts/streaming/)

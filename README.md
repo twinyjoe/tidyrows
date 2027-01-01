@@ -104,6 +104,10 @@ Each button appears once its two keys are in `web/.env`. Without them, people lo
 
 Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, then restart the web app. While the Google app is in testing, add your own address under **Audience**, **Test users**.
 
+### 7. Only on the live site: the daily cleanup
+
+Once a day, the live site deletes files uploaded more than 30 days ago and keeps their reports. `web/vercel.json` sets the time, and the request needs the secret `CRON_SECRET`. On your computer nothing starts it, so your files stay.
+
 ## Run the checks
 
 | In `engine/` | In `web/` |
